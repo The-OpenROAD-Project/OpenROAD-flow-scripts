@@ -34,6 +34,25 @@ export RESULTS_DIR      = $(RESULTS_ROOT)/$(DESIGN)
 export LOG_DIR          = $(WORK_HOME)/logs/3d/$(DESIGN)
 export OBJECTS_DIR      = $(WORK_HOME)/objects/3d/$(DESIGN)
 
+# One staging directory per step, each a copy of the previous step's plus that
+# step's own output. Directories rather than the 2_floorplan.odb ->
+# 3_place.odb prefixing of the RTL-to-GDS flow because the names are not ours
+# to choose: generate_criticality.py derives them from the .bmap names, and
+# YAP writes its per-interface configs beside the config file it is given.
+PREPARE_DIR             = $(OBJECTS_DIR)/2_prepare
+CRITICALITY_DIR         = $(OBJECTS_DIR)/3_criticality
+YAP_DIR                 = $(OBJECTS_DIR)/4_yap
+
+# A step's file target checks its dependencies and hands off to the matching
+# do- target, which runs the step unconditionally - the same split as
+# do-floorplan and the rest of the RTL-to-GDS flow. UNSET_AND_MAKE and its
+# helpers are defined in the non-3D half of flow/Makefile, so this flow needs
+# its own. Variables set on the command line reach the sub-make through
+# MAKEFLAGS without being listed here.
+SUB_MAKE := $(MAKE) --no-print-directory \
+            $(if $(firstword $(MAKEFILE_LIST)),--file=$(firstword $(MAKEFILE_LIST))) \
+            DESIGN_CONFIG=$(DESIGN_CONFIG)
+
 #-------------------------------------------------------------------------------
 # Tools
 #
@@ -106,16 +125,31 @@ endif
 # modified. Left empty, the .bmap names are used as is.
 YAP_ASSIGN_BUMP_NAMES_ARGS ?=
 
-# Files staged into OBJECTS_DIR for YAP to consume. YAP writes alongside its
-# inputs, so it gets a private copy instead of the design directory.
+# Files staged into PREPARE_DIR for the later steps to consume. YAP writes
+# alongside its inputs, so it gets a private copy instead of the design
+# directory.
 THREE_D_INPUTS = $(STACK_CONFIG) $(CHIPLET_DEFS) $(BMAP_FILES) $(THREEDBF_FILES) \
                  $(YAP_CONFIG)
 
-DB_FILE = $(RESULTS_DIR)/$(DESIGN).odb
+# Named for the step that writes it, as the RTL-to-GDS flow names 1_synth.odb
+# and 2_floorplan.odb.
+DB_FILE = $(RESULTS_DIR)/1_check_3dblox.odb
+
+# Results directory per step, for the two steps that write results.
+# YAP always appends its ds_name to OUTPUT_DIR, so pointing OUTPUT_DIR
+# straight at YAP_RESULTS_DIR would bury everything one level deeper under a
+# second $(DESIGN). It writes into YAP_OUTPUT_STAGING instead and the step
+# moves the result into place.
+YAP_RESULTS_DIR     = $(RESULTS_DIR)/4_yap_simulate
+YAP_OUTPUT_STAGING  = $(RESULTS_DIR)/.4_yap_simulate_staging
+RISK_MAP_DIR        = $(RESULTS_DIR)/5_risk_maps
 
 # The staged copy of the YAP config that `prepare` patches. The original under
 # the design directory is never modified.
-YAP_CONFIG_STAGED = $(OBJECTS_DIR)/$(notdir $(YAP_CONFIG))
+YAP_CONFIG_STAGED = $(PREPARE_DIR)/$(notdir $(YAP_CONFIG))
+# What yap_simulate hands to YAP, after generate_criticality has added the
+# criticality files beside the .bmap files.
+YAP_CONFIG_SIM    = $(YAP_DIR)/$(notdir $(YAP_CONFIG))
 
 # D2W tags its fail map and per-interface configs with the config name and
 # criticality profile, reads the profile's criticality files, and only writes
@@ -132,12 +166,14 @@ else
   YAP_SIMULATE_ARGS    =
 endif
 
-YAP_FAIL_MAP = $(RESULTS_DIR)/assembly_fail_map_per_interface_dict$(YAP_FILE_TAG).npz
+YAP_FAIL_MAP = $(YAP_RESULTS_DIR)/assembly_fail_map_per_interface_dict$(YAP_FILE_TAG).npz
 
 # Both of these steps write a set of files whose names are only known after the
 # preceding step has run, so a stamp stands in for them as the make target.
-CRITICALITY_STAMP = $(OBJECTS_DIR)/criticality.stamp
-RISK_MAP_STAMP    = $(RESULTS_DIR)/risk_maps.stamp
+# The stamps sit beside the directory they stand for rather than in it, so
+# that copying a step's directory forward does not carry a stamp along.
+CRITICALITY_STAMP = $(OBJECTS_DIR)/3_criticality.stamp
+RISK_MAP_STAMP    = $(RESULTS_DIR)/5_risk_maps.stamp
 
 #-------------------------------------------------------------------------------
 .PHONY: check-openroad
@@ -156,13 +192,17 @@ all: check_3dblox generate_risk_map
 check_3dblox: $(DB_FILE)
 
 $(DB_FILE): $(STACK_CONFIG) $(CHIPLET_DEFS) $(THREEDBF_FILES) | check-openroad
+	$(SUB_MAKE) do-check_3dblox
+
+.PHONY: do-check_3dblox
+do-check_3dblox: | check-openroad
 	@mkdir -p $(RESULTS_DIR) $(LOG_DIR)
 	STACK_CONFIG_PATH=$(abspath $(STACK_CONFIG)) \
-	DB_PATH=$(abspath $@) \
+	DB_PATH=$(abspath $(DB_FILE)) \
 		$(RUN_CMD) --log $(abspath $(LOG_DIR)/1_check_3dblox.log) --tee -- \
 		$(OPENROAD_CMD) $(THREE_D_SCRIPTS_DIR)/check_3dblox.tcl
 
-# Step 2: stage the design inputs into OBJECTS_DIR
+# Step 2: stage the design inputs into PREPARE_DIR
 #
 # The staged YAP config is patched with the absolute output path and the Monte
 # Carlo sample count from the design config (NUM_WAFERS for W2W,
@@ -173,44 +213,55 @@ $(DB_FILE): $(STACK_CONFIG) $(CHIPLET_DEFS) $(THREEDBF_FILES) | check-openroad
 prepare: $(YAP_CONFIG_STAGED)
 
 $(YAP_CONFIG_STAGED): $(THREE_D_INPUTS)
-	@mkdir -p $(OBJECTS_DIR) $(RESULTS_DIR) $(LOG_DIR)
-	cp $(THREE_D_INPUTS) $(OBJECTS_DIR)/
+	$(SUB_MAKE) do-prepare
+
+.PHONY: do-prepare
+do-prepare:
+	@mkdir -p $(RESULTS_DIR) $(LOG_DIR)
+	rm -rf $(PREPARE_DIR)
+	@mkdir -p $(PREPARE_DIR)
+	cp $(THREE_D_INPUTS) $(PREPARE_DIR)/
 ifneq ($(strip $(YAP_ASSIGN_BUMP_NAMES_ARGS)),)
 	$(RUN_CMD) --log $(abspath $(LOG_DIR)/2_assign_bump_names.log) --tee -- \
 		$(PYTHON_EXE) $(ASSIGN_BUMP_NAMES) \
-		--files $(addprefix $(abspath $(OBJECTS_DIR))/,$(notdir $(BMAP_FILES))) \
+		--files $(addprefix $(abspath $(PREPARE_DIR))/,$(notdir $(BMAP_FILES))) \
 		$(YAP_ASSIGN_BUMP_NAMES_ARGS)
 endif
 	sed -i.bak \
-		-e 's|OUTPUT_DIR:.*|OUTPUT_DIR: "$(abspath $(RESULTS_ROOT))/"|' \
+		-e 's|OUTPUT_DIR:.*|OUTPUT_DIR: "$(abspath $(YAP_OUTPUT_STAGING))/"|' \
 		-e 's|$(YAP_SAMPLES_KEY):.*|$(YAP_SAMPLES_KEY): $(YAP_SAMPLES)|' \
-		$@
-	rm -f $@.bak
+		$(YAP_CONFIG_STAGED)
+	rm -f $(YAP_CONFIG_STAGED).bak
 
-# Step 3: generate a default criticality file for every .bmap missing one
+# Step 3: generate a criticality file for every staged .bmap
+#
+# Every file is regenerated. One left over from an earlier run could outlive
+# the .bmap it describes.
 # ==============================================================================
 .PHONY: generate_criticality
 generate_criticality: $(CRITICALITY_STAMP)
 
 $(CRITICALITY_STAMP): $(YAP_CONFIG_STAGED)
+	$(SUB_MAKE) do-generate_criticality
+
+.PHONY: do-generate_criticality
+do-generate_criticality:
 	@mkdir -p $(LOG_DIR)
+	rm -rf $(CRITICALITY_DIR)
+	@mkdir -p $(CRITICALITY_DIR)
+	cp -R $(PREPARE_DIR)/. $(CRITICALITY_DIR)/
 	$(RUN_CMD) --log $(abspath $(LOG_DIR)/3_generate_criticality.log) --tee -- \
 		bash -c 'set -e; shopt -s nullglob; \
-		bmaps=($(abspath $(OBJECTS_DIR))/*_From_*.bmap); \
+		bmaps=($(abspath $(CRITICALITY_DIR))/*_From_*.bmap); \
 		if [ $${#bmaps[@]} -eq 0 ]; then \
-			echo "[ERROR] No *_From_*.bmap in $(abspath $(OBJECTS_DIR))." >&2; \
+			echo "[ERROR] No *_From_*.bmap in $(abspath $(CRITICALITY_DIR))." >&2; \
 			exit 1; \
 		fi; \
 		for bmap in "$${bmaps[@]}"; do \
-			crit="$${bmap%.bmap}$(CRITICALITY_SUFFIX)"; \
-			if [ -f "$$crit" ]; then \
-				echo "Exists: $$crit"; \
-			else \
-				echo "Generating $$crit"; \
-				$(PYTHON_EXE) $(GENERATE_CRITICALITY) "$$bmap" --force $(CRITICALITY_ARGS); \
-			fi; \
+			echo "Generating $${bmap%.bmap}$(CRITICALITY_SUFFIX)"; \
+			$(PYTHON_EXE) $(GENERATE_CRITICALITY) "$$bmap" --force $(CRITICALITY_ARGS); \
 		done'
-	touch $@
+	touch $(CRITICALITY_STAMP)
 
 # Step 4: run the YAP Monte Carlo hybrid bonding simulation (W2W or D2W)
 #
@@ -220,16 +271,27 @@ $(CRITICALITY_STAMP): $(YAP_CONFIG_STAGED)
 yap_simulate: $(YAP_FAIL_MAP)
 
 $(YAP_FAIL_MAP): $(CRITICALITY_STAMP)
+	$(SUB_MAKE) do-yap_simulate
+
+.PHONY: do-yap_simulate
+do-yap_simulate:
 	@mkdir -p $(RESULTS_DIR) $(LOG_DIR)
+	rm -rf $(YAP_OUTPUT_STAGING)
+	rm -rf $(YAP_DIR)
+	@mkdir -p $(YAP_DIR)
+	cp -R $(CRITICALITY_DIR)/. $(YAP_DIR)/
 	cd $(YAP_FLOW_DIR) && \
 	$(RUN_CMD) --log $(abspath $(LOG_DIR)/4_yap_simulate.log) --tee -- \
 		$(PYTHON_EXE) simulator_main.py \
-		--config $(abspath $(YAP_CONFIG_STAGED)) \
+		--config $(abspath $(YAP_CONFIG_SIM)) \
 		--mode $(YAP_MODE) \
 		--ds_name $(DESIGN) \
-		--ds_dir $(abspath $(OBJECTS_DIR)) \
+		--ds_dir $(abspath $(YAP_DIR)) \
 		--verbose $(YAP_SIMULATE_ARGS)
-	@test -f $@ || { echo "Error: YAP did not write $@"; exit 1; }
+	rm -rf $(YAP_RESULTS_DIR)
+	mv $(YAP_OUTPUT_STAGING)/$(DESIGN) $(YAP_RESULTS_DIR)
+	rmdir $(YAP_OUTPUT_STAGING)
+	@test -f $(YAP_FAIL_MAP) || { echo "Error: YAP did not write $(YAP_FAIL_MAP)"; exit 1; }
 
 # Step 5: turn the YAP fail maps into per-pad risk CSVs
 # ==============================================================================
@@ -237,13 +299,20 @@ $(YAP_FAIL_MAP): $(CRITICALITY_STAMP)
 generate_risk_map: $(RISK_MAP_STAMP)
 
 $(RISK_MAP_STAMP): $(YAP_FAIL_MAP)
+	$(SUB_MAKE) do-generate_risk_map
+
+.PHONY: do-generate_risk_map
+do-generate_risk_map:
 	@mkdir -p $(LOG_DIR)
+	rm -rf $(RISK_MAP_DIR)
+	@mkdir -p $(RISK_MAP_DIR)
 	$(RUN_CMD) --log $(abspath $(LOG_DIR)/5_generate_risk_map.log) --tee -- \
 		$(PYTHON_EXE) $(THREE_D_SCRIPTS_DIR)/generate_risk_map.py \
-		--results_dir $(abspath $(RESULTS_DIR)) \
-		--objects_dir $(abspath $(OBJECTS_DIR)) \
+		--results_dir $(abspath $(YAP_RESULTS_DIR)) \
+		--objects_dir $(abspath $(YAP_DIR)) \
+		--output_dir $(abspath $(RISK_MAP_DIR)) \
 		--file_tag "$(YAP_FILE_TAG)"
-	touch $@
+	touch $(RISK_MAP_STAMP)
 
 # Step 6: overlay the risk maps in the OpenROAD web viewer
 #
@@ -254,7 +323,7 @@ $(RISK_MAP_STAMP): $(YAP_FAIL_MAP)
 .PHONY: view_heatmaps
 view_heatmaps: $(DB_FILE)
 	DB_PATH=$(abspath $(DB_FILE)) \
-	HEATMAP_DIR=$(abspath $(RESULTS_DIR)) \
+	HEATMAP_DIR=$(abspath $(RISK_MAP_DIR)) \
 		$(OPENROAD_WEB_CMD) $(THREE_D_SCRIPTS_DIR)/view_heatmaps.tcl
 
 #-------------------------------------------------------------------------------

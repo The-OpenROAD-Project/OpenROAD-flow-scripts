@@ -19,7 +19,7 @@ Pad coordinates are in the chiplet's pre-transform local frame.
 
 Usage:
     generate_risk_map.py --results_dir <results_dir> --objects_dir <objects_dir>
-                         [--file_tag <tag>]
+                         --output_dir <output_dir> [--file_tag <tag>]
 """
 
 import argparse
@@ -71,7 +71,9 @@ def build_interface_mapping(dbx_path: str) -> dict:
     return mapping
 
 
-def generate_risk_maps(results_dir: str, objects_dir: str, file_tag: str = ""):
+def generate_risk_maps(
+    results_dir: str, objects_dir: str, output_dir: str, file_tag: str = ""
+):
     npz_path = os.path.join(
         results_dir, f"assembly_fail_map_per_interface_dict{file_tag}.npz"
     )
@@ -117,9 +119,9 @@ def generate_risk_maps(results_dir: str, objects_dir: str, file_tag: str = ""):
             fail_prob = fail_maps[mechanism]
 
             heatmap_name = f"{conn_name}_{mechanism}"
-            csv_path = os.path.join(
-                results_dir, itf_name, f"{itf_name}_{mechanism}_risk.csv"
-            )
+            csv_dir = os.path.join(output_dir, itf_name)
+            os.makedirs(csv_dir, exist_ok=True)
+            csv_path = os.path.join(csv_dir, f"{itf_name}_{mechanism}_risk.csv")
             written = 0
             with open(csv_path, "w") as f:
                 f.write(f"{chiplet_path},{heatmap_name}\n")
@@ -162,12 +164,19 @@ def main():
         help="Objects directory holding the staged .3dbx and per-interface YAMLs",
     )
     parser.add_argument(
+        "--output_dir",
+        required=True,
+        help="Directory to write the per-interface risk CSVs into",
+    )
+    parser.add_argument(
         "--file_tag",
         default="",
         help="Suffix YAP appended to its output names (empty for W2W)",
     )
     args = parser.parse_args()
-    generate_risk_maps(args.results_dir, args.objects_dir, args.file_tag)
+    generate_risk_maps(
+        args.results_dir, args.objects_dir, args.output_dir, args.file_tag
+    )
 
 
 if __name__ == "__main__":

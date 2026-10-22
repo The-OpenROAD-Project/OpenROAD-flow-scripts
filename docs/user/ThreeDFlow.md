@@ -64,15 +64,19 @@ One design ships with the flow:
 
 | Step | Target | Description | Output |
 | --- | --- | --- | --- |
-| 1 | `check_3dblox` | Reads the 3D stack config into OpenROAD, validates the design, writes an ODB | `results/3d/<design>/<design>.odb` |
-| 2 | `prepare` | Stages the design files into `objects/`, patching the YAP config copy with the output path and sample count, and optionally assigning bump names | `objects/3d/<design>/` |
-| 3 | `generate_criticality` | Generates a default criticality file for any `.bmap` missing one | `objects/3d/<design>/*_criticality.txt` |
-| 4 | `yap_simulate` | Runs the YAP Monte Carlo W2W or D2W hybrid bonding simulation | `results/3d/<design>/**/*.npz` |
-| 5 | `generate_risk_map` | Converts the YAP fail maps into per-pad risk CSVs, one per failure mechanism | `results/3d/<design>/**/*_risk.csv` |
+| 1 | `check_3dblox` | Reads the 3D stack config into OpenROAD, validates the design, writes an ODB | `results/3d/<design>/1_check_3dblox.odb` |
+| 2 | `prepare` | Stages the design files, patching the YAP config copy with the output path and sample count, and optionally assigning bump names | `objects/3d/<design>/2_prepare/` |
+| 3 | `generate_criticality` | Generates a criticality file for every staged `.bmap` | `objects/3d/<design>/3_criticality/` |
+| 4 | `yap_simulate` | Runs the YAP Monte Carlo W2W or D2W hybrid bonding simulation | `results/3d/<design>/4_yap_simulate/` |
+| 5 | `generate_risk_map` | Converts the YAP fail maps into per-pad risk CSVs, one per failure mechanism | `results/3d/<design>/5_risk_maps/` |
 | 6 | `view_heatmaps` | Opens the OpenROAD web viewer with the risk heatmaps attached to their chiplets | Interactive viewer |
 
 `make` (or `make all`) runs steps 1 through 5. Step 6 is interactive and is
 never part of `all`.
+
+Every step also has a `do-` target, as the RTL-to-GDS flow does: `make
+prepare` runs the step only if its inputs changed, `make do-prepare` runs it
+on whatever is already on disk.
 
 Step 6 prints a URL and stays in the foreground serving it. The heatmaps land
 in the viewer's Heat Maps panel, one entry per bonding interface. To pin the
@@ -124,8 +128,8 @@ export YAP_ASSIGN_BUMP_NAMES_ARGS = --critical-ratio 0.30 --redundant-ratio 0 \
                                     --pg-ratio 0.50 --dummy-ratio 0.20
 ```
 
-Only the staged copies in `objects/` are renamed. Changing this variable does
-not re-run `prepare` on its own; run `make clean` first.
+Only the staged copies are renamed; the design inputs are untouched. Changing
+this variable does not re-run `prepare` on its own; run `make clean` first.
 
 ## Directory layout
 
@@ -138,10 +142,20 @@ flow/
 ├── designs/3d/<design>/config.mk   # design configuration
 ├── scripts/3d.mk                   # flow variables and targets
 ├── scripts/3d/                     # flow scripts (Tcl + Python)
-├── objects/3d/<design>/            # staged YAP inputs   (generated)
-├── results/3d/<design>/            # ODB and simulation output (generated)
+├── objects/3d/<design>/            # per-step staging    (generated)
+│   ├── 2_prepare/                  #   staged design inputs
+│   ├── 3_criticality/              #   + criticality files
+│   └── 4_yap/                      #   + YAP interface configs
+├── results/3d/<design>/            # per-step results    (generated)
+│   ├── 1_check_3dblox.odb          #   the 3D stack as an ODB
+│   ├── 4_yap_simulate/             #   YAP fail maps and plots
+│   └── 5_risk_maps/<interface>/    #   per-pad risk CSVs
 └── logs/3d/<design>/               # per-step logs       (generated)
 ```
+
+Steps 2 and 3 only stage files, so they write nothing under `results/`. Each
+numbered staging directory holds a copy of the one before it plus that step's
+own output. The design directory is never written to.
 
 ## Failure mechanisms
 
@@ -201,14 +215,14 @@ Every input is named by its full path, so the files can live next to
 inside a YAP checkout (e.g. `$(YAP_HOME)/W2W/input/<design>`).
 
 Only list the `*_From_*.bmap` files in `BMAP_FILES` that YAP should simulate.
-`generate_criticality` globs for that pattern in the staged objects directory,
+`generate_criticality` globs for that pattern in its own staging directory,
 so a `*_To_*.bmap` that is not staged is simply not simulated.
 
 `<design>.yaml` holds the YAP simulation parameters: wafer geometry, material
 properties, misalignment distributions and so on. Use an existing design's YAML
 as a starting point. The flow never modifies it - `prepare` copies it into
-`objects/` and patches the copy, so `OUTPUT_DIR` and `NUM_WAFER_STACKS` (or
-`NUM_DIE_STACKS` for D2W) in the original are ignored.
+its staging directory and patches the copy, so `OUTPUT_DIR` and
+`NUM_WAFER_STACKS` (or `NUM_DIE_STACKS` for D2W) in the original are ignored.
 
 Then run:
 
