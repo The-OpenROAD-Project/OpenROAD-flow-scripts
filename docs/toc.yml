@@ -26,6 +26,8 @@ entries:
     title: Flow Variables
   - file: user/AutoMemories.md
     title: Generated Memory Macros (AUTO_MEMORIES)
+  - file: user/ReportIssue.md
+    title: Reproduce and Debug a Run
   - file: user/KLayoutPythonDecks.md
     title: KLayout DRC and LVS Decks in Python
   - file: user/LargeDesigns.md
