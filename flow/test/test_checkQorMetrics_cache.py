@@ -605,6 +605,25 @@ class CachedOperatorTest(unittest.TestCase):
                     checkQorMetrics.cached_operator(saved)
 
 
+class WriteJsonAtomicallyTest(unittest.TestCase):
+    def test_failed_cleanup_keeps_the_write_error(self):
+        # The report must name the full disk, not the failed cleanup after it.
+        def full_disk(content, cache_file, **kwargs):
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "base.json")
+            with patch.object(
+                checkQorMetrics.json, "dump", side_effect=full_disk
+            ), patch.object(
+                checkQorMetrics.os, "unlink", side_effect=PermissionError("denied")
+            ), self.assertRaises(
+                OSError
+            ) as raised:
+                checkQorMetrics.write_json_atomically(path, {})
+        self.assertEqual(raised.exception.errno, errno.ENOSPC)
+
+
 class JudgeCachedRuleTest(unittest.TestCase):
     """deltaPct as the dashboard computes it: (target - base) / |base| * 100."""
 

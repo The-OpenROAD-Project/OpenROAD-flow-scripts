@@ -484,10 +484,13 @@ def write_json_atomically(path, content):
             json.dump(content, temp_file, indent=2)
             temp_file.write("\n")
         os.replace(temp_path, path)
-    except BaseException:
-        if os.path.exists(temp_path):
+    finally:
+        # After the replace there is no temporary file. A failed cleanup must
+        # not hide the error that stopped the write.
+        try:
             os.unlink(temp_path)
-        raise
+        except OSError:
+            pass
 
 
 def save_cache(results, cache_dir, endpoint, job_name):
