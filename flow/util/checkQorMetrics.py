@@ -53,6 +53,23 @@ run, which is not the same as failing it.
 --strict turns those into exit 2 (inconclusive) and 3 (unreachable) for a CI
 caller that wants to tell them apart. The last line of the report is
 `QoR check: PASS`, `FAIL`, `INCONCLUSIVE`, or `ERROR`.
+
+Offline use, for a site with no network access. Not the normal path:
+
+    # With network access: check as usual, and save each run's baseline and
+    # limits to DIR/<platform>/<design>/<variant>.json.
+    ./util/checkQorMetrics.py --save-cache DIR
+
+    # Without network access: judge the runs against the saved limits.
+    ./util/checkQorMetrics.py --offline-cache DIR
+
+The dashboard derives each limit from the baseline build and the rule alone,
+never from the metrics it was sent, so a saved limit gives the same verdict
+for any later run. The baseline and rules stay as they were when the cache was
+saved. Save from a full metadata.json: the dashboard returns only the rules
+for the metrics it receives. DASHBOARD_SAVE_CACHE and DASHBOARD_OFFLINE_CACHE
+set the same options for `make metadata-check`. A failure to save the cache
+exits 1.
 """
 
 import argparse
@@ -91,6 +108,21 @@ REQUEST_TIMEOUT = 60
 RETRY_ATTEMPTS = 3
 RETRY_BACKOFF_SECONDS = 1.0
 RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
+
+# Bump when the cache file layout changes, so an old cache is rejected rather
+# than misread.
+CACHE_FORMAT = 1
+# The per-metric reply fields that describe the rule, not the run that was sent.
+CACHED_RULE_FIELDS = (
+    "metricName",
+    "baseValue",
+    "thresholdValue",
+    "thresholdPct",
+    "comparisonType",
+    "mode",
+    "ruleSource",
+)
+
 
 # metadata.json records the ORFS commit, but genMetrics.py writes the strings
 # "git not on PATH" / "not a git repo" / "N/A" there when it cannot resolve one.
@@ -409,10 +441,313 @@ def post_check(endpoint, api_key, payload):
     return None, f"{error_message} (after {RETRY_ATTEMPTS} attempts)"
 
 
+class CacheError(Exception):
+    """A cache file is unreadable or not in the expected format."""
+
+
+def cache_path(cache_dir, platform, design, variant):
+    return os.path.join(cache_dir, platform, design, f"{variant}.json")
+
+
+def cache_record(result, endpoint, job_name):
+    """Builds the cache file content from one judged run."""
+    response = result["response"]
+    return {
+        "format": CACHE_FORMAT,
+        "savedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "endpoint": endpoint,
+        "jobName": job_name,
+        "baseBuildId": response.get("baseBuildId"),
+        "baseCommitSha": response.get("baseCommitSha"),
+        "baselineStrategy": response.get("baselineStrategy"),
+        "baselinePipeline": response.get("baselinePipeline"),
+        # The dashboard sends rules only for the metrics it receives, so the
+        # cache cannot judge a metric this request left out.
+        "sentMetrics": result["sent_metrics"],
+        "rules": [
+            {field: metric.get(field) for field in CACHED_RULE_FIELDS}
+            for metric in response.get("metrics", [])
+        ],
+    }
+
+
+def write_json_atomically(path, content):
+    """Writes content to path so that a failed write leaves the old file whole.
+
+    A full disk would otherwise leave a truncated cache that the next offline
+    check rejects. The temporary name includes the process ID, so two saves
+    of the same run cannot write to one file.
+    """
+    temp_path = f"{path}.{os.getpid()}.tmp"
+    try:
+        with open(temp_path, "w", encoding="utf-8") as temp_file:
+            json.dump(content, temp_file, indent=2)
+            temp_file.write("\n")
+        os.replace(temp_path, path)
+    except BaseException:
+        if os.path.exists(temp_path):
+            os.unlink(temp_path)
+        raise
+
+
+def save_cache(results, cache_dir, endpoint, job_name):
+    """Writes one cache file per run the dashboard judged.
+
+    Returns (report_lines, ok). Only a pass or fail reply is saved. Any other
+    run keeps the file an earlier save left, so an outage, a missing API key,
+    or a wrong job name does not replace a good cache with an empty one.
+    """
+    lines, ok, saved = [BANNER], True, 0
+    for result in results:
+        identity = f"{result['platform']}/{result['design']}/{result['variant']}"
+        if result["status"] not in ("pass", "fail"):
+            reason = result["error"] or f"the dashboard answered {result['status']}"
+            lines.append(f"[WARN] {identity}: not cached: {reason}")
+            continue
+        record = cache_record(result, endpoint, job_name)
+        try:
+            check_cache_record(record)
+        except CacheError as error:
+            # A nightly pass compares nothing, so there is nothing to save. Any
+            # other reply the cache cannot use means this script is out of date
+            # with the dashboard, so the save fails.
+            if record["baseBuildId"] is None:
+                lines.append(f"[WARN] {identity}: not cached: {error}")
+            else:
+                lines.append(f"[ERROR] {identity}: not cached: {error}")
+                ok = False
+            continue
+        path = cache_path(
+            cache_dir, result["platform"], result["design"], result["variant"]
+        )
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            write_json_atomically(path, record)
+            saved += 1
+        except OSError as error:
+            lines.append(f"[ERROR] {identity}: could not save {path}: {error}")
+            ok = False
+    lines.append(f"[INFO] Saved {saved} cache file(s) under {cache_dir}")
+    return lines, ok
+
+
+def cached_operator(rule):
+    """Rebuilds the operator the dashboard applied for a saved rule.
+
+    The reply names the applied mode but the rule's own comparisonType, so the
+    operator follows palantir Services/Threshold.cs: PeriodPadding and its
+    no-period fallback compare >=, Metric compares <=, and Direct compares ==
+    for anything but a lower- or higher-is-better rule.
+    """
+    mode, direction = rule["mode"], rule["comparisonType"]
+    if mode == "PeriodPadding" or rule["ruleSource"] == "rule_config_no_period":
+        return ">="
+    if mode == "Metric":
+        return "<="
+    if mode == "Direct":
+        return {"LowerIsBetter": "<=", "HigherIsBetter": ">="}.get(direction, "==")
+    padding = {
+        "LowerIsBetter": "<=",
+        "HigherIsBetter": ">=",
+        "Timing": ">=",
+        "Equal": "==",
+    }
+    if mode == "Padding" and direction in padding:
+        return padding[direction]
+    raise CacheError(f"unknown rule {mode!r}/{direction!r} for {rule['metricName']}")
+
+
+def is_text_or_none(value):
+    return value is None or isinstance(value, str)
+
+
+def is_finite_number(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:  # an int too large for a float
+        return False
+
+
+def check_rule(rule):
+    """Raises CacheError unless judge_cached_rule can use the saved rule.
+
+    The dashboard sends a metric that the baseline build lacks with no baseline
+    value and no limit. Any other rule needs both as finite numbers: json.load
+    accepts NaN, and every comparison with NaN is false, so a NaN limit would
+    pass any run.
+    """
+    if not isinstance(rule, dict) or any(f not in rule for f in CACHED_RULE_FIELDS):
+        raise CacheError(f"incomplete rule {rule!r}")
+    name = rule["metricName"]
+    if not isinstance(name, str):
+        raise CacheError(f"a rule has the metric name {name!r}")
+    for field in ("mode", "comparisonType", "ruleSource"):
+        if not is_text_or_none(rule[field]):
+            raise CacheError(f"{field} of {name} is {rule[field]!r}")
+    if rule["baseValue"] is None and rule["thresholdValue"] is None:
+        return
+    for field in ("baseValue", "thresholdValue"):
+        if not is_finite_number(rule[field]):
+            raise CacheError(f"{field} of {name} is {rule[field]!r}")
+    cached_operator(rule)
+
+
+# The fields a cache record must have, and the test each value must pass. The
+# report formats these values, so a wrong type would stop the whole sweep.
+CACHE_FIELDS = {
+    "baseBuildId": lambda value: isinstance(value, int) and not isinstance(value, bool),
+    "baseCommitSha": is_text_or_none,
+    "baselineStrategy": is_text_or_none,
+    "baselinePipeline": is_text_or_none,
+    "savedAt": is_text_or_none,
+    "sentMetrics": lambda value: isinstance(value, list)
+    and all(isinstance(name, str) for name in value),
+    "rules": lambda value: isinstance(value, list),
+}
+
+
+def check_cache_record(cache):
+    """Raises CacheError unless replay_cache can use the cache record.
+
+    save_cache checks a record before it writes it, so a reply that the cache
+    cannot use keeps the earlier file. load_cache checks it again, because the
+    file can change after the save.
+    """
+    if not isinstance(cache, dict) or cache.get("format") != CACHE_FORMAT:
+        raise CacheError(f"not a format {CACHE_FORMAT} cache record")
+    # A nightly run passes with no baseline build: nothing was compared.
+    if cache.get("baseBuildId") is None:
+        raise CacheError(
+            f"no baseline build (strategy {cache.get('baselineStrategy')!r})"
+        )
+    for field, valid in CACHE_FIELDS.items():
+        if field not in cache or not valid(cache[field]):
+            raise CacheError(f"unusable {field}: {cache.get(field)!r}")
+    for rule in cache["rules"]:
+        check_rule(rule)
+
+
+def judge_cached_rule(rule, target):
+    """Returns the dashboard's per-metric result for a rule that check_rule accepts."""
+    if rule["baseValue"] is None:
+        return {
+            "metricName": rule["metricName"],
+            "targetValue": target,
+            "status": "missing_from_baseline",
+            "ruleSource": "none",
+        }
+    # Floats, not the dashboard's decimals: the online path parses the reply as
+    # float, so the saved limit already has float precision. The verdicts can
+    # differ only for a target within one float step of the limit.
+    base, limit = rule["baseValue"], rule["thresholdValue"]
+    operator = cached_operator(rule)
+    if operator == "<=":
+        violated = target > limit
+    elif operator == ">=":
+        violated = target < limit
+    else:
+        violated = target != limit
+    # The dashboard divides by |base|, so the sign follows the change.
+    delta = (target - base) / abs(base) * 100 if base else None
+    return {
+        **rule,
+        "targetValue": target,
+        "deltaPct": delta,
+        "status": "fail" if violated else "pass",
+    }
+
+
+def load_cache(path):
+    """Returns the saved reply at path, None if there is none, or raises CacheError.
+
+    Only a missing file means no cache. A file that cannot be read, or that
+    check_cache_record rejects, is damaged. It is not a design without a
+    baseline.
+    """
+    try:
+        with open(path, encoding="utf-8") as cache_file:
+            cache = json.load(cache_file)
+    except FileNotFoundError:
+        return None
+    except OSError as error:
+        raise CacheError(f"could not read {path}: {error}") from error
+    except (UnicodeError, json.JSONDecodeError) as error:
+        raise CacheError(
+            f"{path} is damaged: {error}. Save the cache again."
+        ) from error
+    try:
+        check_cache_record(cache)
+    except CacheError as error:
+        raise CacheError(f"{path}: {error}. Save the cache again.") from error
+    return cache
+
+
+def replay_cache(cache_dir, payload):
+    """Judges a check payload against a saved reply, as the dashboard would.
+
+    Returns (reply, error_message) like post_check, with the reply in the
+    dashboard's format, so the report and the exit status are the same as
+    online. Raises CacheError for an unusable file.
+    """
+    # load_metadata already left out NaN and Infinity, for both paths, so
+    # every target here is finite.
+    targets = payload["Metrics"]
+
+    path = cache_path(
+        cache_dir,
+        payload["PlatformName"],
+        payload["DesignName"],
+        payload["VariantName"],
+    )
+    cache = load_cache(path)
+    if cache is None:
+        reply = {"status": "no_baseline", "baselineStrategy": f"no cache file {path}"}
+        return reply, None
+
+    # The dashboard reports only the metrics it was sent, so a saved rule for a
+    # metric this run does not have is skipped, not reported as missing.
+    metrics = [
+        judge_cached_rule(rule, targets[rule["metricName"]])
+        for rule in cache["rules"]
+        if rule["metricName"] in targets
+    ]
+
+    # A metric the saved request left out, for example one that was not finite
+    # then, has no saved rule, but the dashboard can have one. So a run that
+    # would pass is inconclusive until the cache is saved again.
+    sent = set(cache["sentMetrics"])
+    unjudged = sorted(name for name in targets if name not in sent)
+    statuses = [metric["status"] for metric in metrics]
+    if "fail" in statuses:
+        status = "fail"
+    elif "pass" in statuses and not unjudged:
+        status = "pass"
+    else:
+        status = "inconclusive"
+    return {
+        "status": status,
+        "offline": True,
+        "unjudged": unjudged,
+        "baselineStrategy": (
+            f"{cache['baselineStrategy'] or 'none'}, cached {cache['savedAt'] or '?'}"
+        ),
+        "baselinePipeline": cache["baselinePipeline"],
+        "baseBuildId": cache["baseBuildId"],
+        "baseCommitSha": cache["baseCommitSha"],
+        "totals": {
+            "passed": statuses.count("pass"),
+            "failed": statuses.count("fail"),
+            "missingFromBaseline": statuses.count("missing_from_baseline"),
+        },
+        "metrics": metrics,
+    }, None
+
+
 def check_run(
     run,
-    endpoint,
-    api_key,
+    send,
     base_commit,
     job_name,
     only_prefix=None,
@@ -423,6 +758,8 @@ def check_run(
 ):
     """Checks one (platform, design, variant) and returns a result dict.
 
+    send takes the check payload and returns (reply, error_message), like
+    post_check. It may raise CacheError for an unusable offline cache.
     commit replaces the one metadata.json records. branch is sent only with a
     job_name: without one the dashboard ignores it and resolves the baseline
     from the commit alone. merge_base_ref, when set, pins a commit that no
@@ -438,6 +775,7 @@ def check_run(
         "response": None,
         "error": None,
         "metric_count": 0,
+        "sent_metrics": [],
         "dropped": [],
         # How an automatic merge-base pin went: the pinned sha and its ref, the
         # pin dropped because it had no build, or why no pin was made.
@@ -448,7 +786,7 @@ def check_run(
     }
 
     def ask(payload):
-        response, error = post_check(endpoint, api_key, payload)
+        response, error = send(payload)
         # render_run reads the response as a mapping. A well-formed endpoint
         # always sends one, but a proxy error page or a bare JSON list would
         # not, so reject it here instead of raising a level up.
@@ -472,6 +810,7 @@ def check_run(
             result["error"] = str(error)
             return result
         result["metric_count"] = len(metrics)
+        result["sent_metrics"] = sorted(metrics)
         result["dropped"] = dropped
         commit = commit or recorded_commit
         result["commit"] = commit
@@ -507,11 +846,17 @@ def check_run(
         if base_commit:
             payload["BaseCommitSha"] = base_commit
 
-        response, error = ask(payload)
+        # An unusable cache is a local file problem, like a bad metadata.json.
+        try:
+            response, error = ask(payload)
+        except CacheError as cache_error:
+            result["status"] = "invalid"
+            result["error"] = str(cache_error)
+            return result
         # An automatic pin is a guess, and the merge base often has no build of
         # the design. Ask again without it, so the dashboard falls back to the
         # latest master build as it does for any commit. An explicit
-        # --base-commit stays exact.
+        # --base-commit stays exact. An offline check makes no pin.
         if automatic_pin and error is None and response.get("status") == "no_baseline":
             del payload["BaseCommitSha"]
             result["merge_base"] = None
@@ -630,7 +975,24 @@ def render_run(result, verbose):
             )
     lines.extend(dropped_lines(result))
 
-    if result["status"] == "inconclusive":
+    unjudged = response.get("unjudged")
+    if unjudged and verbose:
+        lines.append(
+            "[WARN] The cache cannot judge these metrics, which the saved run "
+            "did not send: " + ", ".join(unjudged) + ". Save the cache again."
+        )
+    elif unjudged:
+        lines.append(
+            f"[WARN] The cache cannot judge {len(unjudged)} metric(s), which the "
+            "saved run did not send. Save the cache again. Use --verbose to list "
+            "them."
+        )
+    elif result["status"] == "inconclusive" and response.get("offline"):
+        lines.append(
+            "[WARN] Nothing was evaluated. The cache holds no rule for the "
+            "metrics sent; save it again from a full metadata.json."
+        )
+    elif result["status"] == "inconclusive":
         lines.append(
             "[WARN] Nothing was evaluated. The design may not be ingested yet, "
             "or the platform is private and no DASHBOARD_API_KEY was set."
@@ -820,7 +1182,8 @@ def parse_args(argv):
         "Default: the upstream/master remote-tracking ref if it names a commit, "
         "else origin/master. Set to none to turn off local pinning. When local "
         "pinning applies, an explicit REF with no merge base is an error. "
-        "Ignored with --base-commit or --job-name. Env: DASHBOARD_MERGE_BASE.",
+        "Ignored with --base-commit, --job-name or --offline-cache. "
+        "Env: DASHBOARD_MERGE_BASE.",
     )
     parser.add_argument(
         "--api-url",
@@ -898,9 +1261,50 @@ def parse_args(argv):
         help="Report every rule-checked metric, not only the failing ones, "
         "and name the metrics absent from the baseline build.",
     )
+    parser.add_argument(
+        "--save-cache",
+        metavar="DIR",
+        default=os.environ.get("DASHBOARD_SAVE_CACHE") or None,
+        help="Also save each run's baseline and limits under DIR for a later "
+        "--offline-cache check. Env: DASHBOARD_SAVE_CACHE.",
+    )
+    parser.add_argument(
+        "--offline-cache",
+        metavar="DIR",
+        default=os.environ.get("DASHBOARD_OFFLINE_CACHE") or None,
+        help="Judge the runs against the limits saved under DIR, without "
+        "contacting the dashboard. --job-name, --branch and --merge-base are "
+        "ignored. Env: DASHBOARD_OFFLINE_CACHE.",
+    )
     args = parser.parse_args(argv)
     if args.metadata and not (args.platform and args.design):
         parser.error("--metadata requires --platform and --design")
+    if args.offline_cache and args.save_cache:
+        parser.error("--offline-cache and --save-cache cannot be used together")
+    # The dashboard returns rules only for the metrics it was sent, and the
+    # cache file has no prefix in its name, so a prefixed save would replace a
+    # full cache with a partial one.
+    if args.save_cache and args.only_prefix:
+        parser.error("--save-cache needs every metric; drop --only-prefix")
+    if args.offline_cache and args.base_commit:
+        parser.error("--offline-cache uses the saved baseline; drop --base-commit")
+    if args.offline_cache and args.beta:
+        parser.error("--offline-cache contacts no dashboard; drop --beta")
+    if args.offline_cache and args.api_url:
+        parser.error("--offline-cache contacts no dashboard; drop --api-url")
+    # An empty value, such as an unset shell variable, would otherwise turn
+    # the option off and send the metrics to the dashboard.
+    for flag, value in (
+        ("--offline-cache", args.offline_cache),
+        ("--save-cache", args.save_cache),
+    ):
+        if value == "":
+            parser.error(f"{flag} needs a directory")
+    # The cache fixes the baseline, so an offline check resolves no pipeline.
+    # CI often exports DASHBOARD_JOB_NAME and DASHBOARD_BRANCH, so they are
+    # ignored, not refused.
+    if args.offline_cache:
+        args.job_name = args.branch = None
     return args
 
 
@@ -968,6 +1372,7 @@ def run_check(argv=None):
             return 1
     # A pipeline run follows its CI branch rules, and CI checkouts often fetch
     # no remote branches, so every commit there would look unpushed.
+    # Offline, the cache fixes the baseline, so there is nothing to resolve.
     # The flag and the variable are read apart so an error can name the one the
     # user set.
     merge_base_ref = None
@@ -978,7 +1383,7 @@ def run_check(argv=None):
         merge_base_ref = os.environ["DASHBOARD_MERGE_BASE"]
         merge_base_source = "DASHBOARD_MERGE_BASE"
     pin_off = (merge_base_ref or "").lower() == "none"
-    if base_commit or args.job_name or pin_off:
+    if base_commit or args.job_name or args.offline_cache or pin_off:
         merge_base_ref = merge_base_source = None
     elif not merge_base_ref:
         merge_base_ref = default_merge_base_ref()
@@ -986,6 +1391,18 @@ def run_check(argv=None):
     branch = ""
     if args.job_name:
         branch = (args.branch if args.branch is not None else current_branch()).strip()
+
+    # Cache paths are the caller's, like --metadata, not relative to flow/.
+    offline_cache = args.offline_cache and os.path.join(
+        INVOCATION_DIR, args.offline_cache
+    )
+    save_cache_dir = args.save_cache and os.path.join(INVOCATION_DIR, args.save_cache)
+    if offline_cache and not os.path.isdir(offline_cache):
+        line = f"[ERROR] No cache directory at {offline_cache}."
+        print(line)
+        if not args.metadata and os.path.isdir(REPORTS_FOLDER):
+            write_log([line])
+        return 1
 
     if args.metadata:
         # Single-run mode: the caller (make metadata-check) names the run and
@@ -1006,8 +1423,24 @@ def run_check(argv=None):
     # Printed now so a long sweep is not silent, and kept for the log file: a
     # saved report is unreadable without knowing which deployment answered it and
     # whether the caller had a key.
-    header.append(f"[INFO] Checking {len(runs)} run(s) against {endpoint}")
-    if not api_key:
+    if offline_cache:
+        header.append(
+            f"[INFO] Checking {len(runs)} run(s) offline against the cache in "
+            f"{offline_cache}. The dashboard was not contacted."
+        )
+
+        def send(payload):
+            return replay_cache(offline_cache, payload)
+
+    else:
+        header.append(f"[INFO] Checking {len(runs)} run(s) against {endpoint}")
+
+        def send(payload):
+            return post_check(endpoint, api_key, payload)
+
+    if save_cache_dir:
+        header.append(f"[INFO] Saving the baselines and limits to {save_cache_dir}")
+    if not api_key and not offline_cache:
         header.append(
             "[INFO] No DASHBOARD_API_KEY set — checking public data only. "
             "Private platforms will report as inconclusive, not as an auth error."
@@ -1029,7 +1462,7 @@ def run_check(argv=None):
             f"[WARN] Checking as a build of {args.job_name} with no branch (git "
             "could not name one, and no --branch): resolved as a feature branch."
         )
-    else:
+    elif not offline_cache:
         header.append(
             "[INFO] Baseline from the dashboard's default pipelines, resolved "
             "from " + (f"commit {commit}" if commit else "each run's recorded commit")
@@ -1058,8 +1491,7 @@ def run_check(argv=None):
             pool.map(
                 lambda run: check_run(
                     run,
-                    endpoint,
-                    api_key,
+                    send,
                     base_commit,
                     args.job_name,
                     args.only_prefix,
@@ -1075,6 +1507,12 @@ def run_check(argv=None):
     body = []
     for result in results:
         body.extend(render_run(result, args.verbose))
+    saved = True
+    if save_cache_dir:
+        cache_lines, saved = save_cache(
+            results, save_cache_dir, endpoint, args.job_name
+        )
+        body.extend(cache_lines)
     body.extend(summarize(results))
 
     for line in body:
@@ -1083,7 +1521,9 @@ def run_check(argv=None):
     if not args.metadata:
         write_log(header + body)
 
-    return exit_code(results, args.strict)
+    # The verdict still describes the check, but a caller that asked for a
+    # cache must not mistake a failed save for success.
+    return exit_code(results, args.strict) if saved else 1
 
 
 if __name__ == "__main__":

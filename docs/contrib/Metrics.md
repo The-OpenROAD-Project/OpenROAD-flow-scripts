@@ -95,7 +95,7 @@ These environment variables shape the comparison:
 - `DASHBOARD_MERGE_BASE` (`--merge-base`) names the ref used to compute the merge base of a local commit that no remote-tracking ref contains.
   The default is `refs/remotes/upstream/master` when that ref names a commit, else `refs/remotes/origin/master`.
   Set it if your project remote has another name, or set it to `none` to leave unpushed commits to the dashboard.
-  `DASHBOARD_BASE_COMMIT` or `DASHBOARD_JOB_NAME` disables local pinning.
+  `DASHBOARD_BASE_COMMIT`, `DASHBOARD_JOB_NAME` or `DASHBOARD_OFFLINE_CACHE` disables local pinning.
 - `DASHBOARD_BASE_COMMIT` (`--base-commit`) pins the baseline to the build of
   that commit. Nothing else is tried: if that commit has no build of the
   design, the check is inconclusive.
@@ -124,6 +124,62 @@ metrics is expected and justifiable. If so, say so in the pull request: the
 baseline moves with `master`, so a merged change becomes the new baseline
 without a file update. Rule tolerances live in the dashboard, not in this
 repository.
+
+## Checking without network access
+
+This is for a site that cannot reach the dashboard. It is not the normal
+path: the saved baseline does not move with `master`, and the saved rules do
+not follow changes made in the dashboard.
+
+On a machine that can reach the dashboard, run the check as usual and save
+the replies:
+
+``` shell
+cd OpenROAD-flow-scripts/flow
+make metadata DASHBOARD_SAVE_CACHE=/path/to/qor-cache  # one design
+./util/checkQorMetrics.py --save-cache /path/to/qor-cache  # every run under reports/
+```
+
+This writes `/path/to/qor-cache/<platform>/<design>/<variant>.json`. Each
+file holds the baseline build and, for every rule, the baseline value and
+the limit. The dashboard computes a limit from the baseline and the rule
+only, never from the run that it checks, so the saved limit gives the same
+verdict for a later run. The dashboard returns only the rules for the
+metrics that it receives, so save from a full `metadata.json`.
+`--save-cache` does not accept `--only-prefix`, so `make metadata-synth`
+fails while `DASHBOARD_SAVE_CACHE` is set. Only a `PASS` or `FAIL`
+reply is saved. A run with no reply, no baseline, or nothing evaluated
+(for example, a private platform with no `DASHBOARD_API_KEY`) keeps its
+earlier cache file, and so does a nightly pass that compared nothing. A
+reply with a rule that this script cannot replay, for example a new
+dashboard threshold mode, also keeps the earlier file and fails the check:
+update ORFS, then save again. A cache file that cannot be written fails the
+check.
+
+Copy the directory to the offline site and check against it:
+
+``` shell
+make metadata DASHBOARD_OFFLINE_CACHE=/path/to/qor-cache
+./util/checkQorMetrics.py --offline-cache /path/to/qor-cache
+```
+
+An empty `DASHBOARD_OFFLINE_CACHE` or `DASHBOARD_SAVE_CACHE` turns the
+option off, as for the other variables. The report and the verdict line
+are the same as online, except for the metrics that the saved run did not
+send (see below). The header says
+that the check ran offline. Each run names the saved baseline build and the
+date it was saved. A run that has no cache file reports "no baseline", the
+same as a design that the dashboard does not know. To update the baseline,
+save the cache again.
+
+The cache fixes the baseline, so an offline check ignores
+`DASHBOARD_JOB_NAME`, `DASHBOARD_BRANCH` and `DASHBOARD_MERGE_BASE`. It
+refuses `--base-commit`, `--beta` and `--api-url`. The cache has no rule
+for a metric that the saved run did not send, for example a metric that
+was not finite then. If such a metric is in a later run, that run is
+`INCONCLUSIVE` unless a saved rule fails. Save the cache again to judge it.
+A cache file that cannot be read, or that has a value of the wrong type,
+is an error.
 
 ## Removed: rules files (`rules-<variant>.json`)
 

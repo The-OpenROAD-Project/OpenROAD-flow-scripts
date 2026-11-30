@@ -1,0 +1,633 @@
+#!/usr/bin/env python3
+"""Tests for the offline cache in util/checkQorMetrics.py.
+
+The QoR dashboard is replaced by a stub at the HTTP boundary
+(urllib.request.urlopen), so these tests need no network and no flow run.
+An offline check must never reach that boundary.
+"""
+
+import errno
+import io
+import json
+import math
+import os
+import sys
+import tempfile
+import unittest
+import urllib.error
+from unittest.mock import patch
+
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "util"))
+
+import checkQorMetrics
+
+COMMIT = "0123456789abcdef0123456789abcdef01234567"
+BASE_COMMIT = "fedcba9876543210fedcba9876543210fedcba98"
+
+
+class FakeResponse:
+    """The part of an HTTP response that post_check reads."""
+
+    def __init__(self, body):
+        self._body = json.dumps(body).encode("utf-8")
+
+    def read(self):
+        return self._body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def rule(name, base, limit, comparison, mode="Padding", source="rule_config"):
+    """One per-metric entry as the dashboard sends it."""
+    return {
+        "metricName": name,
+        "status": "pass",
+        "baseValue": base,
+        "targetValue": base,
+        "thresholdValue": limit,
+        "thresholdPct": 10,
+        "deltaPct": 0.0,
+        "comparisonType": comparison,
+        "mode": mode,
+        "ruleSource": source,
+    }
+
+
+AREA = "finish__design__instance__area"
+SLACK = "finish__timing__setup__ws"
+DRC = "detailedroute__route__drc_errors"
+
+REPLY = {
+    "status": "pass",
+    "baselineStrategy": "latest-master-local",
+    "baselinePipeline": "nightly",
+    "baseBuildId": 42,
+    "baseCommitSha": BASE_COMMIT,
+    "totals": {"passed": 3, "failed": 0, "missingFromBaseline": 1},
+    "metrics": [
+        rule(AREA, 1000, 1100, "LowerIsBetter"),
+        rule(SLACK, -0.5, -0.8, "Timing", mode="PeriodPadding"),
+        rule(DRC, 0, 0, "LowerIsBetter", mode="Direct"),
+        {
+            "metricName": "finish__power__total",
+            "targetValue": 1.0,
+            "status": "missing_from_baseline",
+            "ruleSource": "none",
+        },
+    ],
+}
+
+
+class CacheTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp_dir.cleanup)
+        self.cache_dir = os.path.join(self.tmp_dir.name, "cache")
+        env = patch.dict(os.environ)
+        env.start()
+        self.addCleanup(env.stop)
+        for name in [name for name in os.environ if name.startswith("DASHBOARD_")]:
+            del os.environ[name]
+        sleep = patch.object(checkQorMetrics.time, "sleep")
+        sleep.start()
+        self.addCleanup(sleep.stop)
+        checkQorMetrics.local_merge_base.cache_clear()
+        self.addCleanup(checkQorMetrics.local_merge_base.cache_clear)
+        # git and the sweep log use the current directory. An empty directory
+        # outside any repository keeps this checkout out of both.
+        previous = os.getcwd()
+        os.chdir(self.tmp_dir.name)
+        self.addCleanup(os.chdir, previous)
+
+    def write_metadata(self, **metrics):
+        values = {AREA: 1050, SLACK: -0.6, DRC: 0, "finish__power__total": 1.0}
+        values.update(metrics)
+        values = {name: value for name, value in values.items() if value is not None}
+        values["run__flow__scripts_commit"] = COMMIT
+        path = os.path.join(self.tmp_dir.name, "metadata.json")
+        with open(path, "w", encoding="utf-8") as metadata_file:
+            json.dump(values, metadata_file)
+        return path
+
+    def run_check(self, extra_args, metadata=None, reply=REPLY, error=None):
+        """Returns (exit_status, report_lines, requests_sent)."""
+        requests = []
+
+        def urlopen(request, timeout=None):
+            requests.append(request)
+            if error is not None:
+                raise error
+            return FakeResponse(reply)
+
+        metadata = metadata or self.write_metadata()
+        argv = ["-m", metadata, "-p", "asap7", "-d", "gcd"] + list(extra_args)
+        with patch.object(
+            checkQorMetrics.urllib.request, "urlopen", side_effect=urlopen
+        ), patch("sys.stdout", new_callable=io.StringIO) as stdout:
+            status = checkQorMetrics.run_check(argv)
+        return status, stdout.getvalue().splitlines(), requests
+
+    def cache_file(self):
+        return os.path.join(self.cache_dir, "asap7", "gcd", "base.json")
+
+    def save(self):
+        status, lines, _ = self.run_check(["--save-cache", self.cache_dir])
+        self.assertEqual(status, 0, lines)
+
+    def test_save_keeps_only_rule_fields(self):
+        self.save()
+        with open(self.cache_file(), encoding="utf-8") as cache_file:
+            cache = json.load(cache_file)
+        self.assertEqual(cache["format"], checkQorMetrics.CACHE_FORMAT)
+        self.assertEqual(cache["baseBuildId"], 42)
+        self.assertEqual(cache["baseCommitSha"], BASE_COMMIT)
+        self.assertEqual(len(cache["rules"]), 4)
+        for saved in cache["rules"]:
+            self.assertNotIn("targetValue", saved)
+            self.assertNotIn("status", saved)
+
+    def test_offline_pass_sends_nothing(self):
+        self.save()
+        status, lines, requests = self.run_check(["--offline-cache", self.cache_dir])
+        self.assertEqual(status, 0, lines)
+        self.assertEqual(requests, [])
+        self.assertEqual(lines[-1], "QoR check: PASS")
+        self.assertTrue(any("The dashboard was not contacted" in l for l in lines))
+        self.assertTrue(any("latest-master-local, cached " in l for l in lines))
+        self.assertTrue(any(l.endswith(", nightly)") for l in lines), lines)
+        self.assertTrue(any("3 passed, 0 failed, 1 missing" in l for l in lines))
+
+    def test_offline_fail_on_each_operator(self):
+        self.save()
+        cases = {
+            AREA: 1101,  # LowerIsBetter padding: <= 1100
+            SLACK: -0.81,  # PeriodPadding: >= -0.8, whatever the rule says
+            DRC: 1,  # Direct LowerIsBetter: <= baseline
+        }
+        for name, value in cases.items():
+            with self.subTest(metric=name):
+                metadata = self.write_metadata(**{name: value})
+                status, lines, _ = self.run_check(
+                    ["--offline-cache", self.cache_dir], metadata=metadata
+                )
+                self.assertEqual(status, 1, lines)
+                self.assertEqual(lines[-1], "QoR check: FAIL")
+                self.assertTrue(any(l.startswith(f"| {name}") for l in lines))
+
+    def test_offline_limit_is_inclusive(self):
+        self.save()
+        metadata = self.write_metadata(**{AREA: 1100, SLACK: -0.8})
+        status, lines, _ = self.run_check(
+            ["--offline-cache", self.cache_dir], metadata=metadata
+        )
+        self.assertEqual(status, 0, lines)
+
+    def test_env_var_selects_offline(self):
+        self.save()
+        os.environ["DASHBOARD_OFFLINE_CACHE"] = self.cache_dir
+        status, lines, requests = self.run_check([])
+        self.assertEqual(status, 0, lines)
+        self.assertEqual(requests, [])
+
+    def test_no_cache_file_is_no_baseline(self):
+        os.makedirs(self.cache_dir)
+        status, lines, _ = self.run_check(["--offline-cache", self.cache_dir])
+        self.assertEqual(status, 0, lines)
+        self.assertEqual(lines[-1], "QoR check: INCONCLUSIVE")
+        status, _, _ = self.run_check(["--offline-cache", self.cache_dir, "--strict"])
+        self.assertEqual(status, 2)
+
+    def test_unjudged_reply_keeps_the_previous_cache(self):
+        # A missing API key or a wrong job name gets such a reply for a design
+        # that has a real baseline.
+        self.save()
+        replies = (
+            {"status": "no_baseline", "baselineStrategy": "none", "metrics": []},
+            dict(REPLY, status="inconclusive", metrics=[]),
+        )
+        for reply in replies:
+            with self.subTest(status=reply["status"]):
+                status, lines, _ = self.run_check(
+                    ["--save-cache", self.cache_dir], reply=reply
+                )
+                self.assertEqual(status, 0, lines)
+                self.assertIn(
+                    f"[WARN] asap7/gcd/base: not cached: the dashboard answered "
+                    f"{reply['status']}",
+                    lines,
+                )
+                with open(self.cache_file(), encoding="utf-8") as cache_file:
+                    self.assertEqual(len(json.load(cache_file)["rules"]), 4)
+
+    def test_unsent_metric_is_skipped(self):
+        self.save()
+        metadata = self.write_metadata(**{DRC: None})
+        status, lines, _ = self.run_check(
+            ["--offline-cache", self.cache_dir], metadata=metadata
+        )
+        self.assertEqual(status, 0, lines)
+        self.assertTrue(any("2 passed, 0 failed, 1 missing" in l for l in lines))
+
+    def test_metric_unsent_at_save_is_not_passed(self):
+        # The slack was -inf at save time, so it was left out of the request and
+        # the dashboard sent no rule for it. Online, a later finite slack is
+        # judged. Offline, the cache cannot judge it, so the run must not PASS.
+        reply = dict(
+            REPLY, metrics=[m for m in REPLY["metrics"] if m["metricName"] != SLACK]
+        )
+        metadata = self.write_metadata(**{SLACK: float("-inf")})
+        status, lines, _ = self.run_check(
+            ["--save-cache", self.cache_dir], metadata=metadata, reply=reply
+        )
+        self.assertEqual(status, 0, lines)
+        later = self.write_metadata(**{SLACK: -5.0})
+        status, lines, _ = self.run_check(
+            ["--offline-cache", self.cache_dir, "--strict", "--verbose"],
+            metadata=later,
+        )
+        self.assertEqual(status, 2, lines)
+        self.assertEqual(lines[-1], "QoR check: INCONCLUSIVE")
+        self.assertTrue(
+            any(
+                l.startswith("[WARN] The cache cannot judge") and SLACK in l
+                for l in lines
+            ),
+            lines,
+        )
+        self.assertFalse(any("The cache holds no rule" in l for l in lines))
+        # A failed rule still fails the run.
+        failing = self.write_metadata(**{SLACK: -5.0, AREA: 2000})
+        status, lines, _ = self.run_check(
+            ["--offline-cache", self.cache_dir], metadata=failing
+        )
+        self.assertEqual(status, 1, lines)
+        self.assertEqual(lines[-1], "QoR check: FAIL")
+        self.assertTrue(
+            any(
+                l.startswith("[WARN] The cache cannot judge 1 metric(s)") for l in lines
+            ),
+            lines,
+        )
+
+    def test_offline_inconclusive_names_the_cache(self):
+        self.save()
+        metadata = self.write_metadata(**{AREA: None, SLACK: None, DRC: None})
+        status, lines, _ = self.run_check(
+            ["--offline-cache", self.cache_dir], metadata=metadata
+        )
+        self.assertEqual(status, 0, lines)
+        self.assertEqual(lines[-1], "QoR check: INCONCLUSIVE")
+        self.assertTrue(any("The cache holds no rule" in l for l in lines))
+        self.assertFalse(any("DASHBOARD_API_KEY" in l for l in lines))
+
+    def test_non_finite_metrics_are_left_out_as_online(self):
+        # Online, non-finite values are left out of the request and the rest
+        # is judged. Offline must judge the same metrics.
+        self.save()
+        metadata = self.write_metadata(**{AREA: float("nan"), SLACK: float("-inf")})
+        status, lines, requests = self.run_check(
+            ["--offline-cache", self.cache_dir, "--strict"], metadata=metadata
+        )
+        self.assertEqual(requests, [])
+        self.assertEqual(status, 0, lines)
+        self.assertEqual(lines[-1], "QoR check: PASS")
+        self.assertIn(f"[WARN] Left out 2 non-finite metric(s): {AREA}, {SLACK}", lines)
+        self.assertTrue(any("1 passed, 0 failed, 1 missing" in l for l in lines))
+
+    def test_only_non_finite_metrics_is_error_offline(self):
+        self.save()
+        metadata = self.write_metadata(
+            **{
+                AREA: float("nan"),
+                SLACK: float("inf"),
+                DRC: float("nan"),
+                "finish__power__total": float("-inf"),
+            }
+        )
+        status, lines, requests = self.run_check(
+            ["--offline-cache", self.cache_dir], metadata=metadata
+        )
+        self.assertEqual(requests, [])
+        self.assertEqual(status, 1, lines)
+        self.assertEqual(lines[-1], "QoR check: ERROR")
+        self.assertTrue(any("no finite numeric metrics" in l for l in lines))
+
+    def test_unusable_cache_is_error(self):
+        os.makedirs(os.path.dirname(self.cache_file()))
+        for content in ("{not json", json.dumps({"format": 0, "rules": []})):
+            with self.subTest(content=content):
+                with open(self.cache_file(), "w", encoding="utf-8") as cache_file:
+                    cache_file.write(content)
+                status, lines, _ = self.run_check(["--offline-cache", self.cache_dir])
+                self.assertEqual(status, 1, lines)
+                self.assertEqual(lines[-1], "QoR check: ERROR")
+                self.assertTrue(any("Save the cache again" in l for l in lines))
+
+    def test_malformed_cache_is_error(self):
+        # A save writes only a judged reply, so each of these is a damaged file.
+        # Each must give ERROR for its run, not a verdict or a crash.
+        def drop_saved_at(cache):
+            del cache["savedAt"]
+
+        def drop_area_base(cache):
+            # A rule with a limit but no baseline value is not an absent metric.
+            cache["rules"][0]["baseValue"] = None
+
+        def drop_rule_field(cache):
+            del cache["rules"][0]["mode"]
+
+        def list_comparison_type(cache):
+            cache["rules"][0]["comparisonType"] = ["LowerIsBetter"]
+
+        def oversized_limit(cache):
+            cache["rules"][0]["thresholdValue"] = 10**400
+
+        changes = (
+            {"baseBuildId": None},
+            {"baseBuildId": "42"},
+            {"baseCommitSha": 123},
+            {"baselineStrategy": ["latest-master"]},
+            {"rules": {}},
+            {"rules": [[]]},
+            {"sentMetrics": None},
+            drop_saved_at,
+            drop_area_base,
+            drop_rule_field,
+            list_comparison_type,
+            oversized_limit,
+        )
+        for change in changes:
+            with self.subTest(change=getattr(change, "__name__", change)):
+                self.save()
+                with open(self.cache_file(), encoding="utf-8") as cache_file:
+                    cache = json.load(cache_file)
+                if callable(change):
+                    change(cache)
+                else:
+                    cache.update(change)
+                with open(self.cache_file(), "w", encoding="utf-8") as cache_file:
+                    json.dump(cache, cache_file)
+                metadata = self.write_metadata(**{AREA: 2000})
+                status, lines, _ = self.run_check(
+                    ["--offline-cache", self.cache_dir], metadata=metadata
+                )
+                self.assertEqual(status, 1, lines)
+                self.assertEqual(lines[-1], "QoR check: ERROR")
+                self.assertTrue(any("Save the cache again" in l for l in lines))
+
+    def test_unreadable_cache_entry_is_error(self):
+        # Only a missing file means no cache. Here the entry is a directory.
+        os.makedirs(self.cache_file())
+        status, lines, _ = self.run_check(["--offline-cache", self.cache_dir])
+        self.assertEqual(status, 1, lines)
+        self.assertEqual(lines[-1], "QoR check: ERROR")
+
+    def test_invalid_cached_number_is_error(self):
+        # A NaN limit compares false both ways, so it would pass any run.
+        for field, value in (
+            ("thresholdValue", float("nan")),
+            ("thresholdValue", float("inf")),
+            ("thresholdValue", "1100"),
+            ("baseValue", True),
+        ):
+            with self.subTest(field=field, value=value):
+                self.save()
+                with open(self.cache_file(), encoding="utf-8") as cache_file:
+                    cache = json.load(cache_file)
+                cache["rules"][0][field] = value
+                with open(self.cache_file(), "w", encoding="utf-8") as cache_file:
+                    json.dump(cache, cache_file)
+                metadata = self.write_metadata(**{AREA: 5000})
+                status, lines, _ = self.run_check(
+                    ["--offline-cache", self.cache_dir, "--strict"],
+                    metadata=metadata,
+                )
+                self.assertEqual(status, 1, lines)
+                self.assertEqual(lines[-1], "QoR check: ERROR")
+
+    def test_failed_refresh_keeps_the_previous_cache(self):
+        self.save()
+
+        def partial_dump(content, cache_file, **kwargs):
+            cache_file.write('{"format": 1, "rul')
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+        metadata = self.write_metadata()
+        with patch.object(checkQorMetrics.json, "dump", side_effect=partial_dump):
+            status, lines, _ = self.run_check(
+                ["--save-cache", self.cache_dir], metadata=metadata
+            )
+        self.assertEqual(status, 1, lines)
+        self.assertTrue(any("No space left on device" in l for l in lines))
+        self.assertEqual(os.listdir(os.path.dirname(self.cache_file())), ["base.json"])
+        status, lines, _ = self.run_check(["--offline-cache", self.cache_dir])
+        self.assertEqual(status, 0, lines)
+        self.assertEqual(lines[-1], "QoR check: PASS")
+
+    def test_nightly_pass_keeps_the_previous_cache(self):
+        # A nightly run passes with no baseline build: nothing was compared, so
+        # there is nothing to save, and that is not a failure.
+        self.save()
+        reply = dict(
+            REPLY,
+            baseBuildId=None,
+            baseCommitSha=None,
+            baselineStrategy="nightly-accepted",
+            metrics=[],
+        )
+        status, lines, _ = self.run_check(["--save-cache", self.cache_dir], reply=reply)
+        self.assertEqual(status, 0, lines)
+        self.assertTrue(
+            any(
+                l.startswith("[WARN] asap7/gcd/base: not cached: no baseline build")
+                for l in lines
+            ),
+            lines,
+        )
+        with open(self.cache_file(), encoding="utf-8") as cache_file:
+            self.assertEqual(json.load(cache_file)["baseBuildId"], 42)
+
+    def test_unusable_reply_fails_the_save(self):
+        # A judged reply with a rule this script cannot replay, for example a
+        # new dashboard mode, means the cache would hide that rule offline. The
+        # save fails and keeps the earlier file.
+        self.save()
+        replies = {
+            "unknown rule": rule(AREA, 1000, 1100, None),
+            "a list as comparisonType": rule(AREA, 1000, 1100, ["LowerIsBetter"]),
+            "an oversized limit": rule(AREA, 1000, 10**400, "LowerIsBetter"),
+        }
+        for reason, bad_rule in replies.items():
+            with self.subTest(reason=reason):
+                reply = dict(REPLY, metrics=[bad_rule])
+                status, lines, _ = self.run_check(
+                    ["--save-cache", self.cache_dir], reply=reply
+                )
+                self.assertEqual(status, 1, lines)
+                self.assertTrue(
+                    any(
+                        l.startswith("[ERROR] asap7/gcd/base: not cached: ")
+                        for l in lines
+                    ),
+                    lines,
+                )
+                with open(self.cache_file(), encoding="utf-8") as cache_file:
+                    self.assertEqual(len(json.load(cache_file)["rules"]), 4)
+
+    def test_outage_keeps_the_previous_cache(self):
+        self.save()
+        status, lines, _ = self.run_check(
+            ["--save-cache", self.cache_dir],
+            error=urllib.error.URLError("offline"),
+        )
+        self.assertEqual(status, 0, lines)
+        self.assertTrue(any("not cached: <urlopen error offline>" in l for l in lines))
+        with open(self.cache_file(), encoding="utf-8") as cache_file:
+            self.assertEqual(json.load(cache_file)["baseBuildId"], 42)
+
+    def test_failed_save_exits_1(self):
+        with open(self.cache_dir, "w", encoding="utf-8") as blocker:
+            blocker.write("a file where the directory should be")
+        status, lines, _ = self.run_check(["--save-cache", self.cache_dir])
+        self.assertEqual(status, 1, lines)
+        self.assertEqual(lines[-1], "QoR check: PASS")
+
+    def test_offline_resolves_no_baseline(self):
+        # The cache fixes the baseline. A local merge base lookup would only
+        # add git calls and could reject a run the cache can judge.
+        self.save()
+        os.environ["DASHBOARD_MERGE_BASE"] = "upstream/master"
+        with patch.object(
+            checkQorMetrics,
+            "local_merge_base",
+            side_effect=AssertionError("merge base looked up offline"),
+        ), patch.object(
+            checkQorMetrics,
+            "default_merge_base_ref",
+            side_effect=AssertionError("merge base ref resolved offline"),
+        ):
+            for extra in ([], ["--merge-base", "origin/master"]):
+                with self.subTest(args=extra):
+                    status, lines, _ = self.run_check(
+                        ["--offline-cache", self.cache_dir] + extra
+                    )
+                    self.assertEqual(status, 0, lines)
+                    self.assertFalse(any("merge base" in l for l in lines), lines)
+                    self.assertFalse(
+                        any("default pipelines" in l for l in lines), lines
+                    )
+
+    def test_offline_ignores_the_job_name(self):
+        # CI often exports DASHBOARD_JOB_NAME. Offline, the cache fixes the
+        # baseline, so no branch is looked up and no pipeline is named.
+        self.save()
+        os.environ["DASHBOARD_JOB_NAME"] = "ORFS-Nightly"
+        with patch.object(
+            checkQorMetrics,
+            "current_branch",
+            side_effect=AssertionError("branch looked up offline"),
+        ):
+            status, lines, _ = self.run_check(["--offline-cache", self.cache_dir])
+        self.assertEqual(status, 0, lines)
+        self.assertFalse(any("ORFS-Nightly" in l for l in lines), lines)
+
+    def test_missing_cache_dir_exits_1(self):
+        status, lines, requests = self.run_check(["--offline-cache", self.cache_dir])
+        self.assertEqual(status, 1, lines)
+        self.assertEqual(requests, [])
+
+    def test_missing_cache_dir_replaces_a_stale_sweep_log(self):
+        metadata = os.path.join("reports", "asap7", "gcd", "base", "metadata.json")
+        os.makedirs(os.path.dirname(metadata))
+        with open(metadata, "w", encoding="utf-8") as metadata_file:
+            json.dump({AREA: 1050, "run__flow__scripts_commit": COMMIT}, metadata_file)
+        with open(checkQorMetrics.LOG_FILENAME, "w", encoding="utf-8") as log_file:
+            log_file.write("QoR check: PASS\n")
+        with patch("sys.stdout", new_callable=io.StringIO):
+            status = checkQorMetrics.run_check(["--offline-cache", self.cache_dir])
+        self.assertEqual(status, 1)
+        with open(checkQorMetrics.LOG_FILENAME, encoding="utf-8") as log_file:
+            log = log_file.read()
+        self.assertIn("No cache directory", log)
+        self.assertNotIn("QoR check: PASS", log)
+
+    def test_conflicting_options(self):
+        for extra in (
+            ["--offline-cache", "a", "--save-cache", "b"],
+            ["--offline-cache", "a", "--base-commit", BASE_COMMIT],
+            ["--save-cache", "a", "--only-prefix", "synth__"],
+            ["--offline-cache", "a", "--beta"],
+            ["--offline-cache", "a", "--api-url", "https://example.invalid"],
+            # An empty value, such as an unset shell variable, must not fall
+            # back to an online check.
+            ["--offline-cache", ""],
+            ["--save-cache", ""],
+        ):
+            with self.subTest(args=extra):
+                with patch("sys.stderr", new_callable=io.StringIO):
+                    with self.assertRaises(SystemExit):
+                        self.run_check(extra)
+
+
+class CachedOperatorTest(unittest.TestCase):
+    """The operator table from palantir Services/Threshold.cs."""
+
+    def test_operator_table(self):
+        cases = [
+            ("Padding", "LowerIsBetter", "rule_config", "<="),
+            ("Padding", "HigherIsBetter", "rule_config", ">="),
+            ("Padding", "Timing", "rule_config", ">="),
+            ("Padding", "Equal", "rule_config", "=="),
+            ("PeriodPadding", "Timing", "rule_config", ">="),
+            ("PeriodPadding", "LowerIsBetter", "rule_config", ">="),
+            ("Padding", "LowerIsBetter", "rule_config_no_period", ">="),
+            ("Metric", "HigherIsBetter", "rule_config", "<="),
+            ("Padding", "HigherIsBetter", "rule_config_no_reference", ">="),
+            ("Direct", "LowerIsBetter", "rule_config", "<="),
+            ("Direct", "HigherIsBetter", "rule_config", ">="),
+            ("Direct", "Timing", "rule_config", "=="),
+            ("Direct", "Equal", "rule_config", "=="),
+        ]
+        for mode, comparison, source, expected in cases:
+            with self.subTest(mode=mode, comparison=comparison, source=source):
+                saved = rule("m", 1, 1, comparison, mode=mode, source=source)
+                self.assertEqual(checkQorMetrics.cached_operator(saved), expected)
+
+    def test_unknown_rule_raises(self):
+        for mode, comparison in (("Padding", None), ("Other", "LowerIsBetter")):
+            with self.subTest(mode=mode, comparison=comparison):
+                saved = rule("m", 1, 1, comparison, mode=mode)
+                with self.assertRaises(checkQorMetrics.CacheError):
+                    checkQorMetrics.cached_operator(saved)
+
+
+class JudgeCachedRuleTest(unittest.TestCase):
+    """deltaPct as the dashboard computes it: (target - base) / |base| * 100."""
+
+    def delta(self, base, target):
+        saved = rule("m", base, base, "LowerIsBetter")
+        return checkQorMetrics.judge_cached_rule(saved, target)["deltaPct"]
+
+    def test_negative_baseline_keeps_the_sign_of_the_change(self):
+        # A worse slack (-0.5 to -0.6) is a negative change, as on the dashboard.
+        self.assertAlmostEqual(self.delta(-0.5, -0.6), -20.0)
+        self.assertAlmostEqual(self.delta(-0.5, -0.4), 20.0)
+
+    def test_positive_baseline(self):
+        self.assertAlmostEqual(self.delta(1000, 1100), 10.0)
+
+    def test_unchanged_negative_baseline_is_positive_zero(self):
+        delta = self.delta(-0.5, -0.5)
+        self.assertEqual(delta, 0.0)
+        self.assertEqual(math.copysign(1, delta), 1)
+
+    def test_zero_baseline_has_no_delta(self):
+        self.assertIsNone(self.delta(0, 5))
+
+
+if __name__ == "__main__":
+    unittest.main()
