@@ -63,11 +63,13 @@ to follow.
 ## Failure
 
 - **A script never guards a read the flow guarantees.** A variable with a
-  default in `flow/scripts/variables.yaml` is always set, and an input file
-  the step declares is always there: no `file exists` before reading it, no
+  default in `flow/scripts/variables.yaml`, read in a stage its `stages:`
+  list names, is always set and is read as `$::env(X)`; an input file the
+  step declares is always there: no `file exists` before reading it, no
   `env_var_exists_and_non_empty` or `env_var_or_empty` fallback for it. The
   read fails, loudly, at the line that does it.
-  *Breaks:* the guard is a code path no CI run exercises, and a missing
+  *Breaks:* the guard is a code path no CI run exercises, it lets an empty
+  value silently take the other branch, and a missing
   variable or file shows up later, somewhere else, as a wrong result.
 - **A failing step never writes the file a successful step writes.** It
   calls `error`, and `flow/scripts/run_step.tcl` writes
