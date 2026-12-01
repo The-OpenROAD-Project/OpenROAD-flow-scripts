@@ -499,6 +499,7 @@ INFER_CLKGATES_MIN_NET_SIZE:
     Minimum number of flip-flops sharing a clock and enable for
     INFER_CLKGATES to replace their enable with a clock gating cell. Smaller
     groups keep their enable flip-flops. Unset gates every group.
+  default: ""
   stages:
     - synth
 NEG_CLKGATE_AND_PORTS:
@@ -542,6 +543,7 @@ UNSET_ABC9_BOX_CELLS:
 EARLY_SIZING_CAP_RATIO:
   description: |
     Ratio between the input pin capacitance and the output pin load during initial gate sizing.
+  default: ""
   stages:
     - place
 MIN_BUF_CELL_AND_PORTS:
@@ -622,6 +624,7 @@ BALANCE_ROWS:
 ADDITIONAL_SITES:
   description: >
     Passed as -additional_sites to initialize_floorplan.
+  default: ""
   stages:
     - floorplan
 PLACE_SITE:
@@ -727,6 +730,7 @@ FILL_CELLS:
 TAP_CELL_NAME:
   description: |
     Name of the cell to use in tap cell insertion.
+  default: ""
 CELL_PAD_IN_SITES_GLOBAL_PLACEMENT:
   description: >
     Cell padding on both sides in site widths to ease routability during global
@@ -783,6 +787,7 @@ PLACE_DENSITY_LB_ADDON:
   description: >
     Check the lower boundary of the PLACE_DENSITY and add
     PLACE_DENSITY_LB_ADDON if it exists.
+  default: ""
   stages:
     - floorplan
     - place
@@ -812,6 +817,7 @@ DPO_MAX_DISPLACEMENT:
 GPL_RANDOM_SEED:
   description: |
     Specifies a random seed for global placement.  Useful for perturbation studies.
+  default: ""
   stages:
     - place
 GPL_TIMING_DRIVEN:
@@ -836,6 +842,7 @@ GPL_KEEP_OVERFLOW:
   description: >
     Passed as -keep_resize_below_overflow to global_placement.
     Only used when GPL_TIMING_DRIVEN is enabled.
+  default: ""
   stages:
     - place
 MIN_PLACE_STEP_COEF:
@@ -1327,6 +1334,7 @@ MACRO_WRAPPERS:
 CTS_BUF_DISTANCE:
   description: |
     Distance (in microns) between buffers.
+  default: ""
   stages:
     - cts
   tunable: 1
@@ -1334,6 +1342,7 @@ CTS_BUF_DISTANCE:
 CTS_BUF_LIST:
   description: |
     List of cells used to construct the clock tree. Overrides buffer inference.
+  default: ""
   stages:
     - cts
 CLUSTER_FLOPS:
@@ -1353,6 +1362,7 @@ CLUSTER_FLOPS_ARGS:
 CTS_CLUSTER_DIAMETER:
   description: >
     Maximum diameter (in microns) of sink cluster.
+  default: ""
   stages:
     - cts
   tunable: 1
@@ -1360,6 +1370,7 @@ CTS_CLUSTER_DIAMETER:
 CTS_CLUSTER_SIZE:
   description: >
     Maximum number of sinks per cluster.
+  default: ""
   stages:
     - cts
   tunable: 1
@@ -1367,6 +1378,7 @@ CTS_CLUSTER_SIZE:
 CTS_LIB_NAME:
   description: |
     Name of the Liberty library to use in selecting the clock buffers.
+  default: ""
   stages:
     - cts
 CTS_USEFUL_SKEW:
@@ -1614,24 +1626,28 @@ RTLMP_MAX_INST:
   description: >
     Maximum number of standard cells in a cluster. If unset, rtl_macro_placer
     will calculate a value based on the design attributes.
+  default: ""
   stages:
     - floorplan
 RTLMP_MIN_INST:
   description: >
     Minimum number of standard cells in a cluster. If unset, rtl_macro_placer
     will calculate a value based on the design attributes.
+  default: ""
   stages:
     - floorplan
 RTLMP_MAX_MACRO:
   description: >
     Maximum number of macros in a cluster. If unset, rtl_macro_placer will
     calculate a value based on the design attributes.
+  default: ""
   stages:
     - floorplan
 RTLMP_MIN_MACRO:
   description: >
     Minimum number of macros in a cluster. If unset, rtl_macro_placer will
     calculate a value based on the design attributes.
+  default: ""
   stages:
     - floorplan
 RTLMP_MIN_CHANNEL_SIZE:

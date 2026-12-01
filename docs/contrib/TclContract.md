@@ -50,6 +50,11 @@ to follow.
   when ORFS wants a value other than the tool's.
   *Breaks:* a change to the default in OpenROAD has no effect in ORFS, and
   the two drift apart.
+- **An optional value the tool chooses when it is absent defaults to `""`
+  and is tested with `$::env(X) ne ""` where it decides whether an option
+  is passed.** `append_env_var ... 1` passes nothing for `""`.
+  *Breaks:* the guard is a code path no CI run exercises, and a misspelled
+  or erased variable silently lets the tool choose.
 - **A script never trades an explicit variable for a clever one.** A flag
   that means one thing (`has_clock`) stays a flag; an empty string or a
   sentinel value never stands in for it.
