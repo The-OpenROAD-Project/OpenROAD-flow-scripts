@@ -88,7 +88,7 @@ proc read_design_sources { } {
     }
     set slang_args [list \
       -D SYNTHESIS --keep-hierarchy --compat=vcs --ignore-assertions --top $::env(DESIGN_NAME) \
-      {*}$vIdirsArgs {*}[env_var_or_empty VERILOG_DEFINES]]
+      {*}$vIdirsArgs {*}$::env(VERILOG_DEFINES)]
 
     # slang requires all files at once
     lappend slang_args {*}[synth_verilog_files]
@@ -116,10 +116,8 @@ proc read_design_sources { } {
     # Apply module blackboxing based on module names as they appear
     # in the input, that is before any module name mangling done
     # by elaboration and synthesis
-    if { [env_var_exists_and_non_empty SYNTH_BLACKBOXES] } {
-      foreach m $::env(SYNTH_BLACKBOXES) {
-        lappend slang_args --blackboxed-module "$m"
-      }
+    foreach m $::env(SYNTH_BLACKBOXES) {
+      lappend slang_args --blackboxed-module "$m"
     }
 
     # Blackbox AUTO_MEMORIES-detected memory modules so their generated
@@ -149,7 +147,7 @@ proc read_design_sources { } {
     if { [env_var_exists_and_non_empty VERILOG_INCLUDE_DIRS] } {
       verific -vlog-incdir {*}$::env(VERILOG_INCLUDE_DIRS)
     }
-    if { [env_var_exists_and_non_empty VERILOG_DEFINES] } {
+    if { $::env(VERILOG_DEFINES) ne "" } {
       verific -vlog-define {*}$::env(VERILOG_DEFINES)
     }
     verific -sv2012 {*}[synth_verilog_files]
@@ -160,7 +158,7 @@ proc read_design_sources { } {
       chparam -set $key $value $::env(DESIGN_NAME)
     }
 
-    if { [env_var_exists_and_non_empty SYNTH_BLACKBOXES] } {
+    if { $::env(SYNTH_BLACKBOXES) ne "" } {
       error "Non-empty SYNTH_BLACKBOXES unsupported with HDL frontend \"verific\""
     }
     if { [llength [concat [auto_memories_blackboxes] [auto_memories_names inline.txt]]] > 0 } {
@@ -168,7 +166,7 @@ proc read_design_sources { } {
     }
   } elseif { ![env_var_exists_and_non_empty SYNTH_HDL_FRONTEND] } {
     verilog_defaults -push
-    if { [env_var_exists_and_non_empty VERILOG_DEFINES] } {
+    if { $::env(VERILOG_DEFINES) ne "" } {
       verilog_defaults -add {*}$::env(VERILOG_DEFINES)
     }
     foreach file [synth_verilog_files] {
@@ -203,7 +201,7 @@ proc read_design_sources { } {
       read_auto_memories_inline
       hierarchy -check -top $::env(DESIGN_NAME)
     }
-    if { [env_var_exists_and_non_empty SYNTH_BLACKBOXES] } {
+    if { $::env(SYNTH_BLACKBOXES) ne "" } {
       hierarchy -check -top $::env(DESIGN_NAME)
       foreach m $::env(SYNTH_BLACKBOXES) {
         blackbox $m
@@ -234,17 +232,13 @@ foreach lib $::env(LIB_FILES) {
 # Exclude dont_use cells. This includes macros that are specified via
 # LIB_FILES and ADDITIONAL_LIBS that are included in LIB_FILES.
 set lib_dont_use_args ""
-if { [env_var_exists_and_non_empty DONT_USE_CELLS] } {
-  foreach cell $::env(DONT_USE_CELLS) {
-    lappend lib_dont_use_args -dont_use $cell
-  }
+foreach cell $::env(DONT_USE_CELLS) {
+  lappend lib_dont_use_args -dont_use $cell
 }
 # Never map logic onto a hardened block. A block's timing model gives a
 # constant output a function, and ABC would take the block for a gate.
-if { [env_var_exists_and_non_empty BLOCKS] } {
-  foreach block $::env(BLOCKS) {
-    lappend lib_dont_use_args -dont_use $block
-  }
+foreach block $::env(BLOCKS) {
+  lappend lib_dont_use_args -dont_use $block
 }
 
 # Technology mapping for cells

@@ -41,7 +41,7 @@ gui::set_display_controls "Instances/Physical/Fill cell" visible false
 gui::set_display_controls "Misc/Instances/*" visible false
 save_image -resolution $resolution $::env(REPORTS_DIR)/final_placement.webp
 
-if { [env_var_exists_and_non_empty PWR_NETS_VOLTAGES] } {
+if { $::env(PWR_NETS_VOLTAGES) ne "" } {
   gui::set_display_controls "Heat Maps/IR Drop" visible true
   gui::set_heatmap IRDrop Layer $::env(IR_DROP_LAYER)
   gui::set_heatmap IRDrop ShowLegend 1

@@ -17,9 +17,7 @@ proc lec_check_enabled { } {
 
 proc write_lec_verilog { filename } {
   set remove_cells [find_physical_only_masters]
-  if { [env_var_exists_and_non_empty REMOVE_CELLS_FOR_LEC] } {
-    lappend remove_cells {*}$::env(REMOVE_CELLS_FOR_LEC)
-  }
+  lappend remove_cells {*}$::env(REMOVE_CELLS_FOR_LEC)
   set out_file $::env(RESULTS_DIR)/$filename
   write_verilog -remove_cells $remove_cells $out_file
 
