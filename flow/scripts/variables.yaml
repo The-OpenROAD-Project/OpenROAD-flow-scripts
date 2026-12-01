@@ -1891,6 +1891,22 @@ SEC_CHECK:
   stages:
     - synth
     - final
+REMOVE_LIBS_FOR_LEC:
+  description: >
+    Liberty files, as named in LIB_FILES, that are not passed to
+    kepler-formal for lec checks.
+  stages:
+    - cts
+    - final
+  default: ""
+KEPLER_FORMAL_EXE:
+  description: >
+    The kepler-formal executable that runs the LEC_CHECK and SEC_CHECK
+    equivalence checks. Defaults to the one built into tools/install.
+  stages:
+    - synth
+    - cts
+    - final
 LEC_AUX_VERILOG_FILES:
   description: >
     Additional Verilog files (e.g. blackbox stubs) to include in generated
