@@ -1,4 +1,4 @@
-if { [llength [find_macros]] != 0 } {
+if { [find_macros] ne "" } {
   if { ![env_var_exists_and_non_empty RTLMP_RPT_DIR] } {
     set ::env(RTLMP_RPT_DIR) "$::env(OBJECTS_DIR)/rtlmp"
   }
