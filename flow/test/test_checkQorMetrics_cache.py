@@ -14,6 +14,7 @@ import os
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 import urllib.error
 from unittest.mock import patch
 
@@ -113,7 +114,9 @@ class CacheTest(unittest.TestCase):
             json.dump(values, metadata_file)
         return path
 
-    def run_check(self, extra_args, metadata=None, reply=REPLY, error=None):
+    def run_check(
+        self, extra_args, metadata=None, reply=REPLY, error=None, *, sweep=False
+    ):
         """Returns (exit_status, report_lines, requests_sent)."""
         requests = []
 
@@ -123,8 +126,10 @@ class CacheTest(unittest.TestCase):
                 raise error
             return FakeResponse(reply)
 
-        metadata = metadata or self.write_metadata()
-        argv = ["-m", metadata, "-p", "asap7", "-d", "gcd"] + list(extra_args)
+        argv = list(extra_args)
+        if not sweep:
+            metadata = metadata or self.write_metadata()
+            argv = ["-m", metadata, "-p", "asap7", "-d", "gcd"] + argv
         with patch.object(
             checkQorMetrics.urllib.request, "urlopen", side_effect=urlopen
         ), patch("sys.stdout", new_callable=io.StringIO) as stdout:
@@ -337,6 +342,18 @@ class CacheTest(unittest.TestCase):
             # A rule with a limit but no baseline value is not an absent metric.
             cache["rules"][0]["baseValue"] = None
 
+        def clear_active_rule(cache):
+            cache["rules"][0].update(baseValue=None, thresholdValue=None)
+
+        def keep_only_missing_rule(cache):
+            cache["rules"] = cache["rules"][-1:]
+
+        def unknown_direct_direction(cache):
+            cache["rules"][2]["comparisonType"] = None
+
+        def unknown_period_fallback_mode(cache):
+            cache["rules"][1].update(mode="Other", ruleSource="rule_config_no_period")
+
         def drop_rule_field(cache):
             del cache["rules"][0]["mode"]
 
@@ -347,15 +364,22 @@ class CacheTest(unittest.TestCase):
             cache["rules"][0]["thresholdValue"] = 10**400
 
         changes = (
+            {"format": True},
+            {"format": 1.0},
             {"baseBuildId": None},
             {"baseBuildId": "42"},
             {"baseCommitSha": 123},
             {"baselineStrategy": ["latest-master"]},
             {"rules": {}},
+            {"rules": []},
             {"rules": [[]]},
             {"sentMetrics": None},
             drop_saved_at,
             drop_area_base,
+            clear_active_rule,
+            keep_only_missing_rule,
+            unknown_direct_direction,
+            unknown_period_fallback_mode,
             drop_rule_field,
             list_comparison_type,
             oversized_limit,
@@ -456,14 +480,25 @@ class CacheTest(unittest.TestCase):
         # new dashboard mode, means the cache would hide that rule offline. The
         # save fails and keeps the earlier file.
         self.save()
+        cache_file = Path(self.cache_file())
+        previous = cache_file.read_bytes()
         replies = {
-            "unknown rule": rule(AREA, 1000, 1100, None),
-            "a list as comparisonType": rule(AREA, 1000, 1100, ["LowerIsBetter"]),
-            "an oversized limit": rule(AREA, 1000, 10**400, "LowerIsBetter"),
+            "unknown rule": dict(REPLY, metrics=[rule(AREA, 1000, 1100, None)]),
+            "a list as comparisonType": dict(
+                REPLY, metrics=[rule(AREA, 1000, 1100, ["LowerIsBetter"])]
+            ),
+            "an oversized limit": dict(
+                REPLY, metrics=[rule(AREA, 1000, 10**400, "LowerIsBetter")]
+            ),
+            "empty metrics": dict(REPLY, metrics=[]),
+            "unjudged metrics": dict(REPLY, metrics=REPLY["metrics"][-1:]),
+            "no baseline ID for a comparison": dict(REPLY, baseBuildId=None),
+            "no baseline ID for a failed comparison": dict(
+                REPLY, status="fail", baseBuildId=None
+            ),
         }
-        for reason, bad_rule in replies.items():
+        for reason, reply in replies.items():
             with self.subTest(reason=reason):
-                reply = dict(REPLY, metrics=[bad_rule])
                 status, lines, _ = self.run_check(
                     ["--save-cache", self.cache_dir], reply=reply
                 )
@@ -475,8 +510,7 @@ class CacheTest(unittest.TestCase):
                     ),
                     lines,
                 )
-                with open(self.cache_file(), encoding="utf-8") as cache_file:
-                    self.assertEqual(len(json.load(cache_file)["rules"]), 4)
+                self.assertEqual(cache_file.read_bytes(), previous)
 
     def test_outage_keeps_the_previous_cache(self):
         self.save()
@@ -525,15 +559,104 @@ class CacheTest(unittest.TestCase):
         # CI often exports DASHBOARD_JOB_NAME. Offline, the cache fixes the
         # baseline, so no branch is looked up and no pipeline is named.
         self.save()
-        os.environ["DASHBOARD_JOB_NAME"] = "ORFS-Nightly"
+        os.environ["DASHBOARD_BRANCH"] = "feature-branch"
         with patch.object(
             checkQorMetrics,
             "current_branch",
             side_effect=AssertionError("branch looked up offline"),
         ):
-            status, lines, _ = self.run_check(["--offline-cache", self.cache_dir])
+            for job in ("", "ORFS-Nightly"):
+                with self.subTest(job=job), patch.dict(
+                    os.environ, {"DASHBOARD_JOB_NAME": job}
+                ):
+                    status, lines, _ = self.run_check(
+                        ["--offline-cache", self.cache_dir]
+                    )
+                    self.assertEqual(status, 0, lines)
+                    self.assertNotIn("--branch", "\n".join(lines))
+                    self.assertNotIn("ORFS-Nightly", "\n".join(lines))
+
+    def test_offline_only_checks_metrics_matching_the_prefix(self):
+        self.save()
+        metadata = self.write_metadata(**{AREA: 2000})
+        status, lines, requests = self.run_check(
+            ["--offline-cache", self.cache_dir, "--only-prefix", "detailedroute__"],
+            metadata=metadata,
+        )
+        self.assertEqual(requests, [])
         self.assertEqual(status, 0, lines)
-        self.assertFalse(any("ORFS-Nightly" in l for l in lines), lines)
+        self.assertEqual(lines[-1], "QoR check: PASS")
+        self.assertTrue(any("1 passed, 0 failed, 0 missing" in line for line in lines))
+
+    def test_cache_options_use_the_environment_unless_the_cli_overrides_it(self):
+        other_dir = Path(self.tmp_dir.name) / "other-cache"
+        with patch.dict(os.environ, {"DASHBOARD_SAVE_CACHE": self.cache_dir}):
+            status, lines, _ = self.run_check([])
+            self.assertEqual(status, 0, lines)
+            self.assertTrue(Path(self.cache_file()).is_file())
+        with patch.dict(os.environ, {"DASHBOARD_SAVE_CACHE": str(other_dir)}):
+            self.save()
+        self.assertFalse(other_dir.exists())
+        with patch.dict(os.environ, {"DASHBOARD_OFFLINE_CACHE": str(other_dir)}):
+            status, lines, requests = self.run_check(
+                ["--offline-cache", self.cache_dir]
+            )
+        self.assertEqual(status, 0, lines)
+        self.assertEqual(lines[-1], "QoR check: PASS")
+        self.assertEqual(requests, [])
+
+    def test_empty_cache_environment_uses_the_online_check_without_saving(self):
+        with patch.dict(
+            os.environ, {"DASHBOARD_OFFLINE_CACHE": "", "DASHBOARD_SAVE_CACHE": ""}
+        ):
+            status, lines, requests = self.run_check([])
+        self.assertEqual(status, 0, lines)
+        self.assertEqual(len(requests), 1)
+        self.assertFalse(any("cache" in line for line in lines), lines)
+
+    def test_sweep_saves_and_replays_two_runs(self):
+        metadata = Path(self.write_metadata()).read_text(encoding="utf-8")
+        for design in ("gcd", "aes"):
+            path = Path("reports", "asap7", design, "base", "metadata.json")
+            path.parent.mkdir(parents=True)
+            path.write_text(metadata, encoding="utf-8")
+        status, lines, requests = self.run_check(
+            ["--save-cache", self.cache_dir], sweep=True
+        )
+        self.assertEqual(status, 0, lines)
+        self.assertEqual(len(requests), 2)
+        status, lines, requests = self.run_check(
+            ["--offline-cache", self.cache_dir], sweep=True
+        )
+        self.assertEqual(status, 0, lines)
+        self.assertEqual(requests, [])
+        log = Path(checkQorMetrics.LOG_FILENAME).read_text(encoding="utf-8")
+        self.assertIn("asap7/aes/base: PASS", log)
+        self.assertIn("asap7/gcd/base: PASS", log)
+        self.assertEqual(log.splitlines()[-1], "QoR check: PASS")
+
+    def test_a_failed_online_check_still_saves_the_rules(self):
+        metadata = self.write_metadata(**{AREA: 2000})
+        reply = dict(
+            REPLY,
+            status="fail",
+            totals={"passed": 2, "failed": 1, "missingFromBaseline": 1},
+            metrics=[
+                dict(REPLY["metrics"][0], status="fail", targetValue=2000),
+                *REPLY["metrics"][1:],
+            ],
+        )
+        status, lines, _ = self.run_check(
+            ["--save-cache", self.cache_dir], metadata=metadata, reply=reply
+        )
+        self.assertEqual(status, 1, lines)
+        self.assertEqual(lines[-1], "QoR check: FAIL")
+        status, lines, requests = self.run_check(
+            ["--offline-cache", self.cache_dir], metadata=metadata
+        )
+        self.assertEqual(requests, [])
+        self.assertEqual(status, 1, lines)
+        self.assertEqual(lines[-1], "QoR check: FAIL")
 
     def test_missing_cache_dir_exits_1(self):
         status, lines, requests = self.run_check(["--offline-cache", self.cache_dir])
@@ -571,6 +694,20 @@ class CacheTest(unittest.TestCase):
                 with patch("sys.stderr", new_callable=io.StringIO):
                     with self.assertRaises(SystemExit):
                         self.run_check(extra)
+
+    def test_offline_conflict_names_the_environment_variable(self):
+        for name, value in (
+            ("DASHBOARD_BASE_COMMIT", BASE_COMMIT),
+            ("DASHBOARD_API_URL", "https://example.invalid"),
+            ("DASHBOARD_SAVE_CACHE", self.cache_dir),
+        ):
+            with self.subTest(name=name), patch.dict(
+                os.environ, {name: value, "DASHBOARD_OFFLINE_CACHE": self.cache_dir}
+            ), patch("sys.stderr", new_callable=io.StringIO) as stderr:
+                with self.assertRaises(SystemExit) as error:
+                    self.run_check([])
+                self.assertEqual(error.exception.code, 2)
+                self.assertIn(name, stderr.getvalue().splitlines()[-1])
 
 
 class CachedOperatorTest(unittest.TestCase):

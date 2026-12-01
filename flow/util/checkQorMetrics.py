@@ -514,7 +514,12 @@ def save_cache(results, cache_dir, endpoint, job_name):
             # A nightly pass compares nothing, so there is nothing to save. Any
             # other reply the cache cannot use means this script is out of date
             # with the dashboard, so the save fails.
-            if record["baseBuildId"] is None:
+            if (
+                result["status"] == "pass"
+                and record["baseBuildId"] is None
+                and record["baselineStrategy"] == "nightly-accepted"
+                and not record["rules"]
+            ):
                 lines.append(f"[WARN] {identity}: not cached: {error}")
             else:
                 lines.append(f"[ERROR] {identity}: not cached: {error}")
@@ -543,12 +548,21 @@ def cached_operator(rule):
     for anything but a lower- or higher-is-better rule.
     """
     mode, direction = rule["mode"], rule["comparisonType"]
-    if mode == "PeriodPadding" or rule["ruleSource"] == "rule_config_no_period":
+    if mode == "PeriodPadding" or (
+        mode == "Padding" and rule["ruleSource"] == "rule_config_no_period"
+    ):
         return ">="
     if mode == "Metric":
         return "<="
     if mode == "Direct":
-        return {"LowerIsBetter": "<=", "HigherIsBetter": ">="}.get(direction, "==")
+        direct = {
+            "LowerIsBetter": "<=",
+            "HigherIsBetter": ">=",
+            "Timing": "==",
+            "Equal": "==",
+        }
+        if direction in direct:
+            return direct[direction]
     padding = {
         "LowerIsBetter": "<=",
         "HigherIsBetter": ">=",
@@ -590,7 +604,13 @@ def check_rule(rule):
         if not is_text_or_none(rule[field]):
             raise CacheError(f"{field} of {name} is {rule[field]!r}")
     if rule["baseValue"] is None and rule["thresholdValue"] is None:
-        return
+        if (
+            rule["mode"] is None
+            and rule["comparisonType"] is None
+            and rule["ruleSource"] in (None, "none")
+        ):
+            return
+        raise CacheError(f"rule for {name} has no baseline value or limit")
     for field in ("baseValue", "thresholdValue"):
         if not is_finite_number(rule[field]):
             raise CacheError(f"{field} of {name} is {rule[field]!r}")
@@ -618,7 +638,11 @@ def check_cache_record(cache):
     cannot use keeps the earlier file. load_cache checks it again, because the
     file can change after the save.
     """
-    if not isinstance(cache, dict) or cache.get("format") != CACHE_FORMAT:
+    if (
+        not isinstance(cache, dict)
+        or type(cache.get("format")) is not int
+        or cache["format"] != CACHE_FORMAT
+    ):
         raise CacheError(f"not a format {CACHE_FORMAT} cache record")
     # A nightly run passes with no baseline build: nothing was compared.
     if cache.get("baseBuildId") is None:
@@ -630,6 +654,8 @@ def check_cache_record(cache):
             raise CacheError(f"unusable {field}: {cache.get(field)!r}")
     for rule in cache["rules"]:
         check_rule(rule)
+    if not any(rule["baseValue"] is not None for rule in cache["rules"]):
+        raise CacheError("no rules with a baseline value and limit")
 
 
 def judge_cached_rule(rule, target):
@@ -1283,18 +1309,27 @@ def parse_args(argv):
     if args.metadata and not (args.platform and args.design):
         parser.error("--metadata requires --platform and --design")
     if args.offline_cache and args.save_cache:
-        parser.error("--offline-cache and --save-cache cannot be used together")
+        parser.error(
+            "--offline-cache (DASHBOARD_OFFLINE_CACHE) and "
+            "--save-cache (DASHBOARD_SAVE_CACHE) cannot be used together"
+        )
     # The dashboard returns rules only for the metrics it was sent, and the
     # cache file has no prefix in its name, so a prefixed save would replace a
     # full cache with a partial one.
     if args.save_cache and args.only_prefix:
         parser.error("--save-cache needs every metric; drop --only-prefix")
     if args.offline_cache and args.base_commit:
-        parser.error("--offline-cache uses the saved baseline; drop --base-commit")
+        parser.error(
+            "--offline-cache uses the saved baseline. "
+            "Remove --base-commit or unset DASHBOARD_BASE_COMMIT."
+        )
     if args.offline_cache and args.beta:
         parser.error("--offline-cache contacts no dashboard; drop --beta")
     if args.offline_cache and args.api_url:
-        parser.error("--offline-cache contacts no dashboard; drop --api-url")
+        parser.error(
+            "--offline-cache contacts no dashboard. "
+            "Remove --api-url or unset DASHBOARD_API_URL."
+        )
     # An empty value, such as an unset shell variable, would otherwise turn
     # the option off and send the metrics to the dashboard.
     for flag, value in (

@@ -150,11 +150,10 @@ metrics that it receives, so save from a full `metadata.json`.
 fails while `DASHBOARD_SAVE_CACHE` is set. Only a `PASS` or `FAIL`
 reply is saved. A run with no reply, no baseline, or nothing evaluated
 (for example, a private platform with no `DASHBOARD_API_KEY`) keeps its
-earlier cache file, and so does a nightly pass that compared nothing. A
-reply with a rule that this script cannot replay, for example a new
-dashboard threshold mode, also keeps the earlier file and fails the check:
-update ORFS, then save again. A cache file that cannot be written fails the
-check.
+earlier cache file, and so does a nightly pass that compared nothing.
+A `PASS` or `FAIL` reply that claims to have compared rules must include a baseline build and at least one usable rule.
+A reply with an unsupported rule or missing comparison data keeps the earlier file and fails the check.
+A cache file that cannot be written fails the check.
 
 Copy the directory to the offline site and check against it:
 
@@ -172,14 +171,13 @@ date it was saved. A run that has no cache file reports "no baseline", the
 same as a design that the dashboard does not know. To update the baseline,
 save the cache again.
 
-The cache fixes the baseline, so an offline check ignores
-`DASHBOARD_JOB_NAME`, `DASHBOARD_BRANCH` and `DASHBOARD_MERGE_BASE`. It
-refuses `--base-commit`, `--beta` and `--api-url`. The cache has no rule
-for a metric that the saved run did not send, for example a metric that
-was not finite then. If such a metric is in a later run, that run is
-`INCONCLUSIVE` unless a saved rule fails. Save the cache again to judge it.
-A cache file that cannot be read, or that has a value of the wrong type,
-is an error.
+The cache fixes the baseline, so an offline check ignores `DASHBOARD_JOB_NAME`, `DASHBOARD_BRANCH` and `DASHBOARD_MERGE_BASE`.
+It refuses `--base-commit` (`DASHBOARD_BASE_COMMIT`), `--api-url` (`DASHBOARD_API_URL`) and `--beta`.
+The cache has no rule for a metric that the saved run did not send, for example a metric that was not finite then.
+If such a metric is in a later run, that run is `INCONCLUSIVE` unless a saved rule fails.
+Save the cache again to judge it.
+An unreadable or invalid cache file reports `ERROR`.
+A valid cache file has a baseline build and at least one rule with a baseline value and limit.
 
 ## Removed: rules files (`rules-<variant>.json`)
 
