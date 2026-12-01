@@ -130,6 +130,7 @@ CORNERS:
     SLOW_LIB_FILES) and timing models are generated per corner.
   stages:
     - All stages
+  default: ""
 TECH_LEF:
   description: >
     A technology LEF file of the PDK that includes all relevant information
