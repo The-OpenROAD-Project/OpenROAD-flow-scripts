@@ -68,6 +68,7 @@ CORE_UTILIZATION:
     - floorplan
   tunable: 1
   type: float
+  default: ""
 CORE_AREA:
   description: >
     The core area specified as a list of lower-left and upper-right corners in
@@ -76,6 +77,7 @@ CORE_AREA:
   stages:
     - floorplan
   tunable: 1
+  default: ""
 REPORT_CLOCK_SKEW:
   description: >
     Report clock skew as part of reporting metrics, starting at CTS, before which
@@ -602,6 +604,7 @@ FLOORPLAN_DEF:
   stages:
     - floorplan
     - place
+  default: ""
 DONT_BUFFER_PORTS:
   description: >
     Do not buffer input/output ports during floorplanning.
@@ -1304,6 +1307,7 @@ DIE_AREA:
   stages:
     - floorplan
   tunable: 1
+  default: ""
 MACRO_ROWS_HALO_X:
   description: >
     Horizontal distance between the edge of the macro and the beginning of the
@@ -1759,6 +1763,7 @@ FOOTPRINT:
   stages:
     - floorplan
   type: file
+  default: ""
 SIG_MAP_FILE:
   description: |
     Signal map file for ICeWall-based floorplan initialization: the signal
@@ -1772,6 +1777,7 @@ FOOTPRINT_TCL:
   stages:
     - floorplan
   type: file
+  default: ""
 FLOW_INPUT_VARIANT:
   description: >
     Flow variant a stage reads the previous stage's result from, the
