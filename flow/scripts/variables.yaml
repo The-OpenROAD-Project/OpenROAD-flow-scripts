@@ -1638,6 +1638,7 @@ RTLMP_MIN_CHANNEL_SIZE:
   description: >
     Minimum channel width and height between macros (microns), given as one
     value for both, or two values "width height".
+  default: ""
   stages:
     - floorplan
 RTLMP_PIN_AWARE_CHANNELS:
