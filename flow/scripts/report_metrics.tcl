@@ -12,7 +12,7 @@ proc report_puts { out } {
 proc get_power_file_scope_args { } {
   set args [list]
 
-  if { [env_var_exists_and_non_empty POWER_FILE_SCOPE] } {
+  if { $::env(POWER_FILE_SCOPE) ne "" } {
     set scope_val $::env(POWER_FILE_SCOPE)
 
     # 1. Strip surrounding quotes from shell/Make

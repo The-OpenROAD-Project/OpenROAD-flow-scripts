@@ -21,9 +21,8 @@ if { [lsearch -exact $::env(GLOBAL_ROUTE_ARGS) -allow_congestion] >= 0 } {
 }
 
 proc set_grt_seed { } {
-  set seed_arg [env_var_or_empty GRT_SEED]
-  if { $seed_arg ne "" } {
-    log_cmd set_global_routing_random -seed $seed_arg
+  if { $::env(GRT_SEED) ne "" } {
+    log_cmd set_global_routing_random -seed $::env(GRT_SEED)
   }
 }
 
