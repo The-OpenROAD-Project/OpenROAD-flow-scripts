@@ -539,6 +539,7 @@ UNSET_ABC9_BOX_CELLS:
     List of cells to unset the abc9_box attribute on
   stages:
     - synth
+  default: ""
 EARLY_SIZING_CAP_RATIO:
   description: |
     Ratio between the input pin capacitance and the output pin load during initial gate sizing.
