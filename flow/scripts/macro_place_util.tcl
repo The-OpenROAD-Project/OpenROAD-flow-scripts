@@ -61,7 +61,7 @@ if { [find_macros] != "" } {
 
   set all_args $additional_rtlmp_args
 
-  if { [env_var_exists_and_non_empty RTLMP_ARGS] } {
+  if { $::env(RTLMP_ARGS) ne "" } {
     set all_args $::env(RTLMP_ARGS)
   }
 

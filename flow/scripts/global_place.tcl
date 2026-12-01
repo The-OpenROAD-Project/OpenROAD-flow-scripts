@@ -17,7 +17,7 @@ if { $::env(GPL_TIMING_DRIVEN) } {
 if { ![env_var_exists_and_non_empty FOOTPRINT] } {
   if { !$::env(DONT_BUFFER_PORTS) } {
     puts "Perform port buffering..."
-    buffer_ports {*}[env_var_or_empty BUFFER_PORTS_ARGS]
+    buffer_ports {*}$::env(BUFFER_PORTS_ARGS)
   }
 }
 
@@ -63,7 +63,7 @@ proc do_placement { global_placement_args } {
     -pad_right $::env(CELL_PAD_IN_SITES_GLOBAL_PLACEMENT)] \
     $global_placement_args]
 
-  lappend all_args {*}[env_var_or_empty GLOBAL_PLACEMENT_ARGS]
+  lappend all_args {*}$::env(GLOBAL_PLACEMENT_ARGS)
 
   log_cmd global_placement {*}$all_args
 }
