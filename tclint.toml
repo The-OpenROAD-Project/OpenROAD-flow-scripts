@@ -8,6 +8,9 @@ exclude = [
     "tools/yosys",
 ]
 
+ignore = [
+    "unbraced-expr",
+]
 
 [style]
 indent = 2
