@@ -1691,6 +1691,7 @@ RTLMP_NOTCH_WT:
 RTLMP_RPT_DIR:
   description: >
     Path to the directory where reports are saved.
+  default: $(OBJECTS_DIR)/rtlmp
   stages:
     - floorplan
 RTLMP_FENCE_LX:
