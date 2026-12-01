@@ -21,6 +21,7 @@ from unittest.mock import patch
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "util"))
 
 import checkQorMetrics
+import qorCache
 
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 BASE_COMMIT = "fedcba9876543210fedcba9876543210fedcba98"
@@ -147,7 +148,7 @@ class CacheTest(unittest.TestCase):
         self.save()
         with open(self.cache_file(), encoding="utf-8") as cache_file:
             cache = json.load(cache_file)
-        self.assertEqual(cache["format"], checkQorMetrics.CACHE_FORMAT)
+        self.assertEqual(cache["format"], qorCache.CACHE_FORMAT)
         self.assertEqual(cache["baseBuildId"], 42)
         self.assertEqual(cache["baseCommitSha"], BASE_COMMIT)
         self.assertEqual(len(cache["rules"]), 4)
@@ -441,7 +442,7 @@ class CacheTest(unittest.TestCase):
             raise OSError(errno.ENOSPC, "No space left on device")
 
         metadata = self.write_metadata()
-        with patch.object(checkQorMetrics.json, "dump", side_effect=partial_dump):
+        with patch.object(qorCache.json, "dump", side_effect=partial_dump):
             status, lines, _ = self.run_check(
                 ["--save-cache", self.cache_dir], metadata=metadata
             )
@@ -732,14 +733,14 @@ class CachedOperatorTest(unittest.TestCase):
         for mode, comparison, source, expected in cases:
             with self.subTest(mode=mode, comparison=comparison, source=source):
                 saved = rule("m", 1, 1, comparison, mode=mode, source=source)
-                self.assertEqual(checkQorMetrics.cached_operator(saved), expected)
+                self.assertEqual(qorCache.cached_operator(saved), expected)
 
     def test_unknown_rule_raises(self):
         for mode, comparison in (("Padding", None), ("Other", "LowerIsBetter")):
             with self.subTest(mode=mode, comparison=comparison):
                 saved = rule("m", 1, 1, comparison, mode=mode)
-                with self.assertRaises(checkQorMetrics.CacheError):
-                    checkQorMetrics.cached_operator(saved)
+                with self.assertRaises(qorCache.CacheError):
+                    qorCache.cached_operator(saved)
 
 
 class WriteJsonAtomicallyTest(unittest.TestCase):
@@ -751,13 +752,13 @@ class WriteJsonAtomicallyTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, "base.json")
             with patch.object(
-                checkQorMetrics.json, "dump", side_effect=full_disk
+                qorCache.json, "dump", side_effect=full_disk
             ), patch.object(
-                checkQorMetrics.os, "unlink", side_effect=PermissionError("denied")
+                qorCache.os, "unlink", side_effect=PermissionError("denied")
             ), self.assertRaises(
                 OSError
             ) as raised:
-                checkQorMetrics.write_json_atomically(path, {})
+                qorCache.write_json_atomically(path, {})
         self.assertEqual(raised.exception.errno, errno.ENOSPC)
 
 
@@ -766,7 +767,7 @@ class JudgeCachedRuleTest(unittest.TestCase):
 
     def delta(self, base, target):
         saved = rule("m", base, base, "LowerIsBetter")
-        return checkQorMetrics.judge_cached_rule(saved, target)["deltaPct"]
+        return qorCache.judge_cached_rule(saved, target)["deltaPct"]
 
     def test_negative_baseline_keeps_the_sign_of_the_change(self):
         # A worse slack (-0.5 to -0.6) is a negative change, as on the dashboard.
