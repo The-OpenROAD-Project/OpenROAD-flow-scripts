@@ -117,9 +117,7 @@ ifneq ($(BLOCKS),)
   export ADDITIONAL_FAST_LIBS += $(BLOCK_FAST_LIBS)
   export ADDITIONAL_SLOW_LIBS += $(BLOCK_SLOW_LIBS)
   export ADDITIONAL_GDS += $(BLOCK_GDS)
-  ifneq ($(CDL_FILES),)
-    export CDL_FILES += $(BLOCK_CDL)
-  endif
+  export ADDITIONAL_CDLS += $(BLOCK_CDL)
 endif
 
 # ==============================================================================
