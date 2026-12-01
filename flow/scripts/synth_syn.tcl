@@ -64,7 +64,7 @@ lappend elaborate_args {*}$::env(SYNTH_SLANG_ARGS)
 # If the sources are solely .v files, enable Verilog compatibility
 set has_non_v_files false
 foreach fn $verilog_files {
-  if { [file extension [string trim $fn]] != ".v" } {
+  if { [file extension [string trim $fn]] ne ".v" } {
     set has_non_v_files true
   }
 }

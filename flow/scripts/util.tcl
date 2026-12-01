@@ -90,7 +90,7 @@ proc extract_stage { input_file } {
     exit 1
   }
   lappend number_groups $num1
-  if { $num2 != "" } {
+  if { $num2 ne "" } {
     lappend number_groups $num2
   } else {
     lappend number_groups "0"
@@ -324,7 +324,7 @@ proc is_physical_only_master { master } {
 proc has_signal_pins { master } {
   foreach mterm [$master getMTerms] {
     set sig_type [$mterm getSigType]
-    if { $sig_type != "POWER" && $sig_type != "GROUND" } {
+    if { $sig_type ne "POWER" && $sig_type ne "GROUND" } {
       return 1
     }
   }
@@ -335,7 +335,7 @@ proc has_signal_pins { master } {
 proc has_liberty_cell { master } {
   set master_name [$master getName]
   set lib_cells [get_lib_cells -quiet */$master_name]
-  if { $lib_cells == {} } {
+  if { [llength $lib_cells] == 0 } {
     return 0
   }
   return 1
@@ -399,7 +399,7 @@ proc use_ccs_delay_calculator { } {
 # design is placed, what OpenROAD estimates (global routes if there are
 # any, else placement), else none.
 proc orfs_load_parasitics { step } {
-  if { $step == "6_final" && [final_extracts_parasitics] } {
+  if { $step eq "6_final" && [final_extracts_parasitics] } {
     log_cmd read_spef $::env(RESULTS_DIR)/6_final.spef
   } elseif { [grt::design_is_placed] } {
     log_cmd estimate_parasitics
@@ -466,7 +466,7 @@ proc copy_endpoint_slack { input_file output_file } {
   }
   set step [file rootname [file tail $output_file]]
   set chip [[ord::get_db] getChip]
-  if { $chip != "NULL" && [$chip getBlock] != "NULL" } {
+  if { $chip ne "NULL" && [$chip getBlock] ne "NULL" } {
     write_endpoint_slack $step
     return
   }

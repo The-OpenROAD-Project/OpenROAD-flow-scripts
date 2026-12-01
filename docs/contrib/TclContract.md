@@ -24,6 +24,10 @@ to follow.
 
 ## Idiom
 
+- **Strings compare with `eq` and `ne`; `==` is for numbers.** `==` tries a
+  numeric comparison first, so `"1e3" == "1000"` and `"0x10" == "16"` are
+  true. A list is tested with `[llength $x]`, never against `""` or `{}`.
+  *Breaks:* a name or type that looks like a number compares equal to another.
 - **A script never writes its own version of an idiom `util.tcl` already
   has.** An optional flag is added with `append_env_var`, a command that does
   real work runs through `log_cmd`, a result is written with `orfs_write_db`,
