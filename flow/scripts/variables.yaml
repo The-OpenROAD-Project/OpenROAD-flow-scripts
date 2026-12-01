@@ -246,6 +246,7 @@ SYNTH_VERILOG_SURGERY:
     synthesis.
   stages:
     - synth
+  default: ""
 SYNTH_VERILOG_SURGERY_ARGS:
   description: >
     Arguments to SYNTH_VERILOG_SURGERY, before the ones the flow adds.
@@ -374,6 +375,7 @@ SYNTH_BLACKBOXES_FILE:
     too long for one environment variable: Linux caps one at 128 KiB.
   stages:
     - synth
+  default: ""
 SYNTH_CHECKPOINT:
   description: >
     Path to a Yosys RTLIL checkpoint to read in place of the default
@@ -384,6 +386,7 @@ SYNTH_CHECKPOINT:
     Leave unset for the normal flow.
   stages:
     - synth
+  default: ""
 SYNTH_SKIP_KEEP:
   description: >
     Only meaningful together with SYNTH_CHECKPOINT. When set, signals that
@@ -405,6 +408,7 @@ SYNTH_NETLIST_FILES:
   stages:
     - synth
   type: file
+  default: ""
 SYNTH_CANONICALIZE_TCL:
   description: >
     Specifies a Tcl script with commands to run as part of the synth
@@ -455,6 +459,7 @@ DFF_MAP_FILE:
     Optional mapping file supplied to Yosys to map D flip-flops
   stages:
     - synth
+  default: ""
 LATCH_MAP_FILE:
   description: |
     Optional mapping file supplied to Yosys to map latches
@@ -462,6 +467,7 @@ LATCH_MAP_FILE:
     - synth
   type: file
   platform: true
+  default: ""
 CLKGATE_MAP_FILE:
   description: |
     Optional mapping file supplied to Yosys to map clock gating cells
@@ -469,6 +475,7 @@ CLKGATE_MAP_FILE:
     - synth
   type: file
   platform: true
+  default: ""
 ADDER_MAP_FILE:
   description: |
     Optional mapping file supplied to Yosys to map adders
@@ -476,6 +483,7 @@ ADDER_MAP_FILE:
     - synth
   type: file
   platform: true
+  default: ""
 INFER_CLKGATES:
   description: >
     Enables Yosys clock gate inference. By default, it uses the Liberty cell
@@ -1164,6 +1172,7 @@ ADDITIONAL_LIBS:
   description: >
     Hardened macro library files listed here. The library information is
     immutable and used throughout all stages. Not stored in the .odb file.
+  default: ""
 ADDITIONAL_TYP_LIBS:
   description: >
     Hardened macro library files for the typical corner, on a platform that keeps
@@ -1192,6 +1201,7 @@ VERILOG_INCLUDE_DIRS:
     Specifies the include directories for the Verilog input files.
   stages:
     - synth
+  default: ""
 DESIGN_NICKNAME:
   description: >
     DESIGN_NICKNAME just changes the directory name that ORFS outputs to be
@@ -1210,6 +1220,7 @@ ABC_SCRIPT:
     is set: abc_new then maps each arithmetic operator with its own script.
   stages:
     - synth
+  default: ""
 PWR_NETS_VOLTAGES:
   description: |
     Used for IR Drop calculation.
@@ -1237,6 +1248,7 @@ DFF_LIB_FILE:
     - synth
   type: file
   platform: true
+  default: ""
 SYNTH_KEEP_MODULES:
   description: |
     Mark modules to keep from getting removed in flattening.
@@ -1899,6 +1911,7 @@ LEC_AUX_VERILOG_FILES:
     - synth
     - cts
     - final
+  default: ""
 REMOVE_CELLS_FOR_LEC:
   description: >
     String patterns directly passed to write_verilog -remove_cells <> for
@@ -1918,6 +1931,7 @@ CACHED_REPORTS:
     SYNTH_NETLIST_FILES.
   stages:
     - synth
+  default: ""
 CDL_FILE:
   description: >
     CDL master netlist file used as the -masters argument to write_cdl
