@@ -8,10 +8,8 @@ source $::env(SCRIPTS_DIR)/read_liberty.tcl
 
 log_cmd read_lef $::env(TECH_LEF)
 log_cmd read_lef $::env(SC_LEF)
-if { [env_var_exists_and_non_empty ADDITIONAL_LEFS] } {
-  foreach lef $::env(ADDITIONAL_LEFS) {
-    log_cmd read_lef $lef
-  }
+foreach lef $::env(ADDITIONAL_LEFS) {
+  log_cmd read_lef $lef
 }
 if { [env_var_exists_and_non_empty DONT_USE_CELLS] } {
   log_cmd set_dont_use $::env(DONT_USE_CELLS)

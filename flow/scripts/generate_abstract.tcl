@@ -28,7 +28,7 @@ if { [env_var_exists_and_non_empty CORNERS] } {
 }
 log_cmd write_abstract_lef -bloat_occupied_layers $::env(RESULTS_DIR)/$::env(DESIGN_NAME).lef
 
-if { [env_var_exists_and_non_empty CDL_FILES] } {
+if { $::env(CDL_FILES) ne "" } {
   cdl read_masters $::env(CDL_FILES)
   cdl out $::env(RESULTS_DIR)/$stem.cdl
 }

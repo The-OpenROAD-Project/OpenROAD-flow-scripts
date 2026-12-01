@@ -6,7 +6,7 @@ load_stage_input 1_synth.odb
 # The global connections, before any step can mark an instance
 # dont_touch: global_connect skips one (ODB-0383). The rules stay in the
 # database for a later step that creates instances.
-if { [env_var_exists_and_non_empty GLOBAL_CONNECT_TCL] } {
+if { $::env(GLOBAL_CONNECT_TCL) ne "" } {
   log_cmd source $::env(GLOBAL_CONNECT_TCL)
   log_cmd global_connect
 }
@@ -100,7 +100,7 @@ if { $use_floorplan_def } {
 }
 
 # Create routing tracks: MAKE_TRACKS script, platform make_tracks.tcl, or make_tracks command
-if { [env_var_exists_and_non_empty MAKE_TRACKS] } {
+if { $::env(MAKE_TRACKS) ne "" } {
   log_cmd source $::env(MAKE_TRACKS)
 } elseif { [file exists $::env(PLATFORM_DIR)/make_tracks.tcl] } {
   log_cmd source $::env(PLATFORM_DIR)/make_tracks.tcl
@@ -110,7 +110,7 @@ if { [env_var_exists_and_non_empty MAKE_TRACKS] } {
 
 # Configure global routing: FASTROUTE_TCL script or
 # set_global_routing_layer_adjustment/set_routing_layers
-if { [env_var_exists_and_non_empty FASTROUTE_TCL] } {
+if { $::env(FASTROUTE_TCL) ne "" } {
   log_cmd source $::env(FASTROUTE_TCL)
 } else {
   log_cmd \

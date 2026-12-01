@@ -10,7 +10,7 @@ if { [find_macros] != "" } {
   }
 
   # If wrappers defined replace macros with their wrapped version
-  if { [env_var_exists_and_non_empty MACRO_WRAPPERS] } {
+  if { $::env(MACRO_WRAPPERS) ne "" } {
     source $::env(MACRO_WRAPPERS)
 
     set wrapped_macros [dict keys [dict get $wrapper around]]
@@ -26,7 +26,7 @@ if { [find_macros] != "" } {
     }
   }
 
-  if { [env_var_exists_and_non_empty MACRO_PLACEMENT_TCL] } {
+  if { $::env(MACRO_PLACEMENT_TCL) ne "" } {
     log_cmd source $::env(MACRO_PLACEMENT_TCL)
   }
 

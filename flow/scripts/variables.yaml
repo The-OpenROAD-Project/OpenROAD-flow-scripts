@@ -635,6 +635,7 @@ LAYER_PARASITICS_FILE:
   description: |
     Path to per layer parasitics file. Defaults to $(PLATFORM_DIR)/setRC.tcl.
   type: string
+  default: ""
 WIRE_LOAD_MODEL:
   description: |
     Name of a Liberty wire_load group applied with set_wire_load_model
@@ -652,6 +653,7 @@ TAPCELL_TCL:
     - floorplan
   type: file
   platform: true
+  default: ""
 MACRO_PLACEMENT_TCL:
   description: |
     Specifies the path of a TCL file on how to place macros manually.
@@ -665,6 +667,7 @@ MACRO_PLACEMENT_TCL:
   stages:
     - floorplan
   type: file
+  default: ""
 PDN_TCL:
   description: >
     File path which has a set of power grid policies used by pdn to be applied
@@ -686,6 +689,7 @@ GLOBAL_CONNECT_TCL:
     - floorplan
   type: file
   platform: true
+  default: ""
 MAKE_TRACKS:
   description: |
     Tcl file that defines add routing tracks to a floorplan.
@@ -693,6 +697,7 @@ MAKE_TRACKS:
     - floorplan
   type: file
   platform: true
+  default: ""
 IO_CONSTRAINTS:
   description: |
     File path to the IO constraints .tcl file. Also used for manual placement.
@@ -1096,6 +1101,7 @@ RCX_RULES:
     RC Extraction rules file path.
   type: file
   platform: true
+  default: ""
 FILL_CONFIG:
   description: |
     JSON rule file for metal fill during chip finishing.
@@ -1160,6 +1166,7 @@ ADDITIONAL_LEFS:
     Hardened macro LEF view files listed here. The LEF information of the
     macros is immutable and used throughout all stages. Stored in the .odb file.
   type: file
+  default: ""
 ADDITIONAL_LIBS:
   description: >
     Hardened macro library files listed here. The library information is
@@ -1229,6 +1236,7 @@ BLOCKS:
 CDL_FILES:
   description: |
     Insert additional Circuit Description Language (`.cdl`) netlist files.
+  default: ""
 DFF_LIB_FILE:
   description: >
     Single Liberty file for flip-flop technology mapping (dfflibmap) during
@@ -1324,6 +1332,7 @@ MACRO_WRAPPERS:
   stages:
     - floorplan
   type: file
+  default: ""
 CTS_BUF_DISTANCE:
   description: |
     Distance (in microns) between buffers.
@@ -1543,6 +1552,7 @@ FASTROUTE_TCL:
     Specifies a Tcl script with commands to run before FastRoute.
   type: file
   platform: true
+  default: ""
 USE_FILL:
   description: >
     Whether to perform metal density filling.
@@ -1945,6 +1955,7 @@ SAIF_FILE:
     Specifies the Switching Activity Interchange Format (SAIF) file containing pin
     activities and duty cycles for use in power calculation.
   type: string
+  default: ""
 POWER_FILE_SCOPE:
   description: >
     The SAIF or VCD scope of the current design. Typically the test bench name and
@@ -1955,3 +1966,4 @@ VCD_FILE:
     Specifies the Value Change Dump (VCD) file containing pin activities and duty
     cycles for use in power calculation.
   type: string
+  default: ""
