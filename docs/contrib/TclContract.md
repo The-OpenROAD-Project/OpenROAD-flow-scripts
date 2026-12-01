@@ -69,6 +69,11 @@ to follow.
   read fails, loudly, at the line that does it.
   *Breaks:* the guard is a code path no CI run exercises, and a missing
   variable or file shows up later, somewhere else, as a wrong result.
+- **A flag has a default in `variables.yaml` for every stage that reads it,
+  and is read as `$::env(FLAG)`.** No `env_var_equals FLAG 1`: the stage is
+  in the flag's `stages:` list, or `erase_non_stage_variables` unsets it.
+  *Breaks:* the guard turns a missing, misspelled or erased flag into
+  silently off.
 - **A failing step never writes the file a successful step writes.** It
   calls `error`, and `flow/scripts/run_step.tcl` writes
   `<step>-failed.odb` and `.sdc` (`WRITE_ON_FAILURE`).
@@ -109,10 +114,10 @@ Automated reviewers make some suggestions on these scripts again and again
 that break the rules above. An agent writing a change does not take them, and
 an agent reviewing one does not make them.
 
-- **"Crashes if the variable is undefined; use `env_var_exists_and_non_empty`,
-  `env_var_or_empty` or `env_var_equals`."** Not when the variable has a
-  default in `variables.yaml`: it is always set, and a crash is what the
-  flow wants when it is not.
+- **"Crashes if the variable is undefined; use `env_var_exists_and_non_empty`
+  or `env_var_or_empty`."** Not when the variable has a default in
+  `variables.yaml`: it is always set, and a crash is what the flow wants
+  when it is not.
 - **"Check that the file exists before reading it."** The read already fails,
   with the tool's own message.
 - **"Keep the stack trace with `error $msg $::errorInfo`."** OpenSTA's command
