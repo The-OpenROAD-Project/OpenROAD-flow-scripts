@@ -1555,6 +1555,16 @@ ABSTRACT_SOURCE:
     Which .odb file to use to create abstract
   stages:
     - generate_abstract
+ABSTRACT_LEF_ARGS:
+  description: >
+    Replaces the arguments write_abstract_lef writes the abstract LEF with.
+    The default covers every layer the design has shapes on with one
+    obstruction; `-bloat_factor 0` writes the shapes themselves as
+    obstructions, for a macro whose neighbours abut it or route over its
+    free tracks.
+  stages:
+    - generate_abstract
+  default: -bloat_occupied_layers
 PRE_GLOBAL_ROUTE_TCL:
   description: |
     Specifies a Tcl script with commands to run before global route.
