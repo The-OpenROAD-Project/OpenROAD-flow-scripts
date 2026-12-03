@@ -63,14 +63,16 @@ to follow.
 ## Failure
 
 - **A script never guards a read the flow guarantees.** A variable with a
-  default in `flow/scripts/variables.yaml`, read in a stage its `stages:`
-  list names, is always set and is read as `$::env(X)`; an input file the
-  step declares is always there: no `file exists` before reading it, no
-  `env_var_exists_and_non_empty` or `env_var_or_empty` fallback for it. The
-  read fails, loudly, at the line that does it.
+  default in `flow/scripts/variables.yaml` is set in the stages the
+  [Makefile Contract](./MakefileContract.md#variables) rule "A variable that
+  has a default is never read through an existence check" names, and is read
+  there as `$::env(X)`; an input file the step declares is always there: no
+  `file exists` before reading it, no `env_var_exists_and_non_empty` or
+  `env_var_or_empty` fallback for it. The read fails, loudly, at the line
+  that does it.
   *Breaks:* the guard is a code path no CI run exercises, it lets an empty
-  value silently take the other branch, and a missing
-  variable or file shows up later, somewhere else, as a wrong result.
+  value silently take the other branch, and a missing variable or file shows
+  up later, somewhere else, as a wrong result.
 - **A failing step never writes the file a successful step writes.** It
   calls `error`, and `flow/scripts/run_step.tcl` writes
   `<step>-failed.odb` and `.sdc` (`WRITE_ON_FAILURE`).
@@ -113,8 +115,9 @@ an agent reviewing one does not make them.
 
 - **"Crashes if the variable is undefined; use `env_var_exists_and_non_empty`,
   `env_var_or_empty` or `env_var_equals`."** Not when the variable has a
-  default in `variables.yaml`: it is always set, and a crash is what the
-  flow wants when it is not.
+  default in `variables.yaml` and is read in a stage where it is set (see
+  "A script never guards a read the flow guarantees" above): it is set
+  there, and a crash is what the flow wants when it is not.
 - **"Check that the file exists before reading it."** The read already fails,
   with the tool's own message.
 - **"Keep the stack trace with `error $msg $::errorInfo`."** OpenSTA's command
