@@ -77,7 +77,7 @@ proc read_design_sources { } {
     set vIdirsArgs [join $vIdirsArgs]
   }
 
-  if { [env_var_equals SYNTH_HDL_FRONTEND slang] } {
+  if { $::env(SYNTH_HDL_FRONTEND) eq "slang" } {
     # read_slang is built into Yosys >= 0.67, which vendors the frontend
     # under frontends/slang. Older Yosys needs the same code loaded as an
     # out-of-tree plugin; `plugin -i` finds it on YOSYS_PLUGIN_PATH. The
@@ -145,7 +145,7 @@ proc read_design_sources { } {
 
     # Workaround for yosys-slang#119
     setattr -unset init
-  } elseif { [env_var_equals SYNTH_HDL_FRONTEND verific] } {
+  } elseif { $::env(SYNTH_HDL_FRONTEND) eq "verific" } {
     if { [env_var_exists_and_non_empty VERILOG_INCLUDE_DIRS] } {
       verific -vlog-incdir {*}$::env(VERILOG_INCLUDE_DIRS)
     }
@@ -166,7 +166,7 @@ proc read_design_sources { } {
     if { [llength [concat [auto_memories_blackboxes] [auto_memories_names inline.txt]]] > 0 } {
       error "AUTO_MEMORIES unsupported with HDL frontend \"$::env(SYNTH_HDL_FRONTEND)\""
     }
-  } elseif { ![env_var_exists_and_non_empty SYNTH_HDL_FRONTEND] } {
+  } elseif { $::env(SYNTH_HDL_FRONTEND) eq "" } {
     verilog_defaults -push
     if { [env_var_exists_and_non_empty VERILOG_DEFINES] } {
       verilog_defaults -add {*}$::env(VERILOG_DEFINES)
