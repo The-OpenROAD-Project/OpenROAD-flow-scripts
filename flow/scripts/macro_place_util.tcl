@@ -37,12 +37,11 @@ if { [find_macros] != "" } {
   append_env_var additional_rtlmp_args RTLMP_MAX_MACRO -max_num_macro 1
   append_env_var additional_rtlmp_args RTLMP_MIN_MACRO -min_num_macro 1
 
-  if { ![env_var_exists_and_non_empty RTLMP_MIN_CHANNEL_SIZE] } {
-    set ::env(RTLMP_PIN_AWARE_CHANNELS) 0
-  }
   append_env_var additional_rtlmp_args RTLMP_MIN_CHANNEL_SIZE -min_channel_size 1
-  append_env_var additional_rtlmp_args RTLMP_PIN_AWARE_CHANNELS \
-    -pin_aware_channels 0
+  # Pin-aware channels trim the channels RTLMP_MIN_CHANNEL_SIZE asks for.
+  if { $::env(RTLMP_MIN_CHANNEL_SIZE) ne "" && $::env(RTLMP_PIN_AWARE_CHANNELS) } {
+    lappend additional_rtlmp_args -pin_aware_channels
+  }
   append_env_var additional_rtlmp_args RTLMP_MIN_AR -min_ar 1
   append_env_var additional_rtlmp_args RTLMP_AREA_WT -area_weight 1
   append_env_var additional_rtlmp_args RTLMP_WIRELENGTH_WT -wirelength_weight 1
