@@ -30,11 +30,12 @@ cannot be read is listed under ``skipped`` instead.
 changes; new fields are added without changing it.
 
 Exits 0 once the file is written, including when reports/ holds no run. A
-missing reports/ directory, or any other failure, exits non-zero without
-writing the output file.
+missing reports/ directory, or any other failure, exits non-zero and leaves
+no output file behind, removing one an earlier run wrote.
 """
 
 import argparse
+import contextlib
 import json
 import os
 import re
@@ -153,8 +154,13 @@ def read_metrics(report_dir):
 
 
 def subdirs(path):
-    """The names of the directories directly under ``path``, sorted."""
-    return sorted(n for n in os.listdir(path) if os.path.isdir(os.path.join(path, n)))
+    """The directories directly under ``path``, sorted; links are not followed."""
+    return sorted(
+        n
+        for n in os.listdir(path)
+        if os.path.isdir(os.path.join(path, n))
+        and not os.path.islink(os.path.join(path, n))
+    )
 
 
 def runs(reports):
@@ -192,6 +198,23 @@ def collect(flow_dir):
     }
 
 
+def write_summary(flow_dir, output):
+    """Collect ``flow_dir`` into ``output``; on failure, remove ``output``."""
+    tmp = output + ".tmp"
+    try:
+        summary = collect(flow_dir)
+        with open(tmp, "w") as f:
+            json.dump(summary, f, indent=2)
+            f.write("\n")
+        os.replace(tmp, output)
+    except BaseException:
+        for path in (tmp, output):
+            with contextlib.suppress(FileNotFoundError):
+                os.remove(path)
+        raise
+    return summary
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Write a machine-readable summary of a flow run's results."
@@ -206,15 +229,10 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     try:
-        summary = collect(args.flowDir)
+        summary = write_summary(args.flowDir, args.output)
     except FileNotFoundError as e:
         print(f"[ERROR] {e}", file=sys.stderr)
         return 1
-    tmp = args.output + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump(summary, f, indent=2)
-        f.write("\n")
-    os.replace(tmp, args.output)
     print(
         f"[INFO] Wrote {len(summary['designs'])} designs "
         f"({len(summary['skipped'])} skipped) to {args.output}."

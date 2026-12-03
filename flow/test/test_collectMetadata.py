@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 UTIL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "util")
 sys.path.append(UTIL_DIR)
@@ -101,6 +102,12 @@ class TestCollectMetadata(unittest.TestCase):
         names = [(d["design"], d["variant"]) for d in self.collect()["designs"]]
         self.assertEqual(names, [("gcd", "base")])
 
+    def test_symlinked_directories_are_not_followed(self):
+        target = self.report()
+        os.symlink(target, os.path.join(os.path.dirname(target), "linked"))
+        names = [d["variant"] for d in self.collect()["designs"]]
+        self.assertEqual(names, ["base"])
+
     def test_unreadable_metadata_is_skipped(self):
         self.report(raw="{not json")
         self.report(Run("asap7", "ibex", "base"), {"a": 1})
@@ -159,6 +166,23 @@ class TestCollectMetadata(unittest.TestCase):
         self.assertEqual(design["logs"]["last_stage"], "floorplan")
         self.assertEqual(design["logs"]["first_error"], "ERROR: no top module")
 
+    def test_yosys_error_line_is_reported(self):
+        self.report()
+        self.log("1_2_yosys.log", "ERROR: Module `foo' referenced but not found.\n")
+        (design,) = self.collect()["designs"]
+        self.assertEqual(design["logs"]["last_stage"], "synth")
+        self.assertEqual(
+            design["logs"]["first_error"],
+            "ERROR: Module `foo' referenced but not found.",
+        )
+
+    def test_long_error_line_is_kept_whole(self):
+        line = "[ERROR DRT-0001] " + "x" * 2000
+        self.report()
+        self.log("5_2_route.log", line + "\n")
+        (design,) = self.collect()["designs"]
+        self.assertEqual(design["logs"]["first_error"], line)
+
     def test_signal_in_the_last_stage_log_is_a_crash(self):
         self.report()
         self.log("4_1_cts.log", "Signal 11 received\n")
@@ -216,6 +240,28 @@ class TestCollectMetadata(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("no reports/ directory", result.stderr)
         self.assertFalse(os.path.exists(output))
+
+    def test_failure_removes_an_earlier_output(self):
+        output = os.path.join(self.flow, "summary.json")
+        with open(output, "w") as f:
+            f.write("{}\n")
+        os.rmdir(os.path.join(self.flow, "reports"))
+        self.assertEqual(self.run_script(output).returncode, 1)
+        self.assertFalse(os.path.exists(output))
+
+    def test_failed_write_leaves_no_temporary_file(self):
+        self.report(metadata={"a": 1})
+        output = os.path.join(self.flow, "summary.json")
+
+        def partial_dump(obj, f, **kwargs):
+            f.write("{")
+            raise OSError("disk full")
+
+        with mock.patch.object(collectMetadata.json, "dump", partial_dump):
+            with self.assertRaises(OSError):
+                collectMetadata.main(["--flowDir", self.flow, "--output", output])
+        self.assertFalse(os.path.exists(output))
+        self.assertFalse(os.path.exists(output + ".tmp"))
 
 
 if __name__ == "__main__":
