@@ -12,17 +12,20 @@ UTIL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "util"
 sys.path.append(UTIL_DIR)
 
 import collectMetadata
+from collectMetadata import Run
 
 SCRIPT = os.path.join(UTIL_DIR, "collectMetadata.py")
+GCD = Run("asap7", "gcd", "base")
 
 
 class TestCollectMetadata(unittest.TestCase):
     def setUp(self):
         self.flow = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.flow)
+        os.makedirs(os.path.join(self.flow, "reports"))
 
-    def report(self, platform, design, variant, metadata=None, raw=None):
-        path = os.path.join(self.flow, "reports", platform, design, variant)
+    def report(self, run=GCD, metadata=None, raw=None):
+        path = run.path(os.path.join(self.flow, "reports"))
         os.makedirs(path, exist_ok=True)
         if metadata is not None:
             raw = json.dumps(metadata)
@@ -31,8 +34,8 @@ class TestCollectMetadata(unittest.TestCase):
                 f.write(raw)
         return path
 
-    def log(self, platform, design, variant, name, text=""):
-        path = os.path.join(self.flow, "logs", platform, design, variant)
+    def log(self, name, text="", run=GCD):
+        path = run.path(os.path.join(self.flow, "logs"))
         os.makedirs(path, exist_ok=True)
         with open(os.path.join(path, name), "w") as f:
             f.write(text)
@@ -40,11 +43,23 @@ class TestCollectMetadata(unittest.TestCase):
     def collect(self):
         return collectMetadata.collect(self.flow)
 
-    def test_no_reports_gives_an_empty_summary(self):
+    def run_script(self, output):
+        return subprocess.run(
+            [sys.executable, SCRIPT, "--flowDir", self.flow, "--output", output],
+            capture_output=True,
+            text=True,
+        )
+
+    def test_empty_reports_gives_an_empty_summary(self):
         self.assertEqual(
             self.collect(),
             {"collector_version": 1, "designs": [], "skipped": []},
         )
+
+    def test_missing_reports_is_an_error(self):
+        os.rmdir(os.path.join(self.flow, "reports"))
+        with self.assertRaises(FileNotFoundError):
+            self.collect()
 
     def test_metrics_are_kept_verbatim(self):
         metadata = {
@@ -54,7 +69,7 @@ class TestCollectMetadata(unittest.TestCase):
             "detailedroute__route__wirelength__iter:1": 7,
             "finish__power__total__units": "W",
         }
-        self.report("asap7", "gcd", "base", metadata)
+        self.report(metadata=metadata)
         (design,) = self.collect()["designs"]
         self.assertEqual(design["platform"], "asap7")
         self.assertEqual(design["design"], "gcd")
@@ -62,21 +77,21 @@ class TestCollectMetadata(unittest.TestCase):
         self.assertEqual(design["metrics"], metadata)
 
     def test_designs_are_in_report_path_order(self):
-        self.report("sky130hd", "gcd", "base", {})
-        self.report("asap7", "ibex", "base", {})
-        self.report("asap7", "gcd", "base", {})
+        self.report(Run("sky130hd", "gcd", "base"), {})
+        self.report(Run("asap7", "ibex", "base"), {})
+        self.report(GCD, {})
         names = [(d["platform"], d["design"]) for d in self.collect()["designs"]]
         self.assertEqual(
             names, [("asap7", "gcd"), ("asap7", "ibex"), ("sky130hd", "gcd")]
         )
 
     def test_every_platform_is_reported(self):
-        self.report("sky130hd_fakestack", "gcd", "base", {})
-        self.report("src", "gcd", "base", {})
+        self.report(Run("sky130hd_fakestack", "gcd", "base"), {})
+        self.report(Run("src", "gcd", "base"), {})
         self.assertEqual(len(self.collect()["designs"]), 2)
 
     def test_run_without_metadata_has_null_metrics(self):
-        self.report("asap7", "gcd", "base")
+        self.report()
         (design,) = self.collect()["designs"]
         self.assertIsNone(design["metrics"])
 
@@ -87,8 +102,8 @@ class TestCollectMetadata(unittest.TestCase):
         self.assertEqual(names, [("gcd", "base")])
 
     def test_unreadable_metadata_is_skipped(self):
-        self.report("asap7", "gcd", "base", raw="{not json")
-        self.report("asap7", "ibex", "base", {"a": 1})
+        self.report(raw="{not json")
+        self.report(Run("asap7", "ibex", "base"), {"a": 1})
         summary = self.collect()
         self.assertEqual([d["design"] for d in summary["designs"]], ["ibex"])
         (skipped,) = summary["skipped"]
@@ -96,31 +111,36 @@ class TestCollectMetadata(unittest.TestCase):
         self.assertTrue(skipped["error"])
 
     def test_metadata_that_is_not_an_object_is_skipped(self):
-        self.report("asap7", "gcd", "base", raw="[1, 2]")
+        self.report(raw="[1, 2]")
         summary = self.collect()
         self.assertEqual(summary["designs"], [])
         self.assertEqual(len(summary["skipped"]), 1)
 
     def test_no_logs(self):
-        self.report("asap7", "gcd", "base", {})
+        self.report(metadata={})
         (design,) = self.collect()["designs"]
         self.assertEqual(
             design["logs"],
             {"last_stage": None, "first_error": None, "crashed": False},
         )
 
+    def test_unreadable_log_dir_is_an_error(self):
+        self.report()
+        os.makedirs(os.path.join(self.flow, "logs", "asap7", "gcd"))
+        with open(GCD.path(os.path.join(self.flow, "logs")), "w") as f:
+            f.write("not a directory")
+        with self.assertRaises(OSError):
+            self.collect()
+
     def test_last_stage_and_first_error_from_the_last_stage_back(self):
-        self.report("asap7", "gcd", "base")
-        self.log("asap7", "gcd", "base", "1_2_yosys.log", "ERROR: early\n")
-        self.log("asap7", "gcd", "base", "3_3_place_gp.log", "ok\n")
+        self.report()
+        self.log("1_2_yosys.log", "ERROR: early\n")
+        self.log("3_3_place_gp.log", "ok\n")
         self.log(
-            "asap7",
-            "gcd",
-            "base",
             "5_1_grt.log",
             "info\n[ERROR GRT-0116] Global routing failed.\n[ERROR GRT-0001] x\n",
         )
-        self.log("asap7", "gcd", "base", "notes.txt", "[ERROR GRT-0002] no\n")
+        self.log("notes.txt", "[ERROR GRT-0002] no\n")
         (design,) = self.collect()["designs"]
         self.assertEqual(
             design["logs"],
@@ -132,24 +152,24 @@ class TestCollectMetadata(unittest.TestCase):
         )
 
     def test_error_found_in_an_earlier_stage(self):
-        self.report("asap7", "gcd", "base")
-        self.log("asap7", "gcd", "base", "1_2_yosys.log", "ERROR: no top module\n")
-        self.log("asap7", "gcd", "base", "2_1_floorplan.log", "fine\n")
+        self.report()
+        self.log("1_2_yosys.log", "ERROR: no top module\n")
+        self.log("2_1_floorplan.log", "fine\n")
         (design,) = self.collect()["designs"]
         self.assertEqual(design["logs"]["last_stage"], "floorplan")
         self.assertEqual(design["logs"]["first_error"], "ERROR: no top module")
 
     def test_signal_in_the_last_stage_log_is_a_crash(self):
-        self.report("asap7", "gcd", "base")
-        self.log("asap7", "gcd", "base", "4_1_cts.log", "Signal 11 received\n")
+        self.report()
+        self.log("4_1_cts.log", "Signal 11 received\n")
         (design,) = self.collect()["designs"]
         self.assertEqual(design["logs"]["last_stage"], "cts")
         self.assertTrue(design["logs"]["crashed"])
 
     def test_signal_in_an_earlier_log_is_not_a_crash(self):
-        self.report("asap7", "gcd", "base")
-        self.log("asap7", "gcd", "base", "4_1_cts.log", "Segmentation fault\n")
-        self.log("asap7", "gcd", "base", "5_2_route.log", "fine\n")
+        self.report()
+        self.log("4_1_cts.log", "Segmentation fault\n")
+        self.log("5_2_route.log", "fine\n")
         (design,) = self.collect()["designs"]
         self.assertEqual(design["logs"]["last_stage"], "route")
         self.assertFalse(design["logs"]["crashed"])
@@ -162,7 +182,9 @@ class TestCollectMetadata(unittest.TestCase):
             "4_1_cts.log": "cts",
             "5_1_grt.log": "grt",
             "5_2_route.log": "route",
+            "5_3_fillcell.log": "route",
             "6_report.log": "finish",
+            "6_1_merge.log": "finish",
             "7_unknown.log": None,
             "notes.log": None,
         }
@@ -171,14 +193,10 @@ class TestCollectMetadata(unittest.TestCase):
                 self.assertEqual(collectMetadata.stage_name(name), stage)
 
     def test_command_line_writes_the_file(self):
-        self.report("asap7", "gcd", "base", {"a": 1})
+        self.report(metadata={"a": 1})
         output = os.path.join(self.flow, "out", "summary.json")
         os.makedirs(os.path.dirname(output))
-        result = subprocess.run(
-            [sys.executable, SCRIPT, "--flowDir", self.flow, "--output", output],
-            capture_output=True,
-            text=True,
-        )
+        result = self.run_script(output)
         self.assertEqual(result.returncode, 0, result.stderr)
         with open(output) as f:
             summary = json.load(f)
@@ -187,12 +205,16 @@ class TestCollectMetadata(unittest.TestCase):
 
     def test_failure_exits_non_zero_without_output(self):
         output = os.path.join(self.flow, "missing-dir", "summary.json")
-        result = subprocess.run(
-            [sys.executable, SCRIPT, "--flowDir", self.flow, "--output", output],
-            capture_output=True,
-            text=True,
-        )
+        result = self.run_script(output)
         self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(os.path.exists(output))
+
+    def test_missing_reports_exits_non_zero_without_output(self):
+        os.rmdir(os.path.join(self.flow, "reports"))
+        output = os.path.join(self.flow, "summary.json")
+        result = self.run_script(output)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("no reports/ directory", result.stderr)
         self.assertFalse(os.path.exists(output))
 
 

@@ -29,8 +29,9 @@ cannot be read is listed under ``skipped`` instead.
 ``collector_version`` changes only when a field is removed or its meaning
 changes; new fields are added without changing it.
 
-Exits 0 once the file is written, including when no design was found. Any
-other failure exits non-zero and leaves no output file behind.
+Exits 0 once the file is written, including when reports/ holds no run. A
+missing reports/ directory, or any other failure, exits non-zero without
+writing the output file.
 """
 
 import argparse
@@ -38,12 +39,23 @@ import json
 import os
 import re
 import sys
+from collections import namedtuple
 
 COLLECTOR_VERSION = 1
 METADATA_FILENAME = "metadata.json"
 
 # Stage log names start with the step number: 1_2_yosys.log, 5_1_grt.log.
 STAGE_LOG = re.compile(r"^(\d+)_(?:(\d+)_)?.*\.log$")
+# Keyed by (step, sub-step); a sub-step of None covers the step's other logs.
+STAGES = {
+    ("1", None): "synth",
+    ("2", None): "floorplan",
+    ("3", None): "place",
+    ("4", None): "cts",
+    ("5", "1"): "grt",
+    ("5", None): "route",
+    ("6", None): "finish",
+}
 # The OpenROAD form carries the tool's message ID; Yosys prints "ERROR: ".
 ERROR_LINE = re.compile(
     r"\[(?:ERROR|CRITICAL|FATAL) [A-Z][A-Z0-9]*-\d+\].*|^ERROR: .*|^Error: .*"
@@ -53,118 +65,125 @@ ERROR_LINE = re.compile(
 CRASH_LINE = re.compile(r"Signal \d+ received|Segmentation fault|core dumped")
 
 
+class Run(namedtuple("Run", "platform design variant")):
+    """One design run, named by its reports/<platform>/<design>/<variant>."""
+
+    def path(self, root):
+        return os.path.join(root, self.platform, self.design, self.variant)
+
+    def __str__(self):
+        return " ".join(self)
+
+
+class Skip(Exception):
+    """A run whose metadata.json cannot be used."""
+
+
 def stage_name(log_name):
     """The flow stage a stage log belongs to, e.g. 5_1_grt.log -> "grt"."""
     match = STAGE_LOG.match(log_name)
     if not match:
         return None
-    step, sub = match.group(1), match.group(2)
-    if step == "5":
-        return "grt" if sub == "1" else "route"
-    return {
-        "1": "synth",
-        "2": "floorplan",
-        "3": "place",
-        "4": "cts",
-        "6": "finish",
-    }.get(step)
+    step, sub = match.groups()
+    return STAGES.get((step, sub), STAGES.get((step, None)))
 
 
 def stage_logs(log_dir):
-    """The run's stage logs, last step first."""
+    """The run's stage logs, last step first; none when it has no log dir."""
     try:
-        names = os.listdir(log_dir)
-    except OSError:
+        file_names = os.listdir(log_dir)
+    except FileNotFoundError:
         return []
-
-    def key(name):
+    keyed = []
+    for name in file_names:
         match = STAGE_LOG.match(name)
-        return (int(match.group(1)), int(match.group(2) or 0), name)
-
-    return sorted((n for n in names if STAGE_LOG.match(n)), key=key, reverse=True)
+        if match:
+            step, sub = match.groups()
+            keyed.append((int(step), int(sub or 0), name))
+    return [name for _, _, name in sorted(keyed, reverse=True)]
 
 
 def scan_log(path):
     """The first error line of a log and whether it shows a crash."""
     error_line = None
     crashed = False
-    try:
-        with open(path, errors="replace") as f:
-            for line in f:
-                if error_line is None:
-                    match = ERROR_LINE.search(line)
-                    if match:
-                        error_line = match.group(0).strip()
-                if not crashed and CRASH_LINE.search(line):
-                    crashed = True
-                if error_line is not None and crashed:
-                    break
-    except OSError:
-        pass
+    with open(path, errors="replace") as f:
+        for line in f:
+            if error_line is None:
+                match = ERROR_LINE.search(line)
+                if match:
+                    error_line = match.group(0).strip()
+            if not crashed and CRASH_LINE.search(line):
+                crashed = True
+            if error_line is not None and crashed:
+                break
     return error_line, crashed
 
 
 def read_logs(log_dir):
     """The ``logs`` entry of a run."""
     logs = stage_logs(log_dir)
-    facts = {"last_stage": None, "first_error": None, "crashed": False}
+    summary = {"last_stage": None, "first_error": None, "crashed": False}
     if not logs:
-        return facts
-    facts["last_stage"] = stage_name(logs[0])
+        return summary
+    summary["last_stage"] = stage_name(logs[0])
     for i, name in enumerate(logs):
         error_line, crashed = scan_log(os.path.join(log_dir, name))
         if i == 0:
-            facts["crashed"] = crashed
+            summary["crashed"] = crashed
         if error_line:
-            facts["first_error"] = error_line
+            summary["first_error"] = error_line
             break
-    return facts
+    return summary
+
+
+def read_metrics(report_dir):
+    """The run's metadata.json, or None when it wrote none."""
+    metadata_file = os.path.join(report_dir, METADATA_FILENAME)
+    if not os.path.exists(metadata_file):
+        return None
+    try:
+        with open(metadata_file) as f:
+            metrics = json.load(f)
+    except (OSError, ValueError) as e:
+        raise Skip(str(e)) from e
+    if not isinstance(metrics, dict):
+        raise Skip(f"{metadata_file} does not hold a JSON object")
+    return metrics
 
 
 def subdirs(path):
     """The names of the directories directly under ``path``, sorted."""
-    try:
-        names = os.listdir(path)
-    except OSError:
-        return []
-    return sorted(n for n in names if os.path.isdir(os.path.join(path, n)))
+    return sorted(n for n in os.listdir(path) if os.path.isdir(os.path.join(path, n)))
 
 
-def run_dirs(reports):
-    """(platform, design, variant) of every run directory under ``reports``."""
+def runs(reports):
+    """Every run directory under ``reports``."""
     for platform in subdirs(reports):
         for design in subdirs(os.path.join(reports, platform)):
             for variant in subdirs(os.path.join(reports, platform, design)):
-                yield platform, design, variant
+                yield Run(platform, design, variant)
 
 
 def collect(flow_dir):
-    """The summary of every run under ``flow_dir``, as a dict."""
+    """The summary of every run under ``flow_dir``, as a dict.
+
+    Raises FileNotFoundError when ``flow_dir`` has no reports/ directory.
+    """
+    reports = os.path.join(flow_dir, "reports")
+    if not os.path.isdir(reports):
+        raise FileNotFoundError(f"no reports/ directory under {flow_dir}")
     designs = []
     skipped = []
-    reports = os.path.join(flow_dir, "reports")
-    for platform, design, variant in run_dirs(reports):
-        report_dir = os.path.join(reports, platform, design, variant)
-        names = {"platform": platform, "design": design, "variant": variant}
-
-        metrics = None
-        data_file = os.path.join(report_dir, METADATA_FILENAME)
-        if os.path.exists(data_file):
-            try:
-                with open(data_file) as f:
-                    metrics = json.load(f)
-            except (OSError, ValueError) as e:
-                print(f"[WARN] Skipping {platform} {design} {variant}: {e}")
-                skipped.append({**names, "error": str(e)})
-                continue
-            if not isinstance(metrics, dict):
-                error = f"{data_file} does not hold a JSON object"
-                print(f"[WARN] Skipping {platform} {design} {variant}: {error}")
-                skipped.append({**names, "error": error})
-                continue
-
-        log_dir = os.path.join(flow_dir, "logs", platform, design, variant)
-        designs.append({**names, "metrics": metrics, "logs": read_logs(log_dir)})
+    for run in runs(reports):
+        try:
+            metrics = read_metrics(run.path(reports))
+        except Skip as e:
+            print(f"[WARN] Skipping {run}: {e}")
+            skipped.append({**run._asdict(), "error": str(e)})
+            continue
+        logs = read_logs(run.path(os.path.join(flow_dir, "logs")))
+        designs.append({**run._asdict(), "metrics": metrics, "logs": logs})
 
     return {
         "collector_version": COLLECTOR_VERSION,
@@ -186,7 +205,11 @@ def main(argv=None):
     parser.add_argument("--output", required=True, help="the JSON file to write")
     args = parser.parse_args(argv)
 
-    summary = collect(args.flowDir)
+    try:
+        summary = collect(args.flowDir)
+    except FileNotFoundError as e:
+        print(f"[ERROR] {e}", file=sys.stderr)
+        return 1
     tmp = args.output + ".tmp"
     with open(tmp, "w") as f:
         json.dump(summary, f, indent=2)
