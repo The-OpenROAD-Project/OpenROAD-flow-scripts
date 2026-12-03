@@ -155,10 +155,7 @@ if { !$::env(OPT_POST_GRT_WNS) && $::env(RECOVER_POWER) != 0 } {
   utl::pop_metrics_stage
 }
 
-if {
-  !$::env(SKIP_ANTENNA_REPAIR) &&
-  [env_var_exists_and_non_empty MAX_REPAIR_ANTENNAS_ITER_GRT]
-} {
+if { !$::env(SKIP_ANTENNA_REPAIR) } {
   puts "Repair antennas..."
   repair_antennas -iterations $::env(MAX_REPAIR_ANTENNAS_ITER_GRT) \
     {*}$allow_congestion
