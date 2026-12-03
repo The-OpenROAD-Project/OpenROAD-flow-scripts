@@ -77,6 +77,36 @@ class TestCollectMetadata(unittest.TestCase):
         self.assertEqual(design["variant"], "base")
         self.assertEqual(design["metrics"], metadata)
 
+    def test_finite_metrics_have_no_non_finite_keys(self):
+        self.report(metadata={"a": 1.5})
+        (design,) = self.collect()["designs"]
+        self.assertEqual(design["non_finite"], [])
+
+    def test_non_finite_values_become_null_and_are_listed(self):
+        self.report(raw='{"a": NaN, "b": 2, "c": Infinity, "d": -Infinity}')
+        (design,) = self.collect()["designs"]
+        self.assertEqual(design["metrics"], {"a": None, "b": 2, "c": None, "d": None})
+        self.assertEqual(design["non_finite"], ["a", "c", "d"])
+
+    def test_command_line_output_is_strict_json(self):
+        self.report(raw='{"a": NaN}')
+        output = os.path.join(self.flow, "summary.json")
+        self.assertEqual(self.run_script(output).returncode, 0)
+
+        def refuse(constant):
+            raise ValueError(constant)
+
+        with open(output) as f:
+            summary = json.load(f, parse_constant=refuse)
+        self.assertEqual(summary["designs"][0]["non_finite"], ["a"])
+
+    def test_nested_non_finite_value_fails_without_output(self):
+        self.report(raw='{"a": {"b": NaN}}')
+        output = os.path.join(self.flow, "summary.json")
+        with self.assertRaises(ValueError):
+            collectMetadata.main(["--flowDir", self.flow, "--output", output])
+        self.assertFalse(os.path.exists(output))
+
     def test_designs_are_in_report_path_order(self):
         self.report(Run("sky130hd", "gcd", "base"), {})
         self.report(Run("asap7", "ibex", "base"), {})

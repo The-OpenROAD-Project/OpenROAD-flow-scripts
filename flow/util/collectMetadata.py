@@ -10,6 +10,7 @@ and writes one JSON file:
         {
           "platform": "asap7", "design": "gcd", "variant": "base",
           "metrics": {...} or null,
+          "non_finite": ["finish__timing__setup__ws", ...],
           "logs": {"last_stage": "route", "first_error": "...", "crashed": false}
         }
       ],
@@ -18,8 +19,11 @@ and writes one JSON file:
       ]
     }
 
-``metrics`` holds the contents of the run's metadata.json exactly as written,
-or null when the run wrote none. ``logs`` describes the stage logs under
+``metrics`` holds the contents of the run's metadata.json as written, or null
+when the run wrote none. The one change is that a NaN or infinite top-level
+value, which JSON cannot hold, is written as null, and its key is listed in
+``non_finite`` (empty when there is none). The output is strict JSON: a
+non-finite value nested deeper fails the run. ``logs`` describes the stage logs under
 <flow dir>/logs/<platform>/<design>/<variant>: the stage of the last one, the
 first error line found reading them from the last stage back, and whether the
 last one shows that a tool died on a signal. Each is null (``crashed`` false)
@@ -37,6 +41,7 @@ no output file behind, removing one an earlier run wrote.
 import argparse
 import contextlib
 import json
+import math
 import os
 import re
 import sys
@@ -138,6 +143,16 @@ def read_logs(log_dir):
     return summary
 
 
+def replace_non_finite(metrics):
+    """Set each non-finite top-level value to None; return the keys changed."""
+    keys = [
+        k for k, v in metrics.items() if isinstance(v, float) and not math.isfinite(v)
+    ]
+    for k in keys:
+        metrics[k] = None
+    return keys
+
+
 def read_metrics(report_dir):
     """The run's metadata.json, or None when it wrote none."""
     metadata_file = os.path.join(report_dir, METADATA_FILENAME)
@@ -188,8 +203,16 @@ def collect(flow_dir):
             print(f"[WARN] Skipping {run}: {e}")
             skipped.append({**run._asdict(), "error": str(e)})
             continue
+        non_finite = replace_non_finite(metrics) if metrics else []
         logs = read_logs(run.path(os.path.join(flow_dir, "logs")))
-        designs.append({**run._asdict(), "metrics": metrics, "logs": logs})
+        designs.append(
+            {
+                **run._asdict(),
+                "metrics": metrics,
+                "non_finite": non_finite,
+                "logs": logs,
+            }
+        )
 
     return {
         "collector_version": COLLECTOR_VERSION,
@@ -204,7 +227,7 @@ def write_summary(flow_dir, output):
     try:
         summary = collect(flow_dir)
         with open(tmp, "w") as f:
-            json.dump(summary, f, indent=2)
+            json.dump(summary, f, indent=2, allow_nan=False)
             f.write("\n")
         os.replace(tmp, output)
     except BaseException:
