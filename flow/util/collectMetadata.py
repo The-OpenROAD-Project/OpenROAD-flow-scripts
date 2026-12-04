@@ -22,20 +22,26 @@ and writes one JSON file:
 ``metrics`` holds the contents of the run's metadata.json as written, or null
 when the run wrote none. The one change is that a NaN or infinite top-level
 value, which JSON cannot hold, is written as null, and its key is listed in
-``non_finite`` (empty when there is none). The output is strict JSON: a
-non-finite value nested deeper fails the run. ``logs`` describes the stage logs under
-<flow dir>/logs/<platform>/<design>/<variant>: the stage of the last one, the
-first error line found reading them from the last stage back, and whether the
-last one shows that a tool died on a signal. Each is null (``crashed`` false)
-when there are no stage logs or nothing matched. A run whose metadata.json
-cannot be read is listed under ``skipped`` instead.
+``non_finite`` (empty when there is none). The output is strict JSON.
+
+``logs`` describes the stage logs under
+<flow dir>/logs/<platform>/<design>/<variant>, in the order flow/Makefile runs
+them: the stage of the last one, the first error line found reading them from
+the last back, and whether the last one shows that a tool died on a signal.
+Each is null (``crashed`` false) when there are no stage logs or nothing
+matched.
+
+A run whose metadata.json cannot be read, does not hold a JSON object, or
+holds a non-finite value below the top level is listed under ``skipped``
+instead.
 
 ``collector_version`` changes only when a field is removed or its meaning
 changes; new fields are added without changing it.
 
-Exits 0 once the file is written, including when reports/ holds no run. A
-missing reports/ directory, or any other failure, exits non-zero and leaves
-no output file behind, removing one an earlier run wrote.
+Exits 0 once the file is written, including when there is no reports/
+directory yet. A flow directory that does not exist, an unreadable reports/
+tree or any other failure exits non-zero and leaves no output file behind,
+removing one an earlier run wrote.
 """
 
 import argparse
@@ -45,6 +51,7 @@ import math
 import os
 import re
 import sys
+import tempfile
 from collections import namedtuple
 
 COLLECTOR_VERSION = 1
@@ -69,6 +76,36 @@ ERROR_LINE = re.compile(
 # What a tool that died on a signal leaves in its log, as opposed to an error it
 # reported itself.
 CRASH_LINE = re.compile(r"Signal \d+ received|Segmentation fault|core dumped")
+# The stage logs flow/Makefile writes, in the order it runs them. Sub-step
+# numbers do not give that order: 6_report runs after 6_1_fill and before
+# 6_1_merge and 6_drc.
+LOG_ORDER = [
+    "1_1_yosys_canonicalize",
+    "1_2_yosys",
+    "1_synth",
+    "1_2_yosys_metrics",
+    "1_3_floorplan_to_place",
+    "2_1_floorplan",
+    "2_2_floorplan_macro",
+    "2_3_floorplan_tapcell",
+    "2_4_floorplan_pdn",
+    "3_1_place_gp_skip_io",
+    "3_2_place_iop",
+    "3_3_place_gp",
+    "3_4_place_resized",
+    "3_5_place_dp",
+    "4_1_cts",
+    "5_1_grt",
+    "5_2_route",
+    "5_3_fillcell",
+    "6_1_fill",
+    "6_report",
+    "6_1_merge",
+    "6_drc",
+    "6_cdl",
+    "6_lvs",
+]
+LOG_RANK = {name + ".log": rank for rank, name in enumerate(LOG_ORDER)}
 
 
 class Run(namedtuple("Run", "platform design variant")):
@@ -95,7 +132,11 @@ def stage_name(log_name):
 
 
 def stage_logs(log_dir):
-    """The run's stage logs, last step first; none when it has no log dir."""
+    """The run's stage logs, last run first; none when it has no log dir.
+
+    Logs flow/Makefile writes follow LOG_ORDER; any other stage log follows
+    the known logs of its step, in sub-step order.
+    """
     try:
         file_names = os.listdir(log_dir)
     except FileNotFoundError:
@@ -103,9 +144,10 @@ def stage_logs(log_dir):
     keyed = []
     for name in file_names:
         match = STAGE_LOG.match(name)
-        if match:
+        if match and os.path.isfile(os.path.join(log_dir, name)):
             step, sub = match.groups()
-            keyed.append((int(step), int(sub or 0), name))
+            rank = LOG_RANK.get(name, len(LOG_RANK) + int(sub or 0))
+            keyed.append((int(step), rank, name))
     return [name for _, _, name in sorted(keyed, reverse=True)]
 
 
@@ -113,7 +155,7 @@ def scan_log(path):
     """The first error line of a log and whether it shows a crash."""
     error_line = None
     crashed = False
-    with open(path, errors="replace") as f:
+    with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             if error_line is None:
                 match = ERROR_LINE.search(line)
@@ -143,11 +185,27 @@ def read_logs(log_dir):
     return summary
 
 
+def is_non_finite(value):
+    return isinstance(value, float) and not math.isfinite(value)
+
+
+def holds_non_finite(value):
+    if isinstance(value, dict):
+        return any(holds_non_finite(v) for v in value.values())
+    if isinstance(value, list):
+        return any(holds_non_finite(v) for v in value)
+    return is_non_finite(value)
+
+
 def replace_non_finite(metrics):
-    """Set each non-finite top-level value to None; return the keys changed."""
-    keys = [
-        k for k, v in metrics.items() if isinstance(v, float) and not math.isfinite(v)
-    ]
+    """Set each non-finite top-level value to None; return the keys changed.
+
+    Raises Skip when a non-finite value is nested deeper.
+    """
+    keys = [k for k, v in metrics.items() if is_non_finite(v)]
+    nested = [k for k, v in metrics.items() if k not in keys and holds_non_finite(v)]
+    if nested:
+        raise Skip(f"non-finite value nested under {', '.join(nested)}")
     for k in keys:
         metrics[k] = None
     return keys
@@ -156,10 +214,10 @@ def replace_non_finite(metrics):
 def read_metrics(report_dir):
     """The run's metadata.json, or None when it wrote none."""
     metadata_file = os.path.join(report_dir, METADATA_FILENAME)
-    if not os.path.exists(metadata_file):
+    if not os.path.lexists(metadata_file):
         return None
     try:
-        with open(metadata_file) as f:
+        with open(metadata_file, encoding="utf-8") as f:
             metrics = json.load(f)
     except (OSError, ValueError) as e:
         raise Skip(str(e)) from e
@@ -189,21 +247,22 @@ def runs(reports):
 def collect(flow_dir):
     """The summary of every run under ``flow_dir``, as a dict.
 
-    Raises FileNotFoundError when ``flow_dir`` has no reports/ directory.
+    A flow directory without reports/ has no runs. Raises NotADirectoryError
+    when ``flow_dir`` is not a directory.
     """
+    if not os.path.isdir(flow_dir):
+        raise NotADirectoryError(f"{flow_dir} is not a directory")
     reports = os.path.join(flow_dir, "reports")
-    if not os.path.isdir(reports):
-        raise FileNotFoundError(f"no reports/ directory under {flow_dir}")
     designs = []
     skipped = []
-    for run in runs(reports):
+    for run in runs(reports) if os.path.lexists(reports) else []:
         try:
             metrics = read_metrics(run.path(reports))
+            non_finite = replace_non_finite(metrics) if metrics else []
         except Skip as e:
             print(f"[WARN] Skipping {run}: {e}")
             skipped.append({**run._asdict(), "error": str(e)})
             continue
-        non_finite = replace_non_finite(metrics) if metrics else []
         logs = read_logs(run.path(os.path.join(flow_dir, "logs")))
         designs.append(
             {
@@ -223,17 +282,23 @@ def collect(flow_dir):
 
 def write_summary(flow_dir, output):
     """Collect ``flow_dir`` into ``output``; on failure, remove ``output``."""
-    tmp = output + ".tmp"
+    tmp = None
     try:
         summary = collect(flow_dir)
-        with open(tmp, "w") as f:
+        output_dir = os.path.dirname(os.path.abspath(output))
+        fd, tmp = tempfile.mkstemp(
+            dir=output_dir, prefix=f".{os.path.basename(output)}.", suffix=".tmp"
+        )
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(summary, f, indent=2, allow_nan=False)
             f.write("\n")
+        os.chmod(tmp, 0o644)
         os.replace(tmp, output)
     except BaseException:
         for path in (tmp, output):
-            with contextlib.suppress(FileNotFoundError):
-                os.remove(path)
+            if path:
+                with contextlib.suppress(FileNotFoundError):
+                    os.remove(path)
         raise
     return summary
 
@@ -253,7 +318,7 @@ def main(argv=None):
 
     try:
         summary = write_summary(args.flowDir, args.output)
-    except FileNotFoundError as e:
+    except OSError as e:
         print(f"[ERROR] {e}", file=sys.stderr)
         return 1
     print(

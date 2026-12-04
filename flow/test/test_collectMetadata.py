@@ -44,11 +44,19 @@ class TestCollectMetadata(unittest.TestCase):
     def collect(self):
         return collectMetadata.collect(self.flow)
 
-    def run_script(self, output):
+    def run_script(self, output, flow=None, env=None):
         return subprocess.run(
-            [sys.executable, SCRIPT, "--flowDir", self.flow, "--output", output],
+            [
+                sys.executable,
+                SCRIPT,
+                "--flowDir",
+                flow or self.flow,
+                "--output",
+                output,
+            ],
             capture_output=True,
             text=True,
+            env=env,
         )
 
     def test_empty_reports_gives_an_empty_summary(self):
@@ -57,9 +65,19 @@ class TestCollectMetadata(unittest.TestCase):
             {"collector_version": 1, "designs": [], "skipped": []},
         )
 
-    def test_missing_reports_is_an_error(self):
+    def test_missing_reports_gives_an_empty_summary(self):
         os.rmdir(os.path.join(self.flow, "reports"))
-        with self.assertRaises(FileNotFoundError):
+        self.assertEqual(self.collect()["designs"], [])
+
+    def test_missing_flow_dir_is_an_error(self):
+        with self.assertRaises(NotADirectoryError):
+            collectMetadata.collect(os.path.join(self.flow, "missing"))
+
+    def test_unreadable_reports_tree_is_an_error(self):
+        os.rmdir(os.path.join(self.flow, "reports"))
+        with open(os.path.join(self.flow, "reports"), "w") as f:
+            f.write("not a directory")
+        with self.assertRaises(OSError):
             self.collect()
 
     def test_metrics_are_kept_verbatim(self):
@@ -100,12 +118,39 @@ class TestCollectMetadata(unittest.TestCase):
             summary = json.load(f, parse_constant=refuse)
         self.assertEqual(summary["designs"][0]["non_finite"], ["a"])
 
-    def test_nested_non_finite_value_fails_without_output(self):
-        self.report(raw='{"a": {"b": NaN}}')
+    def test_overflowing_number_is_non_finite(self):
+        self.report(raw='{"a": 1e400}')
+        (design,) = self.collect()["designs"]
+        self.assertEqual(design["non_finite"], ["a"])
+
+    def test_nested_non_finite_value_skips_the_design(self):
+        self.report(raw='{"a": {"b": [1, NaN]}}')
+        self.report(Run("asap7", "ibex", "base"), {"a": 1})
+        summary = self.collect()
+        self.assertEqual([d["design"] for d in summary["designs"]], ["ibex"])
+        (skipped,) = summary["skipped"]
+        self.assertIn("nested under a", skipped["error"])
+
+    def test_broken_metadata_symlink_is_skipped(self):
+        path = self.report()
+        os.symlink("missing.json", os.path.join(path, "metadata.json"))
+        summary = self.collect()
+        self.assertEqual(summary["designs"], [])
+        self.assertEqual(len(summary["skipped"]), 1)
+
+    def test_utf8_is_read_in_a_c_locale(self):
+        self.report(metadata={"units": "µm"})
+        self.log("2_1_floorplan.log", "[ERROR IFP-0001] 5 µm too small\n")
         output = os.path.join(self.flow, "summary.json")
-        with self.assertRaises(ValueError):
-            collectMetadata.main(["--flowDir", self.flow, "--output", output])
-        self.assertFalse(os.path.exists(output))
+        env = dict(os.environ, LC_ALL="C", PYTHONUTF8="0", PYTHONCOERCECLOCALE="0")
+        result = self.run_script(output, env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        with open(output, encoding="utf-8") as f:
+            (design,) = json.load(f)["designs"]
+        self.assertEqual(design["metrics"], {"units": "µm"})
+        self.assertEqual(
+            design["logs"]["first_error"], "[ERROR IFP-0001] 5 µm too small"
+        )
 
     def test_designs_are_in_report_path_order(self):
         self.report(Run("sky130hd", "gcd", "base"), {})
@@ -228,6 +273,48 @@ class TestCollectMetadata(unittest.TestCase):
         self.assertEqual(design["logs"]["last_stage"], "route")
         self.assertFalse(design["logs"]["crashed"])
 
+    def test_logs_follow_the_makefile_order(self):
+        cases = [
+            ("1_2_yosys.log", "1_synth.log"),
+            ("6_1_fill.log", "6_report.log"),
+            ("6_1_merge.log", "6_drc.log"),
+            ("5_3_fillcell.log", "6_1_fill.log"),
+        ]
+        for earlier, later in cases:
+            with self.subTest(later=later):
+                log_dir = os.path.join(self.flow, later)
+                os.makedirs(log_dir)
+                for name in (later, earlier):
+                    open(os.path.join(log_dir, name), "w").close()
+                self.assertEqual(collectMetadata.stage_logs(log_dir), [later, earlier])
+
+    def test_crash_in_a_late_unnumbered_step_is_found(self):
+        self.report()
+        self.log("6_1_fill.log", "fine\n")
+        self.log("6_report.log", "Signal 6 received\n")
+        (design,) = self.collect()["designs"]
+        self.assertEqual(design["logs"]["last_stage"], "finish")
+        self.assertTrue(design["logs"]["crashed"])
+
+    def test_unknown_stage_log_follows_the_known_logs_of_its_step(self):
+        log_dir = os.path.join(self.flow, "logs")
+        os.makedirs(log_dir)
+        for name in ("6_9_extra.log", "6_lvs.log", "5_2_route.log"):
+            open(os.path.join(log_dir, name), "w").close()
+        self.assertEqual(
+            collectMetadata.stage_logs(log_dir),
+            ["6_9_extra.log", "6_lvs.log", "5_2_route.log"],
+        )
+
+    def test_entries_that_are_not_files_are_ignored(self):
+        self.report()
+        self.log("5_2_route.log", "fine\n")
+        os.makedirs(
+            os.path.join(GCD.path(os.path.join(self.flow, "logs")), "6_report.log")
+        )
+        (design,) = self.collect()["designs"]
+        self.assertEqual(design["logs"]["last_stage"], "route")
+
     def test_stage_names(self):
         cases = {
             "1_1_yosys_canonicalize.log": "synth",
@@ -255,7 +342,15 @@ class TestCollectMetadata(unittest.TestCase):
         with open(output) as f:
             summary = json.load(f)
         self.assertEqual(summary["designs"][0]["metrics"], {"a": 1})
-        self.assertFalse(os.path.exists(output + ".tmp"))
+        self.assertEqual(os.listdir(os.path.dirname(output)), ["summary.json"])
+
+    def test_a_file_named_like_the_temporary_file_is_left_alone(self):
+        output = os.path.join(self.flow, "summary.json")
+        with open(output + ".tmp", "w") as f:
+            f.write("keep\n")
+        self.assertEqual(self.run_script(output).returncode, 0)
+        with open(output + ".tmp") as f:
+            self.assertEqual(f.read(), "keep\n")
 
     def test_failure_exits_non_zero_without_output(self):
         output = os.path.join(self.flow, "missing-dir", "summary.json")
@@ -263,35 +358,34 @@ class TestCollectMetadata(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertFalse(os.path.exists(output))
 
-    def test_missing_reports_exits_non_zero_without_output(self):
-        os.rmdir(os.path.join(self.flow, "reports"))
+    def test_missing_flow_dir_exits_non_zero_without_output(self):
         output = os.path.join(self.flow, "summary.json")
-        result = self.run_script(output)
+        result = self.run_script(output, flow=os.path.join(self.flow, "missing"))
         self.assertEqual(result.returncode, 1)
-        self.assertIn("no reports/ directory", result.stderr)
+        self.assertIn("is not a directory", result.stderr)
         self.assertFalse(os.path.exists(output))
 
     def test_failure_removes_an_earlier_output(self):
         output = os.path.join(self.flow, "summary.json")
         with open(output, "w") as f:
             f.write("{}\n")
-        os.rmdir(os.path.join(self.flow, "reports"))
-        self.assertEqual(self.run_script(output).returncode, 1)
+        result = self.run_script(output, flow=os.path.join(self.flow, "missing"))
+        self.assertEqual(result.returncode, 1)
         self.assertFalse(os.path.exists(output))
 
     def test_failed_write_leaves_no_temporary_file(self):
         self.report(metadata={"a": 1})
-        output = os.path.join(self.flow, "summary.json")
+        output = os.path.join(self.flow, "out", "summary.json")
+        os.makedirs(os.path.dirname(output))
 
         def partial_dump(obj, f, **kwargs):
             f.write("{")
             raise OSError("disk full")
 
         with mock.patch.object(collectMetadata.json, "dump", partial_dump):
-            with self.assertRaises(OSError):
-                collectMetadata.main(["--flowDir", self.flow, "--output", output])
-        self.assertFalse(os.path.exists(output))
-        self.assertFalse(os.path.exists(output + ".tmp"))
+            code = collectMetadata.main(["--flowDir", self.flow, "--output", output])
+        self.assertEqual(code, 1)
+        self.assertEqual(os.listdir(os.path.dirname(output)), [])
 
 
 if __name__ == "__main__":
