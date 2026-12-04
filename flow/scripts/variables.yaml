@@ -918,6 +918,7 @@ HOLD_SLACK_MARGIN:
   stages:
     - cts
     - floorplan
+    - place
     - grt
   default: 0
 SETUP_SLACK_MARGIN:
@@ -929,6 +930,7 @@ SETUP_SLACK_MARGIN:
   stages:
     - cts
     - floorplan
+    - place
     - grt
   default: 0
   tunable: 1
@@ -939,6 +941,7 @@ SETUP_MOVE_SEQUENCE:
   stages:
     - cts
     - floorplan
+    - place
     - grt
 SETUP_REPAIR_PHASES:
   description: >
@@ -1761,6 +1764,7 @@ FOOTPRINT:
     Custom footprint definition file for ICeWall-based floorplan initialization. Mutually exclusive with FLOORPLAN_DEF or DIE_AREA/CORE_AREA or CORE_UTILIZATION.
   stages:
     - floorplan
+    - place
   type: file
 SIG_MAP_FILE:
   description: |
@@ -1774,6 +1778,7 @@ FOOTPRINT_TCL:
     Specifies a Tcl script with custom footprint-related commands for floorplan setup.
   stages:
     - floorplan
+    - place
   type: file
 FLOW_INPUT_VARIANT:
   description: >
