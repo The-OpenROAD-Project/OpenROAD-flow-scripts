@@ -54,6 +54,10 @@ to follow.
   that means one thing (`has_clock`) stays a flag; an empty string or a
   sentinel value never stands in for it.
   *Breaks:* the reader has to work out what the special value means.
+- **A boolean is tested as a boolean: `if { $::env(FLAG) }`.**
+  `env_var_exists_and_non_empty` on a boolean is always true for its default
+  `0`.
+  *Breaks:* the flag is on whatever the user sets it to.
 - **Tcl is never written with tabs, quotes or braces it does not need, or
   `[...]` around an `expr` condition.** `lappend` takes several values at
   once. `tclint` and `tclfmt` (`tclint.toml`) check the rest in CI.
