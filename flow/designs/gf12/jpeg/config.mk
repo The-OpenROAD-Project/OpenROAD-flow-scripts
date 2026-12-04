@@ -22,4 +22,5 @@ endif
 
 #export SKIP_PIN_SWAP     = 1
 export SKIP_GATE_CLONING = 1
+export SETUP_REPAIR_PHASES = PARALLEL_EVAL
 
