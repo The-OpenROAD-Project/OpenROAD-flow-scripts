@@ -197,7 +197,7 @@ while (( "$#" )); do
                         YOSYS_OVERWRITE_ARGS=1
                         ;;
                 --yosys-args)
-                        YOSYS_USER_ARGS+="$2"
+                        YOSYS_USER_ARGS+=" $2"
                         shift
                         ;;
                 --with-verific)
