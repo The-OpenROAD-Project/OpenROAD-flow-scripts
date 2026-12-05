@@ -6,7 +6,8 @@ mkdir -p "$RESULTS_DIR" "$LOG_DIR" "$REPORTS_DIR" "$OBJECTS_DIR"
 # The rest of the flow runs logged commands through RUN_CMD; do the same
 # here so an override reaches the stage logs too. Unset -- a plain `make`
 # -- keeps exactly the command this script used to spell out inline.
-RUN_CMD="${RUN_CMD:-$PYTHON_EXE $SCRIPTS_DIR/run_command.py}"
+# Exported: formal_check.tcl runs kepler-formal through it too.
+export RUN_CMD="${RUN_CMD:-$PYTHON_EXE $SCRIPTS_DIR/run_command.py}"
 
 echo "Running $2.tcl, stage $1"
 
