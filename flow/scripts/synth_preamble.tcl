@@ -14,7 +14,7 @@ erase_non_stage_variables synth
 # timestamps matter for make's up-to-date checks; touch -r preserves them
 # with nanosecond precision and, unlike cp --preserve=timestamps, is
 # portable to macOS/BSD.
-if { [env_var_exists_and_non_empty SYNTH_NETLIST_FILES] } {
+if { $::env(SYNTH_NETLIST_FILES) ne "" } {
   if { [llength $::env(SYNTH_NETLIST_FILES)] == 1 } {
     log_cmd exec cp $::env(SYNTH_NETLIST_FILES) $::env(RESULTS_DIR)/1_2_yosys.v
     log_cmd exec touch -r $::env(SYNTH_NETLIST_FILES) \
@@ -24,12 +24,10 @@ if { [env_var_exists_and_non_empty SYNTH_NETLIST_FILES] } {
     # keep things simple we just use the creation date
     log_cmd exec cat {*}$::env(SYNTH_NETLIST_FILES) > $::env(RESULTS_DIR)/1_2_yosys.v
   }
-  if { [env_var_exists_and_non_empty CACHED_REPORTS] } {
-    foreach report $::env(CACHED_REPORTS) {
-      set dst $::env(REPORTS_DIR)/[file tail $report]
-      log_cmd exec cp $report $dst
-      log_cmd exec touch -r $report $dst
-    }
+  foreach report $::env(CACHED_REPORTS) {
+    set dst $::env(REPORTS_DIR)/[file tail $report]
+    log_cmd exec cp $report $dst
+    log_cmd exec touch -r $report $dst
   }
   exit
 }
@@ -70,12 +68,10 @@ proc read_design_sources { } {
 
   # Setup verilog include directories
   set vIdirsArgs ""
-  if { [env_var_exists_and_non_empty VERILOG_INCLUDE_DIRS] } {
-    foreach dir $::env(VERILOG_INCLUDE_DIRS) {
-      lappend vIdirsArgs "-I$dir"
-    }
-    set vIdirsArgs [join $vIdirsArgs]
+  foreach dir $::env(VERILOG_INCLUDE_DIRS) {
+    lappend vIdirsArgs "-I$dir"
   }
+  set vIdirsArgs [join $vIdirsArgs]
 
   if { [env_var_equals SYNTH_HDL_FRONTEND slang] } {
     # read_slang is built into Yosys >= 0.67, which vendors the frontend
@@ -94,7 +90,7 @@ proc read_design_sources { } {
     lappend slang_args {*}[synth_verilog_files]
 
     # Add clock gate cell definition, if available
-    if { [env_var_exists_and_non_empty CLKGATE_MAP_FILE] } {
+    if { $::env(CLKGATE_MAP_FILE) ne "" } {
       lappend slang_args $::env(CLKGATE_MAP_FILE)
     }
 
@@ -107,7 +103,7 @@ proc read_design_sources { } {
     # any competing Verilog definitions in the source files are
     # ignored in favor of the liberty view, consistent with the
     # behavior of the builtin Verilog frontend.
-    if { [env_var_exists_and_non_empty ADDITIONAL_LIBS] } {
+    if { $::env(ADDITIONAL_LIBS) ne "" } {
       foreach m [get_liberty_cell_names] {
         lappend slang_args --blackboxed-module "$m"
       }
@@ -175,7 +171,7 @@ proc read_design_sources { } {
       read_verilog -defer -sv {*}$vIdirsArgs $file
     }
     # Read platform specific mapfile for OPENROAD_CLKGATE cells
-    if { [env_var_exists_and_non_empty CLKGATE_MAP_FILE] } {
+    if { $::env(CLKGATE_MAP_FILE) ne "" } {
       read_verilog -defer $::env(CLKGATE_MAP_FILE)
     }
     verilog_defaults -pop
@@ -214,7 +210,7 @@ proc read_design_sources { } {
   }
 }
 
-if { [env_var_exists_and_non_empty ABC_SCRIPT] } {
+if { $::env(ABC_SCRIPT) ne "" } {
   puts "Using ABC script $::env(ABC_SCRIPT)."
   set abc_script $::env(ABC_SCRIPT)
 } elseif { $::env(ABC_AREA) } {

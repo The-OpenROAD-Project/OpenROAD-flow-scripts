@@ -96,6 +96,11 @@ to follow.
   `<step>-failed.odb` and `.sdc` (`WRITE_ON_FAILURE`).
   *Breaks:* make, and any flow built on it, takes the file as proof that the
   step succeeded.
+- **An optional file defaults to `""` and is tested with `ne ""` only where
+  its absence skips a step; a list of files is spliced without a test.**
+  `foreach` over an empty list does nothing.
+  *Breaks:* the guard is a code path no CI run exercises, and a misspelled
+  or erased variable silently skips the step.
 - **A script never adds error numbers or checks that belong in OpenROAD.**
   Message IDs are OpenROAD's: each tool owns its range, and OpenROAD checks
   that every ID is unique (`docs/contrib/Logger.md`). Nothing checks ORFS's,

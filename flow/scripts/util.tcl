@@ -534,7 +534,7 @@ proc source_step_tcl { hook_type step_name } {
 # shows what the surgery changed. They are no make target and no build
 # output.
 proc synth_verilog_files { } {
-  if { ![env_var_exists_and_non_empty SYNTH_VERILOG_SURGERY] } {
+  if { $::env(SYNTH_VERILOG_SURGERY) eq "" } {
     return $::env(VERILOG_FILES)
   }
   set names [lmap f $::env(VERILOG_FILES) { file tail $f }]

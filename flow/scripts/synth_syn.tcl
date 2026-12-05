@@ -19,12 +19,10 @@ if { [env_var_exists_and_non_empty DONT_USE_CELLS] } {
 
 # Setup verilog include directories
 set vIdirsArgs ""
-if { [env_var_exists_and_non_empty VERILOG_INCLUDE_DIRS] } {
-  foreach dir $::env(VERILOG_INCLUDE_DIRS) {
-    lappend vIdirsArgs "-I$dir"
-  }
-  set vIdirsArgs [join $vIdirsArgs]
+foreach dir $::env(VERILOG_INCLUDE_DIRS) {
+  lappend vIdirsArgs "-I$dir"
 }
+set vIdirsArgs [join $vIdirsArgs]
 
 set elaborate_args [list \
   -D SYNTHESIS \
@@ -41,7 +39,7 @@ lappend elaborate_args {*}$verilog_files
 
 # The platform's clock gate, as the Yosys flow reads it
 # (synth_preamble.tcl)
-if { [env_var_exists_and_non_empty CLKGATE_MAP_FILE] } {
+if { $::env(CLKGATE_MAP_FILE) ne "" } {
   lappend elaborate_args $::env(CLKGATE_MAP_FILE)
 }
 
