@@ -662,6 +662,7 @@ WIRE_LOAD_MODEL:
     unknown name is an error. Empty, the default, applies none. A platform
     whose libraries define no wire_load group can supply one in a Liberty
     file listed in ADDITIONAL_LIBS.
+  default: ""
   type: string
 TAPCELL_TCL:
   description: |
@@ -816,6 +817,7 @@ PLACE_DENSITY_LB_ADDON:
 REPAIR_PDN_VIA_LAYER:
   description: |
     Remove power grid vias which generate DRC violations after detailed routing.
+  default: ""
 GLOBAL_PLACEMENT_ARGS:
   description: >
     Use additional tuning parameters during global placement other than default
@@ -892,11 +894,13 @@ CAP_MARGIN:
   description: >
     Specifies a capacitance margin when fixing max capacitance violations. This
     option allows you to overfix.
+  default: ""
   tunable: 1
 SLEW_MARGIN:
   description: >
     Specifies a slew margin when fixing max slew violations. This option allows
     you to overfix.
+  default: ""
   tunable: 1
 CTS_ARGS:
   description: |
@@ -962,6 +966,7 @@ SETUP_MOVE_SEQUENCE:
   description: >
     Passed as -sequence to repair_timing. This should be a string of move
     keywords separated by commas.
+  default: ""
   stages:
     - cts
     - floorplan
@@ -972,6 +977,7 @@ SETUP_REPAIR_PHASES:
     repair phase names separated by spaces. Set to PARALLEL_EVAL to repair
     setup timing with the experimental parallel evaluation policy. When
     unset, repair_timing runs its default phases.
+  default: ""
   stages:
     - cts
     - floorplan
@@ -1083,12 +1089,14 @@ MIN_CLK_ROUTING_LAYER:
 VIA_IN_PIN_MIN_LAYER:
   description: >
     Passed as -via_in_pin_bottom_layer to pin_access and detailed_route.
+  default: ""
   stages:
     - grt
     - route
 VIA_IN_PIN_MAX_LAYER:
   description: >
     Passed as -via_in_pin_top_layer to pin_access and detailed_route.
+  default: ""
   stages:
     - grt
     - route
@@ -1112,11 +1120,13 @@ DETAILED_ROUTE_END_ITERATION:
 OR_K:
   description: >
     Passed as -or_k to detailed routing.
+  default: ""
   stages:
     - route
 OR_SEED:
   description: >
     Passed as -or_seed to detailed routing.
+  default: ""
   stages:
     - route
 RCX_RULES:
@@ -1597,6 +1607,7 @@ SEAL_GDS:
 ABSTRACT_SOURCE:
   description: |
     Which .odb file to use to create abstract
+  default: 6_final
   stages:
     - generate_abstract
 PRE_GLOBAL_ROUTE_TCL:
@@ -1986,6 +1997,7 @@ OPT_POST_GRT_WNS:
 GRT_SEED:
   description: >
     Specifies a random seed for global routing.  Useful for perturbation studies.
+  default: ""
   stages:
     - grt
   tunable: 1
@@ -2000,6 +2012,7 @@ POWER_FILE_SCOPE:
   description: >
     The SAIF or VCD scope of the current design. Typically the test bench name and
     design under the test instance name. Scope levels are separated with '/'.
+  default: ""
   type: string
 VCD_FILE:
   description: >
