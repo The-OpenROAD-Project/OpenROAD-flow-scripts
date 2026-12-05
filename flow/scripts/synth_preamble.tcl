@@ -36,7 +36,7 @@ if { [env_var_exists_and_non_empty SYNTH_NETLIST_FILES] } {
 
 proc read_checkpoint { file } {
   # We are reading a Yosys checkpoint
-  if { [file extension $file] == ".json" } {
+  if { [file extension $file] eq ".json" } {
     read_json $file
   } else {
     read_rtlil $file
@@ -268,12 +268,12 @@ proc convert_liberty_areas { } {
       continue
     }
     set area [rtlil::get_attr -string -mod $cell area]
-    if { $found_cell == "" || $area < $found_cell_area } {
+    if { $found_cell eq "" || $area < $found_cell_area } {
       set found_cell $cell
       set found_cell_area $area
     }
   }
-  if { $found_cell == "" } {
+  if { $found_cell eq "" } {
     error "reference nand2 cell not found"
   }
 

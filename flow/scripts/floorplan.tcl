@@ -20,7 +20,7 @@ proc report_unused_masters { } {
   foreach lib $libs {
     foreach master [$lib getMasters] {
       # filter out non-block masters, or you can remove this conditional to detect any unused master
-      if { [$master getType] == "BLOCK" } {
+      if { [$master getType] eq "BLOCK" } {
         lappend masters $master
       }
     }

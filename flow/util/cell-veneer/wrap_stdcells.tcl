@@ -70,7 +70,7 @@ proc find_cells_with_m2_pins { } {
 
     if { [dict exists $data $cell_name] } {
       dict for {layer_name obstructions} [dict get $cell obstructions] {
-        if { $layer_name == "M2" } {
+        if { $layer_name eq "M2" } {
           foreach obs $obstructions {
             set rect [dict get $obs rect]
             set x1 [lindex $rect 0]
@@ -151,7 +151,7 @@ proc create_def_wrapper { cell_name new_cell_name } {
   dict for {pin_name pin} [dict get $orig_cell pins] {
     dict set design pins $pin_name net_name $pin_name
     if { [dict exists $pin use] } {
-      if { [dict get $pin use] == "POWER" || [dict get $pin use] == "GROUND" } {
+      if { [dict get $pin use] eq "POWER" || [dict get $pin use] eq "GROUND" } {
         dict set design special_nets $pin_name connections [list "PIN $pin_name" "* $pin_name"]
         dict set design special_nets $pin_name use [dict get $pin use]
       } else {
@@ -228,17 +228,17 @@ proc move_m2_pins_to_edge { cell_name cell_data } {
         }
       }
 
-      if { $direction == "blocked" } {
+      if { $direction eq "blocked" } {
         break
       }
 
       set y [expr [dict get $physical_pin track] * 128]
-      if { $direction == "right" } {
+      if { $direction eq "right" } {
         set x1 [dict get $physical_pin to]
         set x2 [expr $cell_width + ($padding_cell_width * ($right_padding + 1))]
         set x3 [expr $cell_width + ($padding_cell_width * ($right_padding + 1)) + $via_overlap]
         incr right_padding
-      } elseif { $direction == "left" } {
+      } elseif { $direction eq "left" } {
         set x1 [dict get $physical_pin from]
         set x2 [expr 0 - ($padding_cell_width * ($left_padding + 1))]
         set x3 [expr 0 - ($padding_cell_width * ($left_padding + 1)) - $via_overlap]
@@ -271,7 +271,7 @@ proc move_m2_pins_to_edge { cell_name cell_data } {
       break
     }
 
-    if { $direction == "blocked" } {
+    if { $direction eq "blocked" } {
       break
     }
 
@@ -471,7 +471,7 @@ proc wrap_macro { cell_name } {
   set grid_pins {}
 
   dict for {pin_name pin} [dict get $cell pins] {
-    if { [dict get $pin use] != "SIGNAL" } { continue }
+    if { [dict get $pin use] ne "SIGNAL" } { continue }
 
     # CHEAT: Assume that there is only one port for each pin and one rectangle per layer
     set port [lindex [dict get $pin ports] 0]
@@ -597,7 +597,7 @@ proc wrap_macro { cell_name } {
         "$macro_x [dict get $net macro_pin_y]" \
         "$target_grid_point [dict get $net macro_pin_y]" \
         "$target_grid_point $y_position"]]
-    if { [dict get $net pin_layer] != "C4" } {
+    if { [dict get $net pin_layer] ne "C4" } {
       lappend segments [list \
         layer [dict get $net pin_layer] \
         points [list \

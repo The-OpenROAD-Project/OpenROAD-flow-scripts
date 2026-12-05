@@ -175,7 +175,7 @@ proc report_metrics { stage when { include_erc true } { include_clock_skew true 
     report_puts "hold violation count [sta::endpoint_violation_count min]"
 
     set critical_path [lindex [find_timing_paths -sort_by_slack] 0]
-    if { $critical_path != "" } {
+    if { $critical_path ne "" } {
       set path_delay [sta::format_time [[$critical_path path] arrival] 4]
       set path_slack [sta::format_time [[$critical_path path] slack] 4]
     } else {
@@ -197,7 +197,7 @@ proc report_metrics { stage when { include_erc true } { include_clock_skew true 
 
       set inp_to_reg_critical_path \
         [lindex [find_timing_paths -path_delay max -from [all_inputs] -to [all_registers]] 0]
-      if { $inp_to_reg_critical_path != "" } {
+      if { $inp_to_reg_critical_path ne "" } {
         set target_clock_latency_max \
           [sta::format_time [$inp_to_reg_critical_path target_clk_delay] 4]
       } else {
@@ -207,7 +207,7 @@ proc report_metrics { stage when { include_erc true } { include_clock_skew true 
 
       set inp_to_reg_critical_path [lindex \
         [find_timing_paths -path_delay min -from [all_inputs] -to [all_registers]] 0]
-      if { $inp_to_reg_critical_path != "" } {
+      if { $inp_to_reg_critical_path ne "" } {
         set target_clock_latency_min \
           [sta::format_time [$inp_to_reg_critical_path target_clk_delay] 4]
         set source_clock_latency [sta::format_time [$inp_to_reg_critical_path source_clk_latency] 4]

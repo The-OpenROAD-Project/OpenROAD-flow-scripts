@@ -1,4 +1,4 @@
-if { [find_macros] != "" } {
+if { [find_macros] ne "" } {
   # If wrappers defined replace macros with their wrapped version
   if { [env_var_exists_and_non_empty MACRO_WRAPPERS] } {
     source $::env(MACRO_WRAPPERS)

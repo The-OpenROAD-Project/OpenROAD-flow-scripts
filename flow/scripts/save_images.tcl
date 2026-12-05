@@ -7,7 +7,7 @@ set height [ord::dbu_to_microns $height]
 set resolution [expr $height / 1000]
 
 set markerdb [[ord::get_db_block] findMarkerCategory DRC]
-if { $markerdb != "NULL" && [$markerdb getMarkerCount] > 0 } {
+if { $markerdb ne "NULL" && [$markerdb getMarkerCount] > 0 } {
   gui::select_marker_category $markerdb
 }
 
