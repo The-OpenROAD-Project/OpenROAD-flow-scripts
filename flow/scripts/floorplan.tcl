@@ -54,11 +54,10 @@ set additional_args ""
 append_env_var additional_args ADDITIONAL_SITES -additional_sites 1
 
 # Check which floorplan initialization method is specified (mutually exclusive)
-set use_floorplan_def [env_var_exists_and_non_empty FLOORPLAN_DEF]
-set use_footprint [env_var_exists_and_non_empty FOOTPRINT]
-set use_die_and_core_area \
-  [expr { [env_var_exists_and_non_empty DIE_AREA] && [env_var_exists_and_non_empty CORE_AREA] }]
-set use_core_utilization [env_var_exists_and_non_empty CORE_UTILIZATION]
+set use_floorplan_def [expr { $::env(FLOORPLAN_DEF) ne "" }]
+set use_footprint [expr { $::env(FOOTPRINT) ne "" }]
+set use_die_and_core_area [expr { $::env(DIE_AREA) ne "" && $::env(CORE_AREA) ne "" }]
+set use_core_utilization [expr { $::env(CORE_UTILIZATION) ne "" }]
 
 # Enforce mutual exclusion - exactly one method must be specified
 set methods_defined \
