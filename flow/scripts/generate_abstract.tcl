@@ -15,7 +15,7 @@ if { $design_stage >= 4 } {
 # write_timing_model includes the source latency in the model
 set_clock_latency -source 0 [all_clocks]
 puts "Generating abstract views"
-if { [env_var_exists_and_non_empty CORNERS] } {
+if { $::env(CORNERS) ne "" } {
   foreach corner $::env(CORNERS) {
     log_cmd write_timing_model -scene $corner $::env(RESULTS_DIR)/$::env(DESIGN_NAME)_$corner.lib
   }

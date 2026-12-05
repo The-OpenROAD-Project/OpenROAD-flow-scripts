@@ -267,7 +267,7 @@ proc report_metrics { stage when { include_erc true } { include_clock_skew true 
     read_vcd {*}$scope_args $::env(VCD_FILE)
     report_activity_annotation
   }
-  if { [env_var_exists_and_non_empty CORNERS] } {
+  if { $::env(CORNERS) ne "" } {
     foreach corner $::env(CORNERS) {
       report_puts "Corner: $corner"
       report_power -scene $corner >> $filename
