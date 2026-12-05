@@ -1,14 +1,4 @@
 if { [find_macros] != "" } {
-  if { ![env_var_exists_and_non_empty RTLMP_RPT_DIR] } {
-    set ::env(RTLMP_RPT_DIR) "$::env(OBJECTS_DIR)/rtlmp"
-  }
-  if { ![env_var_exists_and_non_empty RTLMP_RPT_FILE] } {
-    set ::env(RTLMP_RPT_FILE) "partition.txt"
-  }
-  if { ![env_var_exists_and_non_empty RTLMP_BLOCKAGE_FILE] } {
-    set ::env(RTLMP_BLOCKAGE_FILE) "$::env(OBJECTS_DIR)/rtlmp/partition.txt.blockage"
-  }
-
   # If wrappers defined replace macros with their wrapped version
   if { [env_var_exists_and_non_empty MACRO_WRAPPERS] } {
     source $::env(MACRO_WRAPPERS)
@@ -37,19 +27,18 @@ if { [find_macros] != "" } {
   append_env_var additional_rtlmp_args RTLMP_MAX_MACRO -max_num_macro 1
   append_env_var additional_rtlmp_args RTLMP_MIN_MACRO -min_num_macro 1
 
-  if { ![env_var_exists_and_non_empty RTLMP_MIN_CHANNEL_SIZE] } {
-    set ::env(RTLMP_PIN_AWARE_CHANNELS) 0
-  }
   append_env_var additional_rtlmp_args RTLMP_MIN_CHANNEL_SIZE -min_channel_size 1
-  append_env_var additional_rtlmp_args RTLMP_PIN_AWARE_CHANNELS \
-    -pin_aware_channels 0
+  # Pin-aware channels trim the channels RTLMP_MIN_CHANNEL_SIZE asks for.
+  if { $::env(RTLMP_MIN_CHANNEL_SIZE) ne "" && $::env(RTLMP_PIN_AWARE_CHANNELS) } {
+    lappend additional_rtlmp_args -pin_aware_channels
+  }
   append_env_var additional_rtlmp_args RTLMP_MIN_AR -min_ar 1
   append_env_var additional_rtlmp_args RTLMP_AREA_WT -area_weight 1
   append_env_var additional_rtlmp_args RTLMP_WIRELENGTH_WT -wirelength_weight 1
   append_env_var additional_rtlmp_args RTLMP_OUTLINE_WT -outline_weight 1
   append_env_var additional_rtlmp_args RTLMP_BOUNDARY_WT -boundary_weight 1
   append_env_var additional_rtlmp_args RTLMP_NOTCH_WT -notch_weight 1
-  append_env_var additional_rtlmp_args RTLMP_RPT_DIR -report_directory 1
+  lappend additional_rtlmp_args -report_directory $::env(RTLMP_RPT_DIR)
   append_env_var additional_rtlmp_args RTLMP_KEEP_CLUSTERING \
     -keep_clustering_data 0
   append_env_var additional_rtlmp_args RTLMP_FENCE_LX -fence_lx 1
