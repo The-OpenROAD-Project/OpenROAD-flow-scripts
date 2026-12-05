@@ -40,7 +40,10 @@ metadata-generate:
 # to pin the baseline, DASHBOARD_API_KEY for a private platform and
 # DASHBOARD_JOB_NAME to check as a build of one pipeline instead. A failed
 # rule fails the target; an unreachable dashboard or a design without a
-# baseline only warns.
+# baseline only warns. For a site without network access,
+# DASHBOARD_SAVE_CACHE=<dir> saves the baseline and limits on a connected
+# machine, and DASHBOARD_OFFLINE_CACHE=<dir> checks against them offline
+# (see docs/contrib/Metrics.md).
 .PHONY: metadata-check
 metadata-check:
 	$(PYTHON_EXE) $(UTILS_DIR)/checkQorMetrics.py \
