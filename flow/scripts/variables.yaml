@@ -251,6 +251,7 @@ SYNTH_VERILOG_SURGERY_ARGS:
     Arguments to SYNTH_VERILOG_SURGERY, before the ones the flow adds.
   stages:
     - synth
+  default: ""
 AUTO_MEMORIES_REGFILES:
   description: >
     Experimental. Space-separated list of register-file spec files, one
@@ -614,6 +615,7 @@ BUFFER_PORTS_ARGS:
     Specify arguments to the buffer_ports call during placement. Only used if DONT_BUFFER_PORTS=0.
   stages:
     - place
+  default: ""
 BALANCE_ROWS:
   description: |
     Balance rows during placement.
@@ -749,6 +751,7 @@ DETAIL_PLACEMENT_ARGS:
     - place
     - cts
     - grt
+  default: ""
 CELL_PAD_IN_SITES_DETAIL_PLACEMENT:
   description: >
     Cell padding on both sides in site widths to ease routability in detail
@@ -766,6 +769,7 @@ PLACE_PINS_ARGS:
     Arguments to place_pins
   stages:
     - place
+  default: ""
 PLACE_DENSITY:
   description: >
     The desired average placement density of cells: 1.0 = dense, 0.0 = widely spread.
@@ -798,6 +802,7 @@ GLOBAL_PLACEMENT_ARGS:
     args defined in global_place.tcl.
   stages:
     - place
+  default: ""
 ENABLE_DPO:
   description: |
     Enable detail placement with improve_placement feature.
@@ -878,6 +883,7 @@ CTS_ARGS:
     Override `clock_tree_synthesis` arguments.
   stages:
     - cts
+  default: ""
 HOLD_SLACK_MARGIN:
   description: >
     Specifies a time margin for the slack when fixing hold violations.
@@ -1071,6 +1077,7 @@ DETAILED_ROUTE_ARGS:
     Add additional arguments for debugging purposes during detail route.
   stages:
     - route
+  default: ""
 DISABLE_VIA_GEN:
   description: >
     Passed as -disable_via_gen to detailed_route.
@@ -1252,12 +1259,14 @@ SYNTH_ARGS:
     Optional synthesis variables for yosys.
   stages:
     - synth
+  default: ""
 SYNTH_OPERATIONS_ARGS:
   description: >
     Extra arguments appended to the Yosys synth command operations list.
     When set, replaces the default Kogge-Stone adder extra-map.
   stages:
     - synth
+  default: ""
 SYNTH_HIER_SEPARATOR:
   description: |
     Separator used for the synthesis flatten stage.
@@ -1729,6 +1738,7 @@ RTLMP_ARGS:
     Overrides all other RTL macro placer arguments.
   stages:
     - floorplan
+  default: ""
 RTLMP_KEEP_CLUSTERING:
   description: >
     Set to 1 to store the RTL macro placer's clustering hierarchy in the ODB as

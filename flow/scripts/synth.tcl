@@ -117,8 +117,8 @@ if { [env_var_exists_and_non_empty SYNTH_KEEP_MODULES] } {
 
 scratchpad -set flatten.separator $::env(SYNTH_HIER_SEPARATOR)
 
-set synth_full_args [env_var_or_empty SYNTH_ARGS]
-if { [env_var_exists_and_non_empty SYNTH_OPERATIONS_ARGS] } {
+set synth_full_args $::env(SYNTH_ARGS)
+if { $::env(SYNTH_OPERATIONS_ARGS) ne "" } {
   set synth_full_args [concat $synth_full_args $::env(SYNTH_OPERATIONS_ARGS)]
 } else {
   set synth_full_args [concat $synth_full_args \

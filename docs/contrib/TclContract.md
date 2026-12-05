@@ -46,6 +46,12 @@ to follow.
   step does is part of its interface, and a change never switches it.
   *Breaks:* a user cannot see what a step ran with, or reproduce it; a
   `config.mk` written for one behavior silently does something else.
+- **An optional argument list defaults to `""` and is spliced with
+  `{*}$::env(X)`; no guard is needed.** An empty list splices to nothing.
+  A list that replaces the flow's own arguments is tested with
+  `$::env(X) ne ""`.
+  *Breaks:* the guard is a code path no CI run exercises, and a misspelled
+  or erased variable silently passes nothing.
 - **A proc never takes its input from a global or the caller's scope.** It
   takes it as an argument and returns its result. State that must last
   across steps is in the `.odb`.

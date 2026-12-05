@@ -50,7 +50,7 @@ proc repair_timing_helper { args } {
 # DETAIL_PLACEMENT_ARGS (the legalizer and its window, say) apply to the
 # placement stage and to every re-legalization after it alike.
 proc detailed_placement_helper { args } {
-  log_cmd detailed_placement {*}[env_var_or_empty DETAIL_PLACEMENT_ARGS] {*}$args
+  log_cmd detailed_placement {*}$::env(DETAIL_PLACEMENT_ARGS) {*}$args
 }
 
 proc repair_design_helper { } {
@@ -194,7 +194,7 @@ proc place_pins_args_to_placer_config { } {
   set config_args [list \
     -io_pin_hor_layers $::env(IO_PLACER_H) \
     -io_pin_ver_layers $::env(IO_PLACER_V)]
-  set pins_args [env_var_or_empty PLACE_PINS_ARGS]
+  set pins_args $::env(PLACE_PINS_ARGS)
   for { set i 0 } { $i < [llength $pins_args] } { incr i } {
     set arg [lindex $pins_args $i]
     switch -- $arg {
@@ -550,7 +550,7 @@ proc synth_verilog_files { } {
     lappend cmd $::env(PYTHON_EXE)
   }
   lappend cmd {*}$::env(SYNTH_VERILOG_SURGERY) \
-    {*}[env_var_or_empty SYNTH_VERILOG_SURGERY_ARGS] \
+    {*}$::env(SYNTH_VERILOG_SURGERY_ARGS) \
     --out-dir $dir -- {*}$::env(VERILOG_FILES)
   puts "SYNTH_VERILOG_SURGERY: [join $cmd]"
   exec {*}$cmd >@ stdout 2>@ stderr
