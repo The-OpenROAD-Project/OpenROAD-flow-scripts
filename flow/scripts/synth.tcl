@@ -115,9 +115,7 @@ if { [env_var_exists_and_non_empty SYNTH_KEEP_MODULES] } {
   }
 }
 
-if { [env_var_exists_and_non_empty SYNTH_HIER_SEPARATOR] } {
-  scratchpad -set flatten.separator $::env(SYNTH_HIER_SEPARATOR)
-}
+scratchpad -set flatten.separator $::env(SYNTH_HIER_SEPARATOR)
 
 set synth_full_args [env_var_or_empty SYNTH_ARGS]
 if { [env_var_exists_and_non_empty SYNTH_OPERATIONS_ARGS] } {
@@ -150,16 +148,12 @@ if {
   # defer flattening until we have decided what hierarchy to keep
   synth -run :fine
 
-  if { [env_var_exists_and_non_empty SYNTH_MINIMUM_KEEP_SIZE] } {
-    set ungroup_threshold $::env(SYNTH_MINIMUM_KEEP_SIZE)
-    puts "Keep modules above estimated size of
+  set ungroup_threshold $::env(SYNTH_MINIMUM_KEEP_SIZE)
+  puts "Keep modules above estimated size of
       $ungroup_threshold gate equivalents"
 
-    convert_liberty_areas
-    keep_hierarchy -min_cost $ungroup_threshold
-  } else {
-    keep_hierarchy
-  }
+  convert_liberty_areas
+  keep_hierarchy -min_cost $ungroup_threshold
 
   # Re-run coarse-level script, this time do pass -flatten
   synth -flatten -run coarse:fine {*}$synth_full_args
