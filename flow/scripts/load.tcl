@@ -47,10 +47,8 @@ proc load_design_from { dir design_file } {
   if { $ext eq ".v" } {
     read_lef $::env(TECH_LEF)
     read_lef $::env(SC_LEF)
-    if { [env_var_exists_and_non_empty ADDITIONAL_LEFS] } {
-      foreach lef $::env(ADDITIONAL_LEFS) {
-        read_lef $lef
-      }
+    foreach lef $::env(ADDITIONAL_LEFS) {
+      read_lef $lef
     }
     # AUTO_MEMORIES: abstract LEFs generated pre-synthesis
     foreach lef [auto_memories_views .lef] {
@@ -70,7 +68,7 @@ proc load_design_from { dir design_file } {
     log_cmd source $::env(PLATFORM_DIR)/derate.tcl
   }
 
-  if { [env_var_exists_and_non_empty LAYER_PARASITICS_FILE] } {
+  if { $::env(LAYER_PARASITICS_FILE) ne "" } {
     log_cmd source $::env(LAYER_PARASITICS_FILE)
   } else {
     log_cmd source $::env(PLATFORM_DIR)/setRC.tcl

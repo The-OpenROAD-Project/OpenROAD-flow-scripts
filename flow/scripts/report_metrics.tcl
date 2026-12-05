@@ -260,10 +260,10 @@ proc report_metrics { stage when { include_erc true } { include_clock_skew true 
   report_puts "--------------------------------------------------------------------------"
 
   set scope_args [get_power_file_scope_args]
-  if { [env_var_exists_and_non_empty SAIF_FILE] } {
+  if { $::env(SAIF_FILE) ne "" } {
     read_saif {*}$scope_args $::env(SAIF_FILE)
     report_activity_annotation
-  } elseif { [env_var_exists_and_non_empty VCD_FILE] } {
+  } elseif { $::env(VCD_FILE) ne "" } {
     read_vcd {*}$scope_args $::env(VCD_FILE)
     report_activity_annotation
   }

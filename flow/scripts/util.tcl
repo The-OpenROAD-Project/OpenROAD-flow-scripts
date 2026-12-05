@@ -378,7 +378,7 @@ proc endpoint_slack_file { step } {
 # with that SPEF; whether a .spef file exists says nothing.
 proc final_extracts_parasitics { } {
   return [expr {
-    [env_var_exists_and_non_empty RCX_RULES]
+    $::env(RCX_RULES) ne ""
     && !$::env(SKIP_DETAILED_ROUTE)
   }]
 }
