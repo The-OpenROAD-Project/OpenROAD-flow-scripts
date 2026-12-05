@@ -40,11 +40,10 @@ if { !$::env(SKIP_DETAILED_ROUTE) } {
 
   log_cmd detailed_route {*}$all_args
 
-  set run [expr {
-    !$::env(SKIP_ANTENNA_REPAIR_POST_DRT) &&
-    [env_var_exists_and_non_empty MAX_REPAIR_ANTENNAS_ITER_DRT]
-  }]
-  if { [command_runs repair_antennas route.main $run] } {
+  if {
+    [command_runs repair_antennas route.main \
+      [expr { !$::env(SKIP_ANTENNA_REPAIR_POST_DRT) }]]
+  } {
     set antenna_args [command_args repair_antennas route.main {}]
     set repair_antennas_iters 1
     if { [repair_antennas {*}$antenna_args] } {

@@ -549,6 +549,7 @@ UNSET_ABC9_BOX_CELLS:
     List of cells to unset the abc9_box attribute on
   stages:
     - synth
+  default: ""
 EARLY_SIZING_CAP_RATIO:
   description: |
     Ratio between the input pin capacitance and the output pin load during initial gate sizing.
@@ -1682,8 +1683,8 @@ GLOBAL_ROUTE_ARGS:
 GLOBAL_ROUTE_USE_CUGR:
   description: >
     Passed as -use_cugr to global_route. Uses CUGR as the global routing
-    solver instead of FastRoute. FastRoute is the default; the sky130hd and
-    sky130hs platforms use CUGR.
+    solver instead of FastRoute. FastRoute is the default; the gt2n,
+    ihp-sg13g2, nangate45, sky130hd and sky130hs platforms use CUGR.
   stages:
     - grt
   default: 0
@@ -1760,6 +1761,7 @@ RTLMP_MIN_CHANNEL_SIZE:
   description: >
     Minimum channel width and height between macros (microns), given as one
     value for both, or two values "width height".
+  default: ""
   stages:
     - floorplan
   deprecated: 1
@@ -1830,6 +1832,7 @@ RTLMP_NOTCH_WT:
 RTLMP_RPT_DIR:
   description: >
     Path to the directory where reports are saved.
+  default: $(OBJECTS_DIR)/rtlmp
   stages:
     - floorplan
   deprecated: 1

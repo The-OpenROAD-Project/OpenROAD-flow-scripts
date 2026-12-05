@@ -126,6 +126,8 @@ export MIN_CLK_ROUTING_LAYER = M3
 # wire. Each gt2n design must define MAX_ROUTING_LAYER (the flow requires it)
 # at the highest layer it actually needs.
 
+export GLOBAL_ROUTE_USE_CUGR ?= 1
+
 export FASTROUTE_TCL ?= $(PLATFORM_DIR)/fastroute.tcl
 
 # KLayout technology file (drives GDS export)

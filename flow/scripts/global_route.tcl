@@ -140,7 +140,7 @@ if { !$::env(SKIP_INCREMENTAL_REPAIR) } {
   }
 }
 
-if { !$::env(OPT_POST_GRT_WNS) } {
+if { !$::env(OPT_POST_GRT_WNS) && $::env(RECOVER_POWER) != 0 } {
   utl::push_metrics_stage "globalroute__recover_power__{}"
   log_cmd global_route -start_incremental {*}$allow_congestion
   recover_power_helper
@@ -151,11 +151,10 @@ if { !$::env(OPT_POST_GRT_WNS) } {
   utl::pop_metrics_stage
 }
 
-set run [expr {
-  !$::env(SKIP_ANTENNA_REPAIR) &&
-  [env_var_exists_and_non_empty MAX_REPAIR_ANTENNAS_ITER_GRT]
-}]
-if { [command_runs repair_antennas grt.main $run] } {
+if {
+  [command_runs repair_antennas grt.main \
+    [expr { !$::env(SKIP_ANTENNA_REPAIR) }]]
+} {
   puts "Repair antennas..."
   set deprecated {}
   append_env_var deprecated MAX_REPAIR_ANTENNAS_ITER_GRT -iterations 1
