@@ -117,9 +117,7 @@ ifneq ($(BLOCKS),)
   export ADDITIONAL_FAST_LIBS += $(BLOCK_FAST_LIBS)
   export ADDITIONAL_SLOW_LIBS += $(BLOCK_SLOW_LIBS)
   export ADDITIONAL_GDS += $(BLOCK_GDS)
-  ifneq ($(CDL_FILES),)
-    export CDL_FILES += $(BLOCK_CDL)
-  endif
+  export ADDITIONAL_CDLS += $(BLOCK_CDL)
 endif
 
 # ==============================================================================
@@ -792,10 +790,10 @@ else
 	echo "DRC not supported on this platform" > $@
 endif
 
-$(RESULTS_DIR)/6_final.cdl: $(RESULTS_DIR)/6_final.v
+$(RESULTS_DIR)/6_final.cdl: $(RESULTS_DIR)/6_final.v $(CDL_FILE) $(ADDITIONAL_CDLS)
 	$(RUN_CMD) --log $(abspath $(LOG_DIR)/6_cdl.log) --tee -- $(OPENROAD_CMD) $(SCRIPTS_DIR)/cdl.tcl
 
-$(OBJECTS_DIR)/6_final_concat.cdl: $(RESULTS_DIR)/6_final.cdl $(CDL_FILE)
+$(OBJECTS_DIR)/6_final_concat.cdl: $(RESULTS_DIR)/6_final.cdl $(CDL_FILE) $(ADDITIONAL_CDLS)
 	cat $^ > $@
 
 .PHONY: lvs

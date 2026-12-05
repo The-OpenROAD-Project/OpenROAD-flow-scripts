@@ -1151,6 +1151,13 @@ SDC_FILE:
   stages:
     - synth
   type: file
+ADDITIONAL_CDLS:
+  description: >
+    Additional CDL master netlist files for macros not included in the
+    platform CDL_FILE.
+  stages:
+    - final
+  type: file
 ADDITIONAL_FILES:
   description: |
     Additional files to be added to `make issue` archive.
@@ -1227,9 +1234,6 @@ BLOCKS:
     specify block-specific inputs file in the directory mentioned by Makefile.
   stages:
     - synth
-CDL_FILES:
-  description: |
-    Insert additional Circuit Description Language (`.cdl`) netlist files.
 DFF_LIB_FILE:
   description: >
     Single Liberty file for flip-flop technology mapping (dfflibmap) during
