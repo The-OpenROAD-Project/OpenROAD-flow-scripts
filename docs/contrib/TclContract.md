@@ -64,6 +64,13 @@ to follow.
   once. `tclint` and `tclfmt` (`tclint.toml`) check the rest in CI.
   *Breaks:* the CI lint, and a reader who stops to work out why the extra
   syntax is there.
+- **Every `expr` is braced.** `expr { $a / $b }`, never `expr $a / $b`.
+  Unbraced, `expr` is slower and substitutes twice: a value that looks
+  like an expression is evaluated, a squirrel for the reader. `tclint`
+  enforces it (`unbraced-expr`) once the last unbraced `expr` in the
+  designs' `.sdc` files is fixed and the rule is no longer in the
+  `ignore` list of `tclint.toml`.
+  *Breaks:* speed, and a value is read as code.
 
 ## Failure
 

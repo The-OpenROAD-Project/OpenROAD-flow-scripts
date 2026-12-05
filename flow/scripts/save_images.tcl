@@ -4,7 +4,7 @@ gui::save_display_controls
 
 set height [[[ord::get_db_block] getBBox] getDY]
 set height [ord::dbu_to_microns $height]
-set resolution [expr $height / 1000]
+set resolution [expr { $height / 1000 }]
 
 set markerdb [[ord::get_db_block] findMarkerCategory DRC]
 if { $markerdb ne "NULL" && [$markerdb getMarkerCount] > 0 } {
