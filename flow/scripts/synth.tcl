@@ -182,7 +182,7 @@ if { $::env(SYNTH_MOCK_LARGE_MEMORIES) } {
 # the file goes: dropping the sort changes results and is its own change.
 write_json /dev/null
 
-if { [env_var_exists_and_non_empty SYNTH_RETIME_MODULES] } {
+if { $::env(SYNTH_RETIME_MODULES) ne "" } {
   # Each entry is a glob over the modules flattening left: the top and the
   # kept modules. In a partition (SYNTH_CHECKPOINT set) a module of another
   # partition is not in this partition's checkpoint, so there an entry
@@ -269,14 +269,14 @@ if { $::env(LATCH_MAP_FILE) ne "" } {
 if { [env_var_equals INFER_CLKGATES 1] } {
   set clkgate_args {}
   if {
-    [env_var_exists_and_non_empty POS_CLKGATE_AND_PORTS] ||
-    [env_var_exists_and_non_empty NEG_CLKGATE_AND_PORTS]
+    $::env(POS_CLKGATE_AND_PORTS) ne "" ||
+    $::env(NEG_CLKGATE_AND_PORTS) ne ""
   } {
-    if { [env_var_exists_and_non_empty POS_CLKGATE_AND_PORTS] } {
+    if { $::env(POS_CLKGATE_AND_PORTS) ne "" } {
       lappend clkgate_args "-pos"
       lappend clkgate_args {*}$::env(POS_CLKGATE_AND_PORTS)
     }
-    if { [env_var_exists_and_non_empty NEG_CLKGATE_AND_PORTS] } {
+    if { $::env(NEG_CLKGATE_AND_PORTS) ne "" } {
       lappend clkgate_args "-neg"
       lappend clkgate_args {*}$::env(NEG_CLKGATE_AND_PORTS)
     }
@@ -287,7 +287,7 @@ if { [env_var_equals INFER_CLKGATES 1] } {
   if { [env_var_exists_and_non_empty INFER_CLKGATES_MIN_NET_SIZE] } {
     lappend clkgate_args -min_net_size $::env(INFER_CLKGATES_MIN_NET_SIZE)
   }
-  if { [env_var_exists_and_non_empty INFER_CLKGATES_EXCLUDE] } {
+  if { $::env(INFER_CLKGATES_EXCLUDE) ne "" } {
     lappend clkgate_args *
     foreach pattern $::env(INFER_CLKGATES_EXCLUDE) {
       lappend clkgate_args $pattern %d

@@ -57,6 +57,12 @@ to follow.
   across steps is in the `.odb`.
   *Breaks:* a reader cannot tell what a proc depends on, and the result
   changes with the order scripts are `source`d in.
+- **An optional list defaults to `""` and is iterated or spliced without a
+  test.** `foreach` over an empty list does nothing, and `{*}` splices
+  nothing. A list whose emptiness selects a step, or that a flag precedes,
+  is tested with `$::env(X) ne ""`.
+  *Breaks:* the guard is a code path no CI run exercises, and a misspelled
+  or erased variable silently means none.
 - **A script never repeats an OpenROAD default.** It passes an option only
   when ORFS wants a value other than the tool's.
   *Breaks:* a change to the default in OpenROAD has no effect in ORFS, and

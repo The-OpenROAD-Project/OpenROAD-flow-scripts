@@ -11,9 +11,7 @@ log_cmd read_lef $::env(SC_LEF)
 foreach lef $::env(ADDITIONAL_LEFS) {
   log_cmd read_lef $lef
 }
-if { [env_var_exists_and_non_empty DONT_USE_CELLS] } {
-  log_cmd set_dont_use $::env(DONT_USE_CELLS)
-}
+log_cmd set_dont_use $::env(DONT_USE_CELLS)
 
 # Setup verilog include directories
 set vIdirsArgs ""
@@ -30,7 +28,7 @@ set elaborate_args [list \
   --top $::env(DESIGN_NAME) \
   --ignore-timing \
   {*}$vIdirsArgs \
-  {*}[env_var_or_empty VERILOG_DEFINES]]
+  {*}$::env(VERILOG_DEFINES)]
 
 set verilog_files [synth_verilog_files]
 lappend elaborate_args {*}$verilog_files
@@ -49,10 +47,8 @@ dict for {key value} [env_var_or_empty VERILOG_TOP_PARAMS] {
 # Apply module blackboxing based on module names as they appear
 # in the input, that is before any module name mangling done
 # by elaboration and synthesis
-if { [env_var_exists_and_non_empty SYNTH_BLACKBOXES] } {
-  foreach m $::env(SYNTH_BLACKBOXES) {
-    lappend elaborate_args --blackboxed-module "$m"
-  }
+foreach m $::env(SYNTH_BLACKBOXES) {
+  lappend elaborate_args --blackboxed-module "$m"
 }
 
 lappend elaborate_args {*}$::env(SYNTH_SLANG_ARGS)

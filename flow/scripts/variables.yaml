@@ -167,6 +167,7 @@ PLATFORM_TCL:
 DONT_USE_CELLS:
   description: |
     Dont use cells eases pin access in detailed routing.
+  default: ""
 SYNTH_GUT:
   description: >
     Load design and remove all internal logic before doing synthesis. This is
@@ -369,6 +370,7 @@ SYNTH_BLACKBOXES:
     statically, even if modules come and go dynamically.
   stages:
     - synth
+  default: ""
 SYNTH_BLACKBOXES_FILE:
   description: >
     Path to a file with more modules to treat as black boxes, one name per
@@ -437,6 +439,7 @@ SYNTH_RETIME_MODULES:
     optimal distribution of registers on long pipelines. See OR discussion  # 8080.
   stages:
     - synth
+  default: ""
 SYNTH_REPEATABLE_BUILD:
   description: >
     License to prune anything that makes builds less repeatable, typically
@@ -503,6 +506,7 @@ INFER_CLKGATES_EXCLUDE:
     can be excluded, see SYNTH_HIERARCHICAL and SYNTH_KEEP_MODULES.
   stages:
     - synth
+  default: ""
 INFER_CLKGATES_MIN_NET_SIZE:
   description: >
     Minimum number of flip-flops sharing a clock and enable for
@@ -517,6 +521,7 @@ NEG_CLKGATE_AND_PORTS:
     "cell_name enable_port:master_clock:gated_clock"
   stages:
     - synth
+  default: ""
 POS_CLKGATE_AND_PORTS:
   description: >
     Specifies the active high enable clock gating cell and port names when used
@@ -524,6 +529,7 @@ POS_CLKGATE_AND_PORTS:
     "cell_name enable_port:master_clock:gated_clock"
   stages:
     - synth
+  default: ""
 TIEHI_CELL_AND_PORT:
   description: >
     Tie high cells used in Yosys synthesis to replace a logical 1 in the
@@ -740,6 +746,7 @@ FILL_CELLS:
     insertion is skipped.
   stages:
     - route
+  default: ""
 TAP_CELL_NAME:
   description: |
     Name of the cell to use in tap cell insertion.
@@ -1165,6 +1172,7 @@ VERILOG_DEFINES:
     Example: `-D HPDCACHE_ASSERT_OFF`
   stages:
     - synth
+  default: ""
 SDC_FILE:
   required: true
   description: |
@@ -1241,17 +1249,20 @@ PWR_NETS_VOLTAGES:
     Used for IR Drop calculation.
   stages:
     - final
+  default: ""
 GND_NETS_VOLTAGES:
   description: |
     Used for IR Drop calculation.
   stages:
     - final
+  default: ""
 BLOCKS:
   description: >
     Blocks used as hard macros in a hierarchical flow. Do note that you have to
     specify block-specific inputs file in the directory mentioned by Makefile.
   stages:
     - synth
+  default: ""
 CDL_FILES:
   description: |
     Insert additional Circuit Description Language (`.cdl`) netlist files.
@@ -1274,6 +1285,7 @@ SYNTH_KEEP_MODULES:
     the partition's checkpoint, and its name is skipped.
   stages:
     - synth
+  default: ""
 SYNTH_ARGS:
   description: |
     Optional synthesis variables for yosys.
@@ -1940,6 +1952,7 @@ REMOVE_CELLS_FOR_LEC:
     String patterns directly passed to write_verilog -remove_cells <> for
     lec checks.
   type: string
+  default: ""
 ASAP7_USE_VT:
   description: >
     A space separated list of VT options to use with the ASAP7 standard cell library:
