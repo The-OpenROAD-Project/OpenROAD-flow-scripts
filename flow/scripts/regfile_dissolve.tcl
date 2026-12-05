@@ -233,6 +233,12 @@ if { [llength $regfile_modules] > 0 } {
     # bit no one reads takes its column of the core with it. Before the
     # core is fixed, which the elimination would respect.
     log_cmd eliminate_dead_logic
+    # The cells are new: their supply pins are on no net until the
+    # global connections, stored in the database since floorplan
+    # (GLOBAL_CONNECT_TCL), are made again. Before the core is marked
+    # dont_touch below, which global_connect would skip (ODB-0383), and
+    # the PDN step after it would leave the core unpowered.
+    log_cmd global_connect
     # Cut the rows around the macros now, as tapcell would: cut_rows
     # leaves a row that holds a fixed cell uncut (ODB-0386), so once the
     # core is FIRM a row it shares with a macro would run on under the
