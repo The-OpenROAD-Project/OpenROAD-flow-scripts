@@ -67,7 +67,8 @@ set sdc_version 2.0
 # that includes this generic part.
 
 set clk_port [get_ports $clk_port_name]
-create_clock -period $clk_period -waveform [list 0 [expr $clk_period / 2]] -name $clk_name $clk_port
+create_clock -period $clk_period -waveform [list 0 [expr { $clk_period / 2 }]] \
+  -name $clk_name $clk_port
 
 set non_clk_inputs [all_inputs -no_clocks]
 

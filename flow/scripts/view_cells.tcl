@@ -36,11 +36,11 @@ foreach master $masters {
 }
 
 # The steps for laying out the cells
-set x_step [expr round(1.5 * $max_width)]
-set y_step [expr round(1.5 * $max_height)]
+set x_step [expr { round(1.5 * $max_width) }]
+set y_step [expr { round(1.5 * $max_height) }]
 
 # The number of cells per row
-set x_width [expr ceil(sqrt($num_masters * $y_step / $x_step))]
+set x_width [expr { ceil(sqrt($num_masters * $y_step / $x_step)) }]
 
 # Make the instance array of masters
 set x 0
@@ -48,7 +48,7 @@ set y 0
 foreach master $masters {
   set inst [odb::dbInst_create $block $master [$master getName]]
   $inst setPlacementStatus PLACED
-  $inst setLocation [expr $x * $x_step] [expr $y * $y_step]
+  $inst setLocation [expr { $x * $x_step }] [expr { $y * $y_step }]
 
   incr x
   if { $x == $x_width } {

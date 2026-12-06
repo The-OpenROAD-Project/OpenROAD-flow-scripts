@@ -238,7 +238,7 @@ if { [llength $regfile_modules] > 0 } {
     # core is FIRM a row it shares with a macro would run on under the
     # macro and take an endcap there.
     set cut_args {}
-    if { [env_var_exists_and_non_empty TAP_CELL_NAME] } {
+    if { $::env(TAP_CELL_NAME) ne "" } {
       lappend cut_args -endcap_master $::env(TAP_CELL_NAME)
     }
     if { [env_var_exists_and_non_empty MACRO_ROWS_HALO_X] } {

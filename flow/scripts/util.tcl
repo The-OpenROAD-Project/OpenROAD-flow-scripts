@@ -50,7 +50,7 @@ proc repair_timing_helper { args } {
 # DETAIL_PLACEMENT_ARGS (the legalizer and its window, say) apply to the
 # placement stage and to every re-legalization after it alike.
 proc detailed_placement_helper { args } {
-  log_cmd detailed_placement {*}[env_var_or_empty DETAIL_PLACEMENT_ARGS] {*}$args
+  log_cmd detailed_placement {*}$::env(DETAIL_PLACEMENT_ARGS) {*}$args
 }
 
 proc repair_design_helper { } {
@@ -90,7 +90,7 @@ proc extract_stage { input_file } {
     exit 1
   }
   lappend number_groups $num1
-  if { $num2 != "" } {
+  if { $num2 ne "" } {
     lappend number_groups $num2
   } else {
     lappend number_groups "0"
@@ -190,7 +190,7 @@ proc place_pins_args_to_placer_config { } {
   set config_args [list \
     -io_pin_hor_layers $::env(IO_PLACER_H) \
     -io_pin_ver_layers $::env(IO_PLACER_V)]
-  set pins_args [env_var_or_empty PLACE_PINS_ARGS]
+  set pins_args $::env(PLACE_PINS_ARGS)
   for { set i 0 } { $i < [llength $pins_args] } { incr i } {
     set arg [lindex $pins_args $i]
     switch -- $arg {
@@ -251,13 +251,14 @@ proc erase_non_stage_variables { stage_name } {
 set global_route_congestion_report $::env(REPORTS_DIR)/congestion.rpt
 
 proc place_density_with_lb_addon { } {
-  if { [env_var_exists_and_non_empty PLACE_DENSITY_LB_ADDON] } {
+  if { $::env(PLACE_DENSITY_LB_ADDON) ne "" } {
     # check the lower boundary of the PLACE_DENSITY and add PLACE_DENSITY_LB_ADDON
     set place_density_lb [gpl::get_global_placement_uniform_density \
       -pad_left $::env(CELL_PAD_IN_SITES_GLOBAL_PLACEMENT) \
       -pad_right $::env(CELL_PAD_IN_SITES_GLOBAL_PLACEMENT)]
-    set place_density \
-      [expr $place_density_lb + ((1.0 - $place_density_lb) * $::env(PLACE_DENSITY_LB_ADDON)) + 0.01]
+    set place_density [expr {
+      $place_density_lb + ((1.0 - $place_density_lb) * $::env(PLACE_DENSITY_LB_ADDON)) + 0.01
+    }]
     if { $place_density > 1.0 } {
       utl::error FLW 24 \
         "Place density exceeds 1.0 (current PLACE_DENSITY_LB_ADDON = \
@@ -320,7 +321,7 @@ proc is_physical_only_master { master } {
 proc has_signal_pins { master } {
   foreach mterm [$master getMTerms] {
     set sig_type [$mterm getSigType]
-    if { $sig_type != "POWER" && $sig_type != "GROUND" } {
+    if { $sig_type ne "POWER" && $sig_type ne "GROUND" } {
       return 1
     }
   }
@@ -331,7 +332,7 @@ proc has_signal_pins { master } {
 proc has_liberty_cell { master } {
   set master_name [$master getName]
   set lib_cells [get_lib_cells -quiet */$master_name]
-  if { $lib_cells == {} } {
+  if { [llength $lib_cells] == 0 } {
     return 0
   }
   return 1
@@ -373,7 +374,7 @@ proc endpoint_slack_file { step } {
 # with that SPEF; whether a .spef file exists says nothing.
 proc final_extracts_parasitics { } {
   return [expr {
-    [env_var_exists_and_non_empty RCX_RULES]
+    $::env(RCX_RULES) ne ""
     && !$::env(SKIP_DETAILED_ROUTE)
   }]
 }
@@ -395,7 +396,7 @@ proc use_ccs_delay_calculator { } {
 # design is placed, what OpenROAD estimates (global routes if there are
 # any, else placement), else none.
 proc orfs_load_parasitics { step } {
-  if { $step == "6_final" && [final_extracts_parasitics] } {
+  if { $step eq "6_final" && [final_extracts_parasitics] } {
     log_cmd read_spef $::env(RESULTS_DIR)/6_final.spef
   } elseif { [grt::design_is_placed] } {
     log_cmd estimate_parasitics
@@ -462,7 +463,7 @@ proc copy_endpoint_slack { input_file output_file } {
   }
   set step [file rootname [file tail $output_file]]
   set chip [[ord::get_db] getChip]
-  if { $chip != "NULL" && [$chip getBlock] != "NULL" } {
+  if { $chip ne "NULL" && [$chip getBlock] ne "NULL" } {
     write_endpoint_slack $step
     return
   }
@@ -529,7 +530,7 @@ proc source_step_tcl { hook_type step_name } {
 # shows what the surgery changed. They are no make target and no build
 # output.
 proc synth_verilog_files { } {
-  if { ![env_var_exists_and_non_empty SYNTH_VERILOG_SURGERY] } {
+  if { $::env(SYNTH_VERILOG_SURGERY) eq "" } {
     return $::env(VERILOG_FILES)
   }
   set names [lmap f $::env(VERILOG_FILES) { file tail $f }]
@@ -545,7 +546,7 @@ proc synth_verilog_files { } {
     lappend cmd $::env(PYTHON_EXE)
   }
   lappend cmd {*}$::env(SYNTH_VERILOG_SURGERY) \
-    {*}[env_var_or_empty SYNTH_VERILOG_SURGERY_ARGS] \
+    {*}$::env(SYNTH_VERILOG_SURGERY_ARGS) \
     --out-dir $dir -- {*}$::env(VERILOG_FILES)
   puts "SYNTH_VERILOG_SURGERY: [join $cmd]"
   exec {*}$cmd >@ stdout 2>@ stderr
