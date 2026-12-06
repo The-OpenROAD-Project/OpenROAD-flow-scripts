@@ -2,7 +2,7 @@ set_units -time ps -capacitance fF -resistance kOhm -voltage V -current mA -powe
 current_design picorv32
 
 set clk_period 300
-set io_delay [expr 0.20 * $clk_period]
+set io_delay [expr { 0.20 * $clk_period }]
 create_clock -name core_clock -period $clk_period [get_ports clk]
 create_clock -name vclk_core -period $clk_period
 set_max_fanout 16 [current_design]

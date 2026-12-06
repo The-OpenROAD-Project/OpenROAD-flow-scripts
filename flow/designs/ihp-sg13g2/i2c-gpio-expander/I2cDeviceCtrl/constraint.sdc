@@ -11,8 +11,8 @@ create_clock [get_ports clock] -name clock -period $clk_period \
 create_clock -name vclk -period $clk_period
 set input_delay_value_clock 4.0
 set output_delay_value_clock 4.0
-set_clock_latency [expr $input_delay_value_clock * 0.5] [get_clocks {clock}]
-set_clock_latency [expr $input_delay_value_clock * 0.5] [get_clocks {vclk}]
+set_clock_latency [expr { $input_delay_value_clock * 0.5 }] [get_clocks {clock}]
+set_clock_latency [expr { $input_delay_value_clock * 0.5 }] [get_clocks {vclk}]
 set_ideal_network [get_ports clock]
 set_clock_uncertainty 0.15 [get_clocks clock]
 set_clock_transition 0.25 [get_clocks clock]
