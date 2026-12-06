@@ -15,7 +15,7 @@ if { [set idx [lsearch -exact $argv {-cfg}]] > -1 } {
   wrapper critical 2 "no configuration data loaded"
 }
 
-if { [lindex $argv 0] == "-macro" } {
+if { [lindex $argv 0] eq "-macro" } {
   set lef_files [lrange $argv 1 end]
   set cells {}
   foreach file_name $lef_files {
