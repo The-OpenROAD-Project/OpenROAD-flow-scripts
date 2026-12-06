@@ -75,7 +75,7 @@ set_placement_padding -global \
   -left $::env(CELL_PAD_IN_SITES_DETAIL_PLACEMENT) \
   -right $::env(CELL_PAD_IN_SITES_DETAIL_PLACEMENT)
 
-set_propagated_clock [all_clocks]
+log_cmd set_propagated_clock [all_clocks]
 log_cmd estimate_parasitics
 
 set_dont_use $::env(DONT_USE_CELLS)
@@ -161,11 +161,11 @@ if { !$::env(OPT_POST_GRT_WNS) && $::env(RECOVER_POWER) != 0 } {
 if { !$::env(SKIP_ANTENNA_REPAIR) } {
   set design_changed 1
   puts "Repair antennas..."
-  repair_antennas -iterations $::env(MAX_REPAIR_ANTENNAS_ITER_GRT) \
+  log_cmd repair_antennas -iterations $::env(MAX_REPAIR_ANTENNAS_ITER_GRT) \
     {*}$allow_congestion
   # repair antennas calls DPL internally
   log_cmd check_placement -placeable -verbose
-  check_antennas -report_file $::env(REPORTS_DIR)/grt_antennas.log
+  log_cmd check_antennas -report_file $::env(REPORTS_DIR)/grt_antennas.log
 }
 
 # CUGR, unlike FastRoute, can end the incremental routes and antenna repair
@@ -181,12 +181,12 @@ if { $design_changed } {
   log_cmd estimate_parasitics
 }
 
-report_metrics 5 "global route"
+log_cmd report_metrics 5 "global route"
 
 # Write SDC to results with updated clock periods that are just failing.
 # Use make target update_sdc_clock to install the updated sdc.
-source [file join $::env(SCRIPTS_DIR) "write_ref_sdc.tcl"]
+log_cmd source [file join $::env(SCRIPTS_DIR) "write_ref_sdc.tcl"]
 
-write_guides $::env(RESULTS_DIR)/route.guide
+log_cmd write_guides $::env(RESULTS_DIR)/route.guide
 source_step_tcl POST GLOBAL_ROUTE
 orfs_write_db $::env(RESULTS_DIR)/5_1_grt.odb

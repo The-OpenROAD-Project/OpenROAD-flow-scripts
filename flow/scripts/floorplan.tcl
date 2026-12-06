@@ -39,15 +39,15 @@ proc report_unused_masters { } {
   }
 }
 
-report_unused_masters
+log_cmd report_unused_masters
 
 #Run check_setup
 puts "\n=========================================================================="
 puts "Floorplan check_setup"
 puts "--------------------------------------------------------------------------"
-check_setup
+log_cmd check_setup
 
-set num_instances [llength [get_cells -hier *]]
+set num_instances [llength [log_cmd get_cells -hier *]]
 puts "number instances in verilog is $num_instances"
 
 set additional_args ""
@@ -74,7 +74,7 @@ if { $use_floorplan_def } {
 } elseif { $use_footprint } {
   ICeWall load_footprint $env(FOOTPRINT)
 
-  initialize_floorplan \
+  log_cmd initialize_floorplan \
     -die_area [ICeWall get_die_area] \
     -core_area [ICeWall get_core_area] \
     -site $::env(PLACE_SITE)
@@ -82,7 +82,7 @@ if { $use_floorplan_def } {
   ICeWall init_footprint $env(SIG_MAP_FILE)
   # Method 3: Use explicit die and core area coordinates
 } elseif { $use_die_and_core_area } {
-  initialize_floorplan -die_area $::env(DIE_AREA) \
+  log_cmd initialize_floorplan -die_area $::env(DIE_AREA) \
     -core_area $::env(CORE_AREA) \
     -site $::env(PLACE_SITE) \
     {*}$additional_args
@@ -168,7 +168,7 @@ puts "Default units for flow"
 report_units
 report_units_metric
 report_layer_rc
-report_metrics 2 "floorplan final" false false
+log_cmd report_metrics 2 "floorplan final" false false
 
 source_step_tcl POST FLOORPLAN
 source_env_var_if_exists IO_CONSTRAINTS
