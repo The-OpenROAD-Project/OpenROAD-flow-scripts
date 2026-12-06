@@ -2,7 +2,7 @@
 # With corners, every library is read once and then bound to the scene of
 # each corner that lists it. define_scene resolves a library by the
 # filename read_liberty was given.
-if { [env_var_exists_and_non_empty CORNERS] } {
+if { $::env(CORNERS) ne "" } {
   set corner_libs [dict create]
   set read_libs {}
   foreach corner $::env(CORNERS) {
@@ -29,14 +29,12 @@ if { [env_var_exists_and_non_empty CORNERS] } {
 # scripts/memories/gen_memories.py, named by blackboxes.txt.
 foreach libFile [auto_memories_views .lib] {
   log_cmd read_liberty $libFile
-  if { [env_var_exists_and_non_empty CORNERS] } {
-    foreach corner $::env(CORNERS) {
-      dict lappend corner_libs $corner $libFile
-    }
+  foreach corner $::env(CORNERS) {
+    dict lappend corner_libs $corner $libFile
   }
 }
 
-if { [env_var_exists_and_non_empty CORNERS] } {
+if { $::env(CORNERS) ne "" } {
   foreach corner $::env(CORNERS) {
     log_cmd define_scene $corner -liberty [dict get $corner_libs $corner]
   }

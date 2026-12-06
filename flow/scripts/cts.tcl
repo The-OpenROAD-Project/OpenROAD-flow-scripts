@@ -20,7 +20,7 @@ append_env_var deprecated CTS_USEFUL_SKEW -useful_skew 0
 set cts_args [list -sink_clustering_enable -repair_clock_nets {*}$deprecated]
 
 # CTS_ARGS, deprecated, replaces the flow's arguments.
-if { [env_var_exists_and_non_empty CTS_ARGS] } {
+if { $::env(CTS_ARGS) ne "" } {
   set cts_args $::env(CTS_ARGS)
   set deprecated $cts_args
 }

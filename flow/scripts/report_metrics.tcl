@@ -12,7 +12,7 @@ proc report_puts { out } {
 proc get_power_file_scope_args { } {
   set args [list]
 
-  if { [env_var_exists_and_non_empty POWER_FILE_SCOPE] } {
+  if { $::env(POWER_FILE_SCOPE) ne "" } {
     set scope_val $::env(POWER_FILE_SCOPE)
 
     # 1. Strip surrounding quotes from shell/Make
@@ -179,7 +179,7 @@ proc report_metrics { stage when { include_erc true } { include_clock_skew true 
     report_puts "hold violation count [sta::endpoint_violation_count min]"
 
     set critical_path [lindex [find_timing_paths -sort_by_slack] 0]
-    if { $critical_path != "" } {
+    if { $critical_path ne "" } {
       set path_delay [sta::format_time [[$critical_path path] arrival] 4]
       set path_slack [sta::format_time [[$critical_path path] slack] 4]
     } else {
@@ -201,7 +201,7 @@ proc report_metrics { stage when { include_erc true } { include_clock_skew true 
 
       set inp_to_reg_critical_path \
         [lindex [find_timing_paths -path_delay max -from [all_inputs] -to [all_registers]] 0]
-      if { $inp_to_reg_critical_path != "" } {
+      if { $inp_to_reg_critical_path ne "" } {
         set target_clock_latency_max \
           [sta::format_time [$inp_to_reg_critical_path target_clk_delay] 4]
       } else {
@@ -211,7 +211,7 @@ proc report_metrics { stage when { include_erc true } { include_clock_skew true 
 
       set inp_to_reg_critical_path [lindex \
         [find_timing_paths -path_delay min -from [all_inputs] -to [all_registers]] 0]
-      if { $inp_to_reg_critical_path != "" } {
+      if { $inp_to_reg_critical_path ne "" } {
         set target_clock_latency_min \
           [sta::format_time [$inp_to_reg_critical_path target_clk_delay] 4]
         set source_clock_latency [sta::format_time [$inp_to_reg_critical_path source_clk_latency] 4]
@@ -253,7 +253,7 @@ proc report_metrics { stage when { include_erc true } { include_clock_skew true 
     report_puts "$when slack div critical path delay"
     report_puts "--------------------------------------------------------------------------"
     if { $path_delay != 0.0 } {
-      report_puts "[format "%4f" [expr $path_slack / $path_delay * 100]]"
+      report_puts "[format "%4f" [expr { $path_slack / $path_delay * 100 }]]"
     } else {
       report_puts "N/A (0 delay)"
     }
@@ -264,14 +264,14 @@ proc report_metrics { stage when { include_erc true } { include_clock_skew true 
   report_puts "--------------------------------------------------------------------------"
 
   set scope_args [get_power_file_scope_args]
-  if { [env_var_exists_and_non_empty SAIF_FILE] } {
+  if { $::env(SAIF_FILE) ne "" } {
     read_saif {*}$scope_args $::env(SAIF_FILE)
     report_activity_annotation
-  } elseif { [env_var_exists_and_non_empty VCD_FILE] } {
+  } elseif { $::env(VCD_FILE) ne "" } {
     read_vcd {*}$scope_args $::env(VCD_FILE)
     report_activity_annotation
   }
-  if { [env_var_exists_and_non_empty CORNERS] } {
+  if { $::env(CORNERS) ne "" } {
     foreach corner $::env(CORNERS) {
       report_puts "Corner: $corner"
       report_power -scene $corner >> $filename
