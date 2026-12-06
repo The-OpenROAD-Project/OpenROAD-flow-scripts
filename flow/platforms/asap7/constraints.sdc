@@ -86,6 +86,14 @@ set_max_delay -ignore_clock_latency \
 set_max_delay [expr { [info exists in2out_max] ? $in2out_max : 80 }] -from $non_clk_inputs \
   -to [all_outputs]
 
+# An output port has no liberty pin, so the liberty's
+# default_max_transition does not bind the net driving it: without a
+# limit here, repair_design leaves a long wire to a port unbuffered.
+# 320ps is ASAP7's default_max_transition.
+set_max_transition \
+  [expr { [info exists port_max_transition] ? $port_max_transition : 320 }] \
+  [all_outputs]
+
 # This allows us to view the different groups
 # in the histogram in the GUI and also includes these
 # groups in the report
