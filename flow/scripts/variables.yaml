@@ -1812,6 +1812,14 @@ RTLMP_KEEP_CLUSTERING:
   default: 0
   stages:
     - floorplan
+RTLMP_SNAP_TO_SITE_GRID:
+  description: >
+    Set to 1 to snap each macro's origin to the site grid of the core rows, so
+    that a hardened block built on those rows keeps its cells on the same site
+    grid, and thus on the same fin and gate grids, as the cells around it.
+  default: 0
+  stages:
+    - floorplan
 GDS_ALLOW_EMPTY:
   description: >
     Single regular expression of module names of macros that have no .gds file
