@@ -1674,6 +1674,7 @@ MATCH_CELL_FOOTPRINT:
     - floorplan
     - place
     - cts
+    - grt
     - route
   default: 0
 RTLMP_MAX_LEVEL:
