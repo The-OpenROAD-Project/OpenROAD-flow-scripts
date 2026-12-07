@@ -252,10 +252,13 @@ set global_route_congestion_report $::env(REPORTS_DIR)/congestion.rpt
 
 proc place_density_with_lb_addon { } {
   if { $::env(PLACE_DENSITY_LB_ADDON) ne "" } {
-    # check the lower boundary of the PLACE_DENSITY and add PLACE_DENSITY_LB_ADDON
+    # check the lower boundary of the PLACE_DENSITY and add PLACE_DENSITY_LB_ADDON.
+    # Macros not yet fixed (before macro placement) block area rather than
+    # fill it; once they are fixed, the flag changes nothing.
     set place_density_lb [gpl::get_global_placement_uniform_density \
       -pad_left $::env(CELL_PAD_IN_SITES_GLOBAL_PLACEMENT) \
-      -pad_right $::env(CELL_PAD_IN_SITES_GLOBAL_PLACEMENT)]
+      -pad_right $::env(CELL_PAD_IN_SITES_GLOBAL_PLACEMENT) \
+      -macro_area_in_denominator]
     set place_density [expr {
       $place_density_lb + ((1.0 - $place_density_lb) * $::env(PLACE_DENSITY_LB_ADDON)) + 0.01
     }]
