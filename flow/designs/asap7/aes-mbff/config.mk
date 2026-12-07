@@ -24,3 +24,5 @@ export ENABLE_DPO               = 0
 # Disabled until KF can handle mbff
 export LEC_CHECK                = 0
 
+export REBUFFER_SIZE_DRIVER = 1
+

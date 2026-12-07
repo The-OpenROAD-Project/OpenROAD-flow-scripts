@@ -22,3 +22,5 @@ export OPENROAD_HIERARCHICAL = 1
 # instead of the platform M13 top shrinks the detailed-route grid, vias, and
 # DRC. See platforms/gt2n/config.mk.
 export MAX_ROUTING_LAYER = M10
+
+export REBUFFER_SIZE_DRIVER = 1

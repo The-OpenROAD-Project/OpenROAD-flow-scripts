@@ -25,3 +25,5 @@ export GPL_PLACE_IOS          = 1
 
 export SWAP_ARITH_OPERATORS = 1
 export OPENROAD_HIERARCHICAL = 1
+
+export REBUFFER_SIZE_DRIVER = 1
