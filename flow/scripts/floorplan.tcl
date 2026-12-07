@@ -6,7 +6,7 @@ load_stage_input 1_synth.odb
 # The global connections, before any step can mark an instance
 # dont_touch: global_connect skips one (ODB-0383). The rules stay in the
 # database for a later step that creates instances.
-if { [env_var_exists_and_non_empty GLOBAL_CONNECT_TCL] } {
+if { $::env(GLOBAL_CONNECT_TCL) ne "" } {
   log_cmd source $::env(GLOBAL_CONNECT_TCL)
   log_cmd global_connect
 }
@@ -20,7 +20,7 @@ proc report_unused_masters { } {
   foreach lib $libs {
     foreach master [$lib getMasters] {
       # filter out non-block masters, or you can remove this conditional to detect any unused master
-      if { [$master getType] == "BLOCK" } {
+      if { [$master getType] eq "BLOCK" } {
         lappend masters $master
       }
     }
@@ -54,11 +54,10 @@ set additional_args ""
 append_env_var additional_args ADDITIONAL_SITES -additional_sites 1
 
 # Check which floorplan initialization method is specified (mutually exclusive)
-set use_floorplan_def [env_var_exists_and_non_empty FLOORPLAN_DEF]
-set use_footprint [env_var_exists_and_non_empty FOOTPRINT]
-set use_die_and_core_area \
-  [expr { [env_var_exists_and_non_empty DIE_AREA] && [env_var_exists_and_non_empty CORE_AREA] }]
-set use_core_utilization [env_var_exists_and_non_empty CORE_UTILIZATION]
+set use_floorplan_def [expr { $::env(FLOORPLAN_DEF) ne "" }]
+set use_footprint [expr { $::env(FOOTPRINT) ne "" }]
+set use_die_and_core_area [expr { $::env(DIE_AREA) ne "" && $::env(CORE_AREA) ne "" }]
+set use_core_utilization [expr { $::env(CORE_UTILIZATION) ne "" }]
 
 # Enforce mutual exclusion - exactly one method must be specified
 set methods_defined \
@@ -100,7 +99,7 @@ if { $use_floorplan_def } {
 }
 
 # Create routing tracks: MAKE_TRACKS script, platform make_tracks.tcl, or make_tracks command
-if { [env_var_exists_and_non_empty MAKE_TRACKS] } {
+if { $::env(MAKE_TRACKS) ne "" } {
   log_cmd source $::env(MAKE_TRACKS)
 } elseif { [file exists $::env(PLATFORM_DIR)/make_tracks.tcl] } {
   log_cmd source $::env(PLATFORM_DIR)/make_tracks.tcl
@@ -110,7 +109,7 @@ if { [env_var_exists_and_non_empty MAKE_TRACKS] } {
 
 # Configure global routing: FASTROUTE_TCL script or
 # set_global_routing_layer_adjustment/set_routing_layers
-if { [env_var_exists_and_non_empty FASTROUTE_TCL] } {
+if { $::env(FASTROUTE_TCL) ne "" } {
   log_cmd source $::env(FASTROUTE_TCL)
 } else {
   log_cmd \

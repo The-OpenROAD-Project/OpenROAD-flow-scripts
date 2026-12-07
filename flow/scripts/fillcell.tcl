@@ -1,6 +1,6 @@
 source $::env(SCRIPTS_DIR)/load.tcl
 erase_non_stage_variables route
-if { [env_var_exists_and_non_empty FILL_CELLS] } {
+if { $::env(FILL_CELLS) ne "" } {
   load_design 5_2_route.odb
   source_step_tcl PRE FILLCELL
 

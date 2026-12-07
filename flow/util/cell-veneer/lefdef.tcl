@@ -36,7 +36,7 @@ proc open { file_name } {
 # tclint-disable-next-line redefined-builtin
 proc close { } {
   variable lefOut
-  if { $lefOut != "stdout" } {
+  if { $lefOut ne "stdout" } {
     ::close $lefOut
   }
   set lefOut stdout
@@ -105,7 +105,7 @@ proc read_macros { file_name } {
           dict set cells $cell_name site $site
         } elseif { [regexp {PIN\s*([^\s]*)} $line - pin_name] } {
           set pin_pattern [regsub -all {([\[\]])} $pin_name {\\\1}]
-          if { [info vars antennamodel] != "" } {
+          if { [info vars antennamodel] ne "" } {
             unset antennamodel
           }
           while { ![eof $ch] } {
@@ -119,7 +119,7 @@ proc read_macros { file_name } {
             } elseif { [regexp {ANTENNAMODEL\s+([^\s]*)} $line - antennamodel] } {
               continue
             } elseif { [regexp {ANTENNAGATEAREA\s+([^\s]*)\s+LAYER\s+([^\s]*)} $line - gate_area layer] } {
-              if { [info vars antennamodel] == "" } {
+              if { [info vars antennamodel] eq "" } {
                 set antennamodel "default"
               }
               if { [dict exists $cells $cell_name pins $pin_name antenna_model $antennamodel] } {
@@ -130,7 +130,7 @@ proc read_macros { file_name } {
               lappend model [list gate_area $gate_area layer $layer]
               dict set cells $cell_name pins $pin_name antenna_model $antennamodel $model
             } elseif { [regexp {ANTENNAGATEAREA\s+([^\s]*)} $line - gate_area] } {
-              if { [info vars antennamodel] == "" } {
+              if { [info vars antennamodel] eq "" } {
                 set antennamodel "default"
               }
               if { [dict exists $cells $cell_name pins $pin_name antenna_model $antennamodel] } {
@@ -214,7 +214,7 @@ proc read_macros { file_name } {
             if { [regexp {^\s*$} $line] } {
               continue
             } elseif { [regexp {LAYER\s+([^\s]*)(\s+DESIGNRULEWIDTH\s+([0-9.]+))?} $line - layer - drw] } {
-              if { $drw != "" } {
+              if { $drw ne "" } {
                 dict set cells $cell_name layers $layer drw $drw
               }
               continue
@@ -473,7 +473,7 @@ proc open { file_name } {
 # tclint-disable-next-line redefined-builtin
 proc close { } {
   variable defOut
-  if { $defOut != "stdout" } {
+  if { $defOut ne "stdout" } {
     ::close $defOut
   }
   set defOut stdout
@@ -676,7 +676,7 @@ proc get_line_direction { points } {
 proc get_line_width { layer_name points } {
   set direction [get_line_direction $points]
 
-  if { [get_layer_direction $layer_name] == $direction } {
+  if { [get_layer_direction $layer_name] eq $direction } {
     return [get_layer_width $layer_name]
   } else {
     return [get_layer_non_preferred_width $layer_name]
@@ -690,13 +690,13 @@ proc get_extended_line { layer_name points } {
 
   set direction [get_line_direction $points]
 
-  if { $direction == [get_layer_direction $layer_name] } {
+  if { $direction eq [get_layer_direction $layer_name] } {
     set extension [expr [get_layer_non_preferred_width $layer_name] / 2]
   } else {
     set extension [expr [get_layer_width $layer_name] / 2]
   }
 
-  if { $direction == "VERTICAL" } {
+  if { $direction eq "VERTICAL" } {
     set x_min [lindex $points 0 0]
     set x_max [lindex $points 0 0]
     set y_min [expr min([lindex $points 0 1], [lindex $points 1 1]) - $extension]
