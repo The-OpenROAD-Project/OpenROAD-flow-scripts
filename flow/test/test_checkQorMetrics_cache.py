@@ -167,6 +167,17 @@ class CacheTest(unittest.TestCase):
         self.assertTrue(any(l.endswith(", nightly)") for l in lines), lines)
         self.assertTrue(any("3 passed, 0 failed, 1 missing" in l for l in lines))
 
+    def test_offline_delta_from_a_zero_baseline(self):
+        self.save()
+        args = ["--offline-cache", self.cache_dir, "--verbose"]
+        for current, expected_delta in ((0, "+0.00"), (1, "n/a")):
+            with self.subTest(current=current):
+                metadata = self.write_metadata(**{DRC: current})
+                _, lines, requests = self.run_check(args, metadata=metadata)
+                self.assertEqual(requests, [])
+                row = next(line for line in lines if line.startswith(f"| {DRC} "))
+                self.assertEqual(row.split("|")[-2].strip(), expected_delta)
+
     def test_offline_fail_on_each_operator(self):
         self.save()
         cases = {

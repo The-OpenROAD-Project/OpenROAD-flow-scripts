@@ -258,7 +258,10 @@ def judge_cached_rule(rule, target):
     else:
         violated = target != limit
     # The dashboard divides by |base|, so the sign follows the change.
-    delta = (target - base) / abs(base) * 100 if base else None
+    if base == 0:
+        delta = 0.0 if target == 0 else None
+    else:
+        delta = (target - base) / abs(base) * 100
     return {
         **rule,
         "targetValue": target,
