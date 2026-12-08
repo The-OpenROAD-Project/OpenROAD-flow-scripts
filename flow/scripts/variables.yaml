@@ -359,6 +359,7 @@ SYNTH_HDL_FRONTEND:
   stages:
     - synth
   tunable: 1
+  default: ""
 SYNTH_SLANG_ARGS:
   description: >
     Additional arguments passed to the slang frontend during synthesis.
@@ -1004,7 +1005,9 @@ SKIP_GATE_CLONING:
   stages:
     - cts
     - floorplan
+    - place
     - grt
+  default: 0
 SKIP_LAST_GASP:
   description: >
     Do not use last gasp optimization to fix timing violations (default: use
@@ -1012,7 +1015,9 @@ SKIP_LAST_GASP:
   stages:
     - cts
     - floorplan
+    - place
     - grt
+  default: 0
 SKIP_BUFFER_REMOVAL:
   description: >
     Passed as -skip_buffer_removal to repair_timing. Do not remove buffers
@@ -1020,7 +1025,9 @@ SKIP_BUFFER_REMOVAL:
   stages:
     - cts
     - floorplan
+    - place
     - grt
+  default: 0
 SKIP_PIN_SWAP:
   description: >
     Do not use pin swapping as a transform to fix timing violations (default:
@@ -1028,14 +1035,18 @@ SKIP_PIN_SWAP:
   stages:
     - cts
     - floorplan
+    - place
     - grt
+  default: 0
 SKIP_VT_SWAP:
   description: >
     Do not perform VT swap to improve QoR (default: do VT swap).
   stages:
     - cts
     - floorplan
+    - place
     - grt
+  default: 0
 SKIP_CRIT_VT_SWAP:
   description: >
     Do not perform VT swap on critical cells to improve QoR (default: do critical
@@ -1046,7 +1057,9 @@ SKIP_CRIT_VT_SWAP:
   stages:
     - cts
     - floorplan
+    - place
     - grt
+  default: 0
 SKIP_CTS_REPAIR_TIMING:
   description: >
     Skipping CTS repair, which can take a long time, can be useful in
@@ -1125,6 +1138,7 @@ DISABLE_VIA_GEN:
     Passed as -disable_via_gen to detailed_route.
   stages:
     - route
+  default: 0
 DETAILED_ROUTE_END_ITERATION:
   description: >
     Maximum number of iterations.
@@ -1669,6 +1683,7 @@ ENABLE_RESISTANCE_AWARE:
     Passed as -resistance_aware to global_route.
   stages:
     - grt
+  default: 0
 MATCH_CELL_FOOTPRINT:
   description: >
     Enforce sizing operations to only swap cells that have the same layout
