@@ -79,8 +79,9 @@ Several of the rules exist for them.
   variable and is recorded.
   *Breaks:* caching a step's result, the QoR check against a baseline, and
   bisecting a regression.
-- **A failing step never calls `exit`.** It writes `<step>-failed.odb` and
-  calls `error`, as `flow/scripts/global_place.tcl` does.
+- **A failing step never calls `exit`.** It calls `error`, and
+  `flow/scripts/run_step.tcl` writes `<step>-failed.odb` and `.sdc`
+  (`WRITE_ON_FAILURE`).
   *Breaks:* the log and the exit status stop saying where the step failed,
   and there is no checkpoint to inspect.
 - **A `PRE_<STEP>_TCL` hook never runs before the design is loaded.** Hooks
@@ -102,6 +103,13 @@ Several of the rules exist for them.
   unsets it before the sub-make, and the fallback fires there with an in-tree
   path that a flow supplying its own tools does not have (the "HERE BE
   DRAGONS" comment in `flow/scripts/variables.mk`).
+- **`OPENROAD_EXE` and `YOSYS_EXE` are commands, never assumed to be a
+  single path.** A wrapper can come first: `OPENROAD_EXE="gdb --args
+  openroad"`. A recipe or shell script runs the value as the shell splits
+  it, Python splits it with `shlex.split`, and a check looks at its first
+  word.
+  *Breaks:* running a tool under a debugger, valgrind or perf needs a
+  switch of its own for each tool.
 - **Only the Makefile sets `RESULTS_DIR`, `LOG_DIR`, `REPORTS_DIR` and
   `OBJECTS_DIR`.** It derives them from `WORK_HOME`, which a flow sets. A
   variable a flow adds never reuses one of these names.
@@ -116,9 +124,15 @@ Several of the rules exist for them.
   *Breaks:* a flow that checks variable names against `variables.yaml`
   refuses it, and a flow that passes each stage only its own variables
   passes it nowhere, or everywhere.
-- **A variable that has a default is never read through an existence check.**
-  It is read as `$::env(VAR)`, never through `env_var_exists_and_non_empty`
-  with a fallback. A boolean is `0`/`1` and has a default.
+- **A variable that has a default is never read through an existence check
+  in a stage where it is set.** `flow/scripts/variables.mk` exports every
+  default in `flow/scripts/variables.yaml`, and `erase_non_stage_variables`
+  unsets only the variables whose `stages:` list names other stages. So a
+  variable with a default is set in every stage when it has no `stages:` or
+  its `stages:` says `All stages`, and otherwise in the stages its `stages:`
+  names. There it is read as `$::env(VAR)`, never through
+  `env_var_exists_and_non_empty` or `env_var_or_empty` with a fallback. A
+  boolean is `0`/`1` and has a default.
   *Breaks:* a misspelled or unpropagated variable takes the other branch
   quietly, instead of stopping at the line that reads it.
 - **A script never overwrites a variable that is set.** It sets one only when
@@ -138,3 +152,27 @@ Several of the rules exist for them.
   `$(shell sed ...)`.** That logic is in Python with unit tests.
   *Breaks:* a heuristic nobody can test, read, or run on a machine without
   that tool.
+
+## Directories
+
+A design's files are split over four directories so that where a file lands
+says what it is: the design, a measurement of it, a log, or scaffolding. One
+directory would work for the flow; four make the tree legible. What a file
+is decides its directory, not who reads it.
+
+- **`RESULTS_DIR` holds the design, in any format:** netlists, `.odb`,
+  `.def`, `.gds`, `.sdc`, routing guides, placement scripts, the checkpoint a
+  failed step leaves, and memory inventories.
+  *Breaks:* a flow or a user looking for the design finds part of it
+  elsewhere.
+- **`REPORTS_DIR` holds measurements of the design,** for tools or people to
+  read. No step's result depends on it.
+  *Breaks:* a flow that hands a step only the results has to carry reports
+  along.
+- **`LOG_DIR` holds logs,** and each step's metrics `.json` next to its log.
+  *Breaks:* `genReport.py` and the metrics tools miss a run's record.
+- **`OBJECTS_DIR` holds what is not the design:** files a step derives from
+  the platform (`klayout.lyt`), a step's own intermediate files
+  (`abc.constr`, `rtlmp/`, `surgery/`), caches, and stopgaps that wait for a
+  cleaner implementation.
+  *Breaks:* the design is mixed with scaffolding.

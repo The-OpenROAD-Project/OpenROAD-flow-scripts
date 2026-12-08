@@ -1,11 +1,7 @@
 utl::set_metrics_stage "detailedroute__{}"
 source $::env(SCRIPTS_DIR)/load.tcl
-load_design 5_1_grt.odb 5_1_grt.sdc
+load_stage_input 5_1_grt.odb
 source_step_tcl PRE DETAIL_ROUTE
-if { ![grt::have_routes] } {
-  error "Global routing failed, run `make gui_grt` and load $::global_route_congestion_report \
-        in DRC viewer to view congestion"
-}
 
 if { !$::env(SKIP_DETAILED_ROUTE) } {
   erase_non_stage_variables route
@@ -38,7 +34,7 @@ if { !$::env(SKIP_DETAILED_ROUTE) } {
   # not having to wait too long or generating large useless reports.
 
   set arguments [expr {
-    [env_var_exists_and_non_empty DETAILED_ROUTE_ARGS] ? $::env(DETAILED_ROUTE_ARGS) :
+    $::env(DETAILED_ROUTE_ARGS) ne "" ? $::env(DETAILED_ROUTE_ARGS) :
     [concat $additional_args {-drc_report_iter_step 5}]
   }]
 
@@ -49,10 +45,7 @@ if { !$::env(SKIP_DETAILED_ROUTE) } {
 
   log_cmd detailed_route {*}$all_args
 
-  if {
-    !$::env(SKIP_ANTENNA_REPAIR_POST_DRT) &&
-    [env_var_exists_and_non_empty MAX_REPAIR_ANTENNAS_ITER_DRT]
-  } {
+  if { !$::env(SKIP_ANTENNA_REPAIR_POST_DRT) } {
     set repair_antennas_iters 1
     if { [repair_antennas] } {
       detailed_route {*}$all_args

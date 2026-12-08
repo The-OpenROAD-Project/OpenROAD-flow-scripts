@@ -59,9 +59,10 @@ proc find_cells_with_m2_pins { } {
               set pins {}
             }
             if { round($y2 - $y1) > 64 } {
-              error "cell $cell_name, pin: $pin_name, [expr $y2 - $y1] -> vertical M2 pin: $y2, $y1"
+              error "cell $cell_name, pin: $pin_name, [expr { $y2 - $y1 }]\
+                -> vertical M2 pin: $y2, $y1"
             }
-            lappend pins [list track [expr round(($y2 + $y1) / 2 / 128)] from $x1 to $x2]
+            lappend pins [list track [expr { round(($y2 + $y1) / 2 / 128) }] from $x1 to $x2]
             dict set data $cell_name pins $pin_name $pins
           }
         }
@@ -70,7 +71,7 @@ proc find_cells_with_m2_pins { } {
 
     if { [dict exists $data $cell_name] } {
       dict for {layer_name obstructions} [dict get $cell obstructions] {
-        if { $layer_name == "M2" } {
+        if { $layer_name eq "M2" } {
           foreach obs $obstructions {
             set rect [dict get $obs rect]
             set x1 [lindex $rect 0]
@@ -79,7 +80,7 @@ proc find_cells_with_m2_pins { } {
             set y2 [lindex $rect 3]
 
             if { round(($y2 - $y1)) > 64 } {
-              error "cell $cell_name, blockage, [expr $y2 - $y1] -> vertical blockage: $y2, $y1"
+              error "cell $cell_name, blockage, [expr { $y2 - $y1 }] -> vertical blockage: $y2, $y1"
             }
             if { [dict exists $data $cell_name blockages] } {
               set blockages [dict get $data $cell_name blockages]
@@ -87,7 +88,7 @@ proc find_cells_with_m2_pins { } {
               set blockages {}
             }
 
-            lappend blockages [list track [expr round(($y2 + $y1) / 2 / 128)] from $x1 to $x2]
+            lappend blockages [list track [expr { round(($y2 + $y1) / 2 / 128) }] from $x1 to $x2]
             dict set data $cell_name blockages $blockages
           }
         }
@@ -151,7 +152,7 @@ proc create_def_wrapper { cell_name new_cell_name } {
   dict for {pin_name pin} [dict get $orig_cell pins] {
     dict set design pins $pin_name net_name $pin_name
     if { [dict exists $pin use] } {
-      if { [dict get $pin use] == "POWER" || [dict get $pin use] == "GROUND" } {
+      if { [dict get $pin use] eq "POWER" || [dict get $pin use] eq "GROUND" } {
         dict set design special_nets $pin_name connections [list "PIN $pin_name" "* $pin_name"]
         dict set design special_nets $pin_name use [dict get $pin use]
       } else {
@@ -183,17 +184,16 @@ proc move_m2_pins_to_edge { cell_name cell_data } {
   set padding_cell_width [lindex [dict get $wrapper_cell die_area] 2]
   set def_units [dict get $wrapper_cfg def_units]
   set layer_name [dict get $wrapper_cfg remove_pins layer]
-  set layer_width [expr round([dict get $wrapper_cfg layer $layer_name width] * $def_units)]
+  set layer_width [expr { round([dict get $wrapper_cfg layer $layer_name width] * $def_units) }]
   set new_pin_layer_name [dict get $wrapper_cfg new_pins layer]
-  set new_pin_layer_width [expr round( \
-    [dict get $wrapper_cfg layer $new_pin_layer_name width] * \
-    $def_units \
-    )]
+  set new_pin_layer_width [expr {
+    round([dict get $wrapper_cfg layer $new_pin_layer_name width] * $def_units)
+  }]
   set cell_width [lindex [dict get [lef get_cell $cell_name] die_area] 2]
   set design [wrapper::create_def_wrapper $cell_name ${cell_name}_mod]
   set lower_y [expr 2 * 128]
   set upper_y [expr 8 * 128]
-  set via_overlap [expr round([dict get $wrapper_cfg via_overlap] * $def_units)]
+  set via_overlap [expr { round([dict get $wrapper_cfg via_overlap] * $def_units) }]
 
   set right_padding 0
   set left_padding 0
@@ -228,20 +228,20 @@ proc move_m2_pins_to_edge { cell_name cell_data } {
         }
       }
 
-      if { $direction == "blocked" } {
+      if { $direction eq "blocked" } {
         break
       }
 
-      set y [expr [dict get $physical_pin track] * 128]
-      if { $direction == "right" } {
+      set y [expr { [dict get $physical_pin track] * 128 }]
+      if { $direction eq "right" } {
         set x1 [dict get $physical_pin to]
-        set x2 [expr $cell_width + ($padding_cell_width * ($right_padding + 1))]
-        set x3 [expr $cell_width + ($padding_cell_width * ($right_padding + 1)) + $via_overlap]
+        set x2 [expr { $cell_width + ($padding_cell_width * ($right_padding + 1)) }]
+        set x3 [expr { $cell_width + ($padding_cell_width * ($right_padding + 1)) + $via_overlap }]
         incr right_padding
-      } elseif { $direction == "left" } {
+      } elseif { $direction eq "left" } {
         set x1 [dict get $physical_pin from]
-        set x2 [expr 0 - ($padding_cell_width * ($left_padding + 1))]
-        set x3 [expr 0 - ($padding_cell_width * ($left_padding + 1)) - $via_overlap]
+        set x2 [expr { 0 - ($padding_cell_width * ($left_padding + 1)) }]
+        set x3 [expr { 0 - ($padding_cell_width * ($left_padding + 1)) - $via_overlap }]
         incr left_padding
       }
 
@@ -264,14 +264,14 @@ proc move_m2_pins_to_edge { cell_name cell_data } {
       }
       lappend obstructions [list \
         rect [list \
-          [expr min($x1, $x3)] [expr $y - round($layer_width / 2)] \
-          [expr max($x1, $x3)] [expr $y + round($layer_width / 2)]]]
+          [expr { min($x1, $x3) }] [expr { $y - round($layer_width / 2) }] \
+          [expr { max($x1, $x3) }] [expr { $y + round($layer_width / 2) }]]]
       dict set design obstructions $layer_name $obstructions
 
       break
     }
 
-    if { $direction == "blocked" } {
+    if { $direction eq "blocked" } {
       break
     }
 
@@ -291,9 +291,9 @@ proc move_m2_pins_to_edge { cell_name cell_data } {
         # Replace the M2 port with an M1 port which is now at the side of the cells
         set new_pin_rect [concat \
           [list \
-            [expr round($x2 - ($new_pin_layer_width / 2))] \
+            [expr { round($x2 - ($new_pin_layer_width / 2)) }] \
             $lower_y \
-            [expr round($x2 + ($new_pin_layer_width / 2))] \
+            [expr { round($x2 + ($new_pin_layer_width / 2)) }] \
             $upper_y]]
         if { [dict exists $port layers "M1" shapes] } {
           set shapes [dict get $port layers "M1" shapes]
@@ -317,14 +317,15 @@ proc move_m2_pins_to_edge { cell_name cell_data } {
 
   # Adjust the placement of the component if we have padding on the left
   if { $left_padding > 0 } {
-    dict set design components u0 placed [list [expr $padding_cell_width * ($left_padding + 1)] 0]
+    dict set design components u0 placed \
+      [list [expr { $padding_cell_width * ($left_padding + 1) }] 0]
   }
 
   # Add in the cell padding
   set pad_idx 0
   if { $left_padding > 0 } {
     for { set i 0 } { $i <= $left_padding } { incr i } {
-      set x [expr $padding_cell_width * ($i + 1) * -1]
+      set x [expr { $padding_cell_width * ($i + 1) * -1 }]
       set y 0
       dict set design components p$pad_idx inst_name p$pad_idx
       dict set design components p$pad_idx cell_name [dict get $wrapper_cfg padding_cell]
@@ -351,7 +352,7 @@ proc move_m2_pins_to_edge { cell_name cell_data } {
   }
   if { $right_padding > 0 } {
     for { set i 0 } { $i <= $right_padding } { incr i } {
-      set x [expr $padding_cell_width * $i + $cell_width]
+      set x [expr { $padding_cell_width * $i + $cell_width }]
       set y 0
       dict set design components p$pad_idx inst_name p$pad_idx
       dict set design components p$pad_idx cell_name [dict get $wrapper_cfg padding_cell]
@@ -376,15 +377,17 @@ proc move_m2_pins_to_edge { cell_name cell_data } {
   }
 
   # Adjust origin so that 0,0 is the lowr left corner of the cell
-  set adjustment [expr $padding_cell_width * ($left_padding + 1)]
+  set adjustment [expr { $padding_cell_width * ($left_padding + 1) }]
   set design [def shift_origin $design $adjustment 0]
 
   dict set design die_area [list \
     0 \
     0 \
     [concat \
-      [expr [lindex [dict get $design die_area] 2] + \
-        (($pad_idx - ($left_padding + 1)) * $padding_cell_width)]] \
+      [expr {
+        [lindex [dict get $design die_area] 2] +
+        (($pad_idx - ($left_padding + 1)) * $padding_cell_width)
+      }]] \
     [lindex [dict get $design die_area] 3]]
 
   # Extend VDD, VSS, VPW, VNW pins to be the width of the wrapper
@@ -411,9 +414,9 @@ proc move_m2_pins_to_edge { cell_name cell_data } {
           set rect [absolute_rectangle [dict get $shape rect] $offset]
           dict set shape rect [relative_rectangle \
             [list \
-              [expr [lindex [dict get $design die_area] 0] - [expr round($overlap * $def_units)]] \
+              [expr { [lindex [dict get $design die_area] 0] - round($overlap * $def_units) }] \
               [lindex $rect 1] \
-              [expr [lindex [dict get $design die_area] 2] + [expr round($overlap * $def_units)]] \
+              [expr { [lindex [dict get $design die_area] 2] + round($overlap * $def_units) }] \
               [lindex $rect 3]] \
             $offset]
           lappend shapes $shape
@@ -471,7 +474,7 @@ proc wrap_macro { cell_name } {
   set grid_pins {}
 
   dict for {pin_name pin} [dict get $cell pins] {
-    if { [dict get $pin use] != "SIGNAL" } { continue }
+    if { [dict get $pin use] ne "SIGNAL" } { continue }
 
     # CHEAT: Assume that there is only one port for each pin and one rectangle per layer
     set port [lindex [dict get $pin ports] 0]
@@ -483,23 +486,25 @@ proc wrap_macro { cell_name } {
       dict set net_info $pin_name pin_layer "M3"
     }
 
-    set macro_pin_y [expr ([lindex $pin_rect 1] + [lindex $pin_rect 3]) / 2]
-    set grid_y [expr round((floor( \
-      ([lindex $pin_rect 1] + [lindex $pin_rect 3]) / 2 / \
-      [dict get $tech pitch horizontal_track]) - 1))]
+    set macro_pin_y [expr { ([lindex $pin_rect 1] + [lindex $pin_rect 3]) / 2 }]
+    set grid_y [expr {
+      round((floor(
+            ([lindex $pin_rect 1] + [lindex $pin_rect 3]) / 2 /
+            [dict get $tech pitch horizontal_track]) - 1))
+    }]
 
     # Need to check that the grid point we're trying to use is going to be accessible.
     # If it is not, then try the point 2 grid points higher
     if { [dict exists $grid_pins $grid_y] } {
-      if { [dict exists $grid_pins [expr $grid_y + 2]] } {
+      if { [dict exists $grid_pins [expr { $grid_y + 2 }]] } {
         puts "Cell $cell_name"
         puts [concat "Problem assigning pin grid - requested and upper grid points " \
           "for $pin_name at " \
           "$grid_y already allocated to [dict get $grid_pins $grid_y] and " \
-          "[dict get $grid_pins [expr $grid_y + 2]]"]
+          "[dict get $grid_pins [expr { $grid_y + 2 }]]"]
         exit -1
       }
-      set grid_y [expr $grid_y + 2]
+      set grid_y [expr { $grid_y + 2 }]
     }
     dict set grid_pins $grid_y $pin_name
 
@@ -519,9 +524,9 @@ proc wrap_macro { cell_name } {
       dict set net_info [dict get $grid_pins $pin_pos] h_offset 3
     } else {
       dict set net_info [dict get $grid_pins $pin_pos] h_offset \
-        [expr \
-          [dict get $net_info [dict get $grid_pins $prev_pos] h_offset] \
-          + 3]
+        [expr {
+          [dict get $net_info [dict get $grid_pins $prev_pos] h_offset] + 3
+        }]
     }
     set prev_pos $pin_pos
   }
@@ -533,17 +538,21 @@ proc wrap_macro { cell_name } {
       set wrapper_depth [dict get $net h_offset]
     }
   }
-  set wrapper_depth [expr $wrapper_depth + 3]
-  set macro_x [expr $wrapper_depth * [dict get $tech pitch vertical_track]]
-  set width [expr round((floor([lef get_width $cell] / \
-    [dict get $tech pitch vertical_track]) + 1) * \
-    [dict get $tech pitch vertical_track])]
-  set height [expr round((floor([lef get_height $cell] / \
-    [dict get $tech pitch horizontal_track]) + 1) * \
-    [dict get $tech pitch horizontal_track])]
+  set wrapper_depth [expr { $wrapper_depth + 3 }]
+  set macro_x [expr { $wrapper_depth * [dict get $tech pitch vertical_track] }]
+  set width [expr {
+    round((floor([lef get_width $cell] /
+          [dict get $tech pitch vertical_track]) + 1) *
+      [dict get $tech pitch vertical_track])
+  }]
+  set height [expr {
+    round((floor([lef get_height $cell] /
+          [dict get $tech pitch horizontal_track]) + 1) *
+      [dict get $tech pitch horizontal_track])
+  }]
 
   # Now we know where the macro is placed, we know the size of the wrapper
-  dict set wrapper die_area [list [expr round(-1 * $macro_x)] 0 [expr $width] $height]
+  dict set wrapper die_area [list [expr { round(-1 * $macro_x) }] 0 [expr { $width }] $height]
   # debug "Set die area [dict get $wrapper die_area]"
 
   # tclint-disable-next-line line-length
@@ -570,7 +579,7 @@ proc wrap_macro { cell_name } {
   # Add wrapper pins and nets
   dict for {net_name net} [dict get $net_info] {
     set grid_y [dict get $net grid_y]
-    set y_position [expr $grid_y * [dict get $tech pitch horizontal_track]]
+    set y_position [expr { $grid_y * [dict get $tech pitch horizontal_track] }]
 
     set new_port [lindex [dict get $wrapper pins $net_name ports] 0]
     dict set new_port layers {}
@@ -578,9 +587,9 @@ proc wrap_macro { cell_name } {
     dict set new_port layers "C4" shapes [list \
       [list rect [concat \
         [list 0 \
-          [expr 0 - [dict get $tech layer C4 width] / 2] \
+          [expr { 0 - [dict get $tech layer C4 width] / 2 }] \
           [dict get $tech layer C4 depth] \
-          [expr 0 + [dict get $tech layer C4 width] / 2]]]]]
+          [expr { 0 + [dict get $tech layer C4 width] / 2 }]]]]]
     # debug "Replacing pin $net_name with $new_port"
     dict set wrapper pins $net_name ports [list $new_port]
 
@@ -588,8 +597,10 @@ proc wrap_macro { cell_name } {
 
     # First segment from RAM to jog location, to the y grid of the pin
     set target_grid_point [expr \
-      ($wrapper_depth - [dict get $net h_offset]) * \
-      [dict get $tech pitch vertical_track]]
+      {
+        ($wrapper_depth - [dict get $net h_offset]) *
+        [dict get $tech pitch vertical_track]
+      }]
     set width [dict get $tech layer [dict get $net pin_layer] width]
     lappend segments [list \
       layer [dict get $net pin_layer] \
@@ -597,7 +608,7 @@ proc wrap_macro { cell_name } {
         "$macro_x [dict get $net macro_pin_y]" \
         "$target_grid_point [dict get $net macro_pin_y]" \
         "$target_grid_point $y_position"]]
-    if { [dict get $net pin_layer] != "C4" } {
+    if { [dict get $net pin_layer] ne "C4" } {
       lappend segments [list \
         layer [dict get $net pin_layer] \
         points [list \
@@ -619,30 +630,30 @@ proc wrap_macro { cell_name } {
 proc test_harness { wrappers } {
   variable wrapper_cfg
 
-  set site_height [expr [dict get $wrapper_cfg site height] * [dict get $wrapper_cfg def_units]]
-  set site_width [expr [dict get $wrapper_cfg site width] * [dict get $wrapper_cfg def_units]]
+  set site_height [expr { [dict get $wrapper_cfg site height] * [dict get $wrapper_cfg def_units] }]
+  set site_width [expr { [dict get $wrapper_cfg site width] * [dict get $wrapper_cfg def_units] }]
   set idx 0
   set num_cells [dict size $wrappers]
-  set num_grids [expr round(sqrt($num_cells)) + 1]
+  set num_grids [expr { round(sqrt($num_cells)) + 1 }]
   set max_cell_width 0
   dict for {cell_name cell} $wrappers {
-    set max_cell_width [expr max($max_cell_width,[lindex [dict get $cell die_area] 2])]
+    set max_cell_width [expr { max($max_cell_width, [lindex [dict get $cell die_area] 2]) }]
   }
-  set grid_x_size [expr $max_cell_width + (2 * $site_width)]
-  set grid_y_size [expr 4 * $site_height]
+  set grid_x_size [expr { $max_cell_width + (2 * $site_width) }]
+  set grid_y_size [expr { 4 * $site_height }]
 
   def new_design "test_harness" [dict get $wrapper_cfg def_units] \
     [concat [list 0 0] \
-      [list [expr round($grid_x_size * $num_grids)] \
-        [expr round($grid_y_size * $num_grids)]]]
+      [list [expr { round($grid_x_size * $num_grids) }] \
+        [expr { round($grid_y_size * $num_grids) }]]]
 
   foreach cell [dict keys $wrappers] {
-    set x [expr round(($idx % $num_grids) * $grid_x_size)]
-    set y [expr round(round($idx / $num_grids) * $grid_y_size)]
+    set x [expr { round(($idx % $num_grids) * $grid_x_size) }]
+    set y [expr { round(round($idx / $num_grids) * $grid_y_size) }]
 
     set orig_cell [regsub {_mod} $cell {}]
     def add_component "w_$idx" $cell $x $y N placed
-    def add_component "o_$idx" $orig_cell $x [expr round($y + (2 * $site_height))] N placed
+    def add_component "o_$idx" $orig_cell $x [expr { round($y + (2 * $site_height)) }] N placed
 
     incr idx
   }
@@ -678,9 +689,7 @@ proc convert_tech_to_def_units { tech } {
     foreach property {depth width non_preferred_width} {
       if { [dict exists $layer $property] } {
         dict set tech layer $layer_name $property \
-          [expr round( \
-            [dict get $layer $property] * $def_units \
-            )]
+          [expr { round([dict get $layer $property] * $def_units) }]
       }
     }
   }
@@ -693,10 +702,12 @@ proc convert_tech_to_def_units { tech } {
     }
   }
 
-  dict set tech pitch vertical_track [expr round( \
-    [dict get $tech pitch vertical_track] * $def_units)]
-  dict set tech pitch horizontal_track [expr round( \
-    [dict get $tech pitch horizontal_track] * $def_units)]
+  dict set tech pitch vertical_track [expr {
+    round([dict get $tech pitch vertical_track] * $def_units)
+  }]
+  dict set tech pitch horizontal_track [expr {
+    round([dict get $tech pitch horizontal_track] * $def_units)
+  }]
 
   return $tech
 }

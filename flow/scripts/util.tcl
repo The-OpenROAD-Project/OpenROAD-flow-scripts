@@ -32,6 +32,7 @@ proc repair_timing_helper { args } {
   append_env_var additional_args SETUP_SLACK_MARGIN -setup_margin 1
   append_env_var additional_args HOLD_SLACK_MARGIN -hold_margin 1
   append_env_var additional_args SETUP_MOVE_SEQUENCE -sequence 1
+  append_env_var additional_args SETUP_REPAIR_PHASES -phases 1
   append_env_var additional_args TNS_END_PERCENT -repair_tns 1
   append_env_var additional_args SKIP_PIN_SWAP -skip_pin_swap 0
   append_env_var additional_args SKIP_GATE_CLONING -skip_gate_cloning 0
@@ -49,7 +50,7 @@ proc repair_timing_helper { args } {
 # DETAIL_PLACEMENT_ARGS (the legalizer and its window, say) apply to the
 # placement stage and to every re-legalization after it alike.
 proc detailed_placement_helper { args } {
-  log_cmd detailed_placement {*}[env_var_or_empty DETAIL_PLACEMENT_ARGS] {*}$args
+  log_cmd detailed_placement {*}$::env(DETAIL_PLACEMENT_ARGS) {*}$args
 }
 
 proc repair_design_helper { } {
@@ -89,52 +90,75 @@ proc extract_stage { input_file } {
     exit 1
   }
   lappend number_groups $num1
-  if { $num2 != "" } {
+  if { $num2 ne "" } {
     lappend number_groups $num2
   } else {
     lappend number_groups "0"
   }
 }
 
-proc find_sdc_file { input_file } {
-  # canonicalize input file, sometimes it is called with an input
-  # file relative to $::env(RESULTS_DIR), other times with
-  # an absolute path
-  if { ![file exists $input_file] } {
-    set input_file [file join $::env(RESULTS_DIR) $input_file]
-  }
-  set input_file [file normalize $input_file]
-
-  set stage [extract_stage $input_file]
-  set design_stage [lindex $stage 0]
-  set sdc_file ""
-
-  set exact_sdc [string map {.odb .sdc} $input_file]
-  set sdc_files \
-    [glob -nocomplain -directory $::env(RESULTS_DIR) -types f "\[1-9+\]_\[1-9_A-Za-z\]*\.sdc"]
-  set sdc_files [lsort -decreasing -dictionary $sdc_files]
-  set sdc_files [lmap file $sdc_files { file normalize $file }]
-  foreach name $sdc_files {
-    if { [lindex [lsort -decreasing -dictionary [list $name $exact_sdc]] 0] == $exact_sdc } {
-      set sdc_file $name
-      break
-    }
-  }
-  return [list $design_stage $sdc_file]
-}
-
-proc env_var_equals { env_var value } {
-  return [expr { [info exists ::env($env_var)] && $::env($env_var) == $value }]
+# The stem ends at the first dot of the file name, so 4_cts.odb,
+# 4_cts.odb.def and 4_cts.odb.v all have 4_cts.sdc
+proc sdc_file_of { design_file } {
+  regsub {\.[^/]*$} $design_file .sdc sdc_file
+  return $sdc_file
 }
 
 proc env_var_exists_and_non_empty { env_var } {
   return [expr { [info exists ::env($env_var)] && ![string equal $::env($env_var) ""] }]
 }
 
+# AUTO_MEMORIES: do-auto-memories writes into $RESULTS_DIR/memories the
+# lists below, and every later step reads the files they name, never
+# what a directory happens to hold. gen_memories.py writes each list
+# whole, after every view exists. Every step reads them from
+# AUTO_MEMORIES_DIR, synthesis included.
+
+# The words of one of those lists; none without AUTO_MEMORIES.
+proc auto_memories_words { list } {
+  if { !$::env(AUTO_MEMORIES) } {
+    return {}
+  }
+  set fh [open "$::env(AUTO_MEMORIES_DIR)/$list" r]
+  set content [read $fh]
+  close $fh
+  return [regexp -all -inline {\S+} $content]
+}
+
+# blackboxes.txt, `<module> <area>` a line: the macros, each with its
+# <module>.lib and <module>.lef, and the area synthesis costs it by. Its
+# words are a dict of the area of each module.
+proc auto_memories_areas { } {
+  return [auto_memories_words blackboxes.txt]
+}
+
+# The modules synthesis blackboxes, the macros of blackboxes.txt.
+proc auto_memories_blackboxes { } {
+  return [dict keys [auto_memories_areas]]
+}
+
+# A list of module names, one a line:
+# - inline.txt: register files whose generated netlist (<module>.v)
+#   replaces the RTL module's body in synthesis.
+# - regfile_cores.txt: the RAMs the register file wrappers instantiate
+#   as macros; in blackboxes.txt, but no module of the sources.
+# - regfiles.txt: register files that dissolve into their cells after
+#   macro placement (<module>.v, <module>.place).
+proc auto_memories_names { list } {
+  return [auto_memories_words $list]
+}
+
+# The view of every macro in blackboxes.txt, by extension (.lib, .lef).
+proc auto_memories_views { ext } {
+  return [lmap m [auto_memories_blackboxes] {
+    file join $::env(AUTO_MEMORIES_DIR) $m$ext
+  }]
+}
+
 proc append_env_var { list_name var_name prefix has_arg } {
   upvar $list_name list
   if {
-    (!$has_arg && [env_var_equals $var_name 1]) ||
+    (!$has_arg && $::env($var_name)) ||
     ($has_arg && [env_var_exists_and_non_empty $var_name])
   } {
     lappend list $prefix
@@ -160,13 +184,13 @@ proc pins_fixed_in_floorplan { } {
   }]
 }
 
-# set_place_config arguments for global_placement -place_ios, from the
+# set_placer_config arguments for global_placement -place_ios, from the
 # place_pins settings.
-proc place_pins_args_to_place_config { } {
+proc place_pins_args_to_placer_config { } {
   set config_args [list \
     -io_pin_hor_layers $::env(IO_PLACER_H) \
     -io_pin_ver_layers $::env(IO_PLACER_V)]
-  set pins_args [env_var_or_empty PLACE_PINS_ARGS]
+  set pins_args $::env(PLACE_PINS_ARGS)
   for { set i 0 } { $i < [llength $pins_args] } { incr i } {
     set arg [lindex $pins_args $i]
     switch -- $arg {
@@ -215,7 +239,8 @@ proc erase_non_stage_variables { stage_name } {
   # Tcl yaml package can't be imported in the sta/openroad environment:
   #
   # https://github.com/The-OpenROAD-Project/OpenROAD/issues/5875
-  set variables [exec $::env(SCRIPTS_DIR)/non_stage_variables.py $stage_name]
+  set variables [exec -- $::env(PYTHON_EXE) \
+    $::env(SCRIPTS_DIR)/non_stage_variables.py $stage_name]
   foreach var $variables {
     if { [info exists ::env($var)] } {
       unset ::env($var)
@@ -226,13 +251,14 @@ proc erase_non_stage_variables { stage_name } {
 set global_route_congestion_report $::env(REPORTS_DIR)/congestion.rpt
 
 proc place_density_with_lb_addon { } {
-  if { [env_var_exists_and_non_empty PLACE_DENSITY_LB_ADDON] } {
+  if { $::env(PLACE_DENSITY_LB_ADDON) ne "" } {
     # check the lower boundary of the PLACE_DENSITY and add PLACE_DENSITY_LB_ADDON
     set place_density_lb [gpl::get_global_placement_uniform_density \
       -pad_left $::env(CELL_PAD_IN_SITES_GLOBAL_PLACEMENT) \
       -pad_right $::env(CELL_PAD_IN_SITES_GLOBAL_PLACEMENT)]
-    set place_density \
-      [expr $place_density_lb + ((1.0 - $place_density_lb) * $::env(PLACE_DENSITY_LB_ADDON)) + 0.01]
+    set place_density [expr {
+      $place_density_lb + ((1.0 - $place_density_lb) * $::env(PLACE_DENSITY_LB_ADDON)) + 0.01
+    }]
     if { $place_density > 1.0 } {
       utl::error FLW 24 \
         "Place density exceeds 1.0 (current PLACE_DENSITY_LB_ADDON = \
@@ -258,8 +284,8 @@ proc source_env_var_if_exists { env_var } {
 # will be default and this code will be deleted.
 proc hier_options { } {
   if {
-    ([env_var_equals SYNTH_WRAPPED_OPERATORS 1] ||
-      [env_var_equals SWAP_ARITH_OPERATORS 1]) &&
+    ($::env(SYNTH_WRAPPED_OPERATORS) ||
+      $::env(SWAP_ARITH_OPERATORS)) &&
     !$::env(OPENROAD_HIERARCHICAL)
   } {
     error "SYNTH_WRAPPED_OPERATORS or SWAP_ARITH_OPERATORS require OPENROAD_HIERARCHICAL to be set."
@@ -295,7 +321,7 @@ proc is_physical_only_master { master } {
 proc has_signal_pins { master } {
   foreach mterm [$master getMTerms] {
     set sig_type [$mterm getSigType]
-    if { $sig_type != "POWER" && $sig_type != "GROUND" } {
+    if { $sig_type ne "POWER" && $sig_type ne "GROUND" } {
       return 1
     }
   }
@@ -306,7 +332,7 @@ proc has_signal_pins { master } {
 proc has_liberty_cell { master } {
   set master_name [$master getName]
   set lib_cells [get_lib_cells -quiet */$master_name]
-  if { $lib_cells == {} } {
+  if { [llength $lib_cells] == 0 } {
     return 0
   }
   return 1
@@ -343,32 +369,58 @@ proc endpoint_slack_file { step } {
   return $::env(REPORTS_DIR)/${step}_endpoint_slack.json
 }
 
+# The final stage extracts parasitics into 6_final.spef when the platform
+# has OpenRCX rules and the design is detail routed. 6_final.odb is timed
+# with that SPEF; whether a .spef file exists says nothing.
+proc final_extracts_parasitics { } {
+  return [expr {
+    $::env(RCX_RULES) ne ""
+    && !$::env(SKIP_DETAILED_ROUTE)
+  }]
+}
+
+# LIB_MODEL=CCS reads CCS libraries. The prima delay calculator simulates
+# the driver waveform on the RC network and costs tens of table lookups
+# per net, so it is used only once the design has global routes, which is
+# when estimate_parasitics switches from placement estimates to global
+# routing parasitics. Call it after the design is loaded or routed.
+proc use_ccs_delay_calculator { } {
+  if { $::env(LIB_MODEL) eq "CCS" && [grt::have_routes] } {
+    puts "Using CCS delay calculation"
+    log_cmd set_delay_calculator prima
+  }
+}
+
+# Load the parasitics that step is timed with and return where they came
+# from: the extracted 6_final.spef when final writes one, else, once the
+# design is placed, what OpenROAD estimates (global routes if there are
+# any, else placement), else none.
+proc orfs_load_parasitics { step } {
+  if { $step eq "6_final" && [final_extracts_parasitics] } {
+    log_cmd read_spef $::env(RESULTS_DIR)/6_final.spef
+  } elseif { [grt::design_is_placed] } {
+    log_cmd estimate_parasitics
+  } else {
+    return none
+  }
+  return [est::parasitics_source]
+}
+
 # Write the setup and hold slack of every endpoint at the end of a flow
 # step so they can be compared across steps with
-# flow/util/endpointSlack.py. Parasitics are estimated the same way as
-# open.tcl so that every step is timed consistently, unless the caller
-# has already loaded parasitics (e.g. extracted ones) and passes their
-# name as parasitics.
-proc write_endpoint_slack { step { parasitics "" } } {
+# flow/util/endpointSlack.py. load_parasitics 0 is for a caller that has
+# just loaded the parasitics itself, e.g. 6_final after extraction.
+proc write_endpoint_slack { step { load_parasitics 1 } } {
   if { !$::env(REPORT_ENDPOINT_SLACK) || [string match "*-failed" $step] } {
     return
   }
   set filename [endpoint_slack_file $step]
   puts "Writing endpoint slack to $filename"
 
-  if { $parasitics == "" } {
-    set design_stage [lindex [split $step _] 0]
-    set parasitics none
-    if { $design_stage >= 5 } {
-      if { [grt::have_routes] } {
-        set parasitics global_routing
-      }
-    } elseif { $design_stage >= 3 } {
-      set parasitics placement
-    }
-    if { $parasitics != "none" } {
-      estimate_parasitics -$parasitics
-    }
+  if { $load_parasitics } {
+    set parasitics [orfs_load_parasitics $step]
+  } else {
+    set parasitics [est::parasitics_source]
   }
   # Update timing before sta::endpoints: the endpoint set is cached the
   # first time it is requested and misses gated clock enable checks if the
@@ -411,7 +463,7 @@ proc copy_endpoint_slack { input_file output_file } {
   }
   set step [file rootname [file tail $output_file]]
   set chip [[ord::get_db] getChip]
-  if { $chip != "NULL" && [$chip getBlock] != "NULL" } {
+  if { $chip ne "NULL" && [$chip getBlock] ne "NULL" } {
     write_endpoint_slack $step
     return
   }
@@ -437,6 +489,7 @@ proc orfs_write_db { output_file { endpoint_slack 1 } } {
   if { !$::env(WRITE_ODB_AND_SDC_EACH_STAGE) } {
     return
   }
+  orfs_write_sdc [sdc_file_of $output_file]
   log_cmd write_db $output_file
 }
 
@@ -448,8 +501,8 @@ proc orfs_write_sdc { output_file } {
 }
 
 # For a stage that leaves the design unchanged, copying the input .odb
-# forward is much faster than serializing the in-memory database again
-# with write_db. Gated like orfs_write_db: in a single-process flow
+# and .sdc forward is much faster than serializing the in-memory database
+# again with write_db. Gated like orfs_write_db: in a single-process flow
 # (WRITE_ODB_AND_SDC_EACH_STAGE=0) the input file may not exist and no
 # stage file should be produced.
 #
@@ -461,6 +514,7 @@ proc orfs_copy_db { input_file output_file } {
   if { !$::env(WRITE_ODB_AND_SDC_EACH_STAGE) } {
     return
   }
+  log_cmd exec cp [sdc_file_of $input_file] [sdc_file_of $output_file]
   log_cmd exec cp $input_file $output_file
 }
 
@@ -476,7 +530,7 @@ proc source_step_tcl { hook_type step_name } {
 # shows what the surgery changed. They are no make target and no build
 # output.
 proc synth_verilog_files { } {
-  if { ![env_var_exists_and_non_empty SYNTH_VERILOG_SURGERY] } {
+  if { $::env(SYNTH_VERILOG_SURGERY) eq "" } {
     return $::env(VERILOG_FILES)
   }
   set names [lmap f $::env(VERILOG_FILES) { file tail $f }]
@@ -492,7 +546,7 @@ proc synth_verilog_files { } {
     lappend cmd $::env(PYTHON_EXE)
   }
   lappend cmd {*}$::env(SYNTH_VERILOG_SURGERY) \
-    {*}[env_var_or_empty SYNTH_VERILOG_SURGERY_ARGS] \
+    {*}$::env(SYNTH_VERILOG_SURGERY_ARGS) \
     --out-dir $dir -- {*}$::env(VERILOG_FILES)
   puts "SYNTH_VERILOG_SURGERY: [join $cmd]"
   exec {*}$cmd >@ stdout 2>@ stderr
@@ -503,4 +557,47 @@ proc synth_verilog_files { } {
     }
   }
   return $copies
+}
+
+# Entry of lib_file in the binary liberty (.blib) cache shared by all designs:
+# objects/binary_libs/<platform>/<library>@<size>-<mtime>-<dirhash>.blib, so a
+# changed library gets a new entry and same-named libraries from different
+# directories don't collide. Libraries in the design's directory and those the
+# flow generates are cached per run.
+proc binary_lib_path { lib_file } {
+  set source [file normalize $lib_file]
+  set objects [file join $::env(WORK_HOME) objects]
+  set root [file join $objects binary_libs $::env(PLATFORM)]
+  set run_dirs [list $::env(DESIGN_DIR) $objects [file join $::env(WORK_HOME) results]]
+  foreach dir $run_dirs {
+    if { [string first "[file normalize $dir]/" $source] == 0 } {
+      set root [file join $::env(OBJECTS_DIR) binary_libs]
+      break
+    }
+  }
+  set name [file tail $source]
+  regsub {\.gz$} $name "" name
+  set name [file rootname $name]
+  set dir_hash [format %08x [zlib crc32 [file dirname $source] 0]]
+  return [file join $root "$name@[file size $source]-[file mtime $source]-$dir_hash.blib"]
+}
+
+# Whether this OpenROAD reads blib. An entry missing or written by another
+# version is expected, so its error is not reported.
+proc binary_lib_usable { blib } {
+  suppress_message STA 1900
+  suppress_message STA 1902
+  set usable [expr { ![catch { liberty_binary_info $blib }] }]
+  unsuppress_message STA 1900
+  unsuppress_message STA 1902
+  return $usable
+}
+
+# The cached .blib for lib_file, or lib_file when there is no usable .blib
+proc lib_file_to_read { lib_file } {
+  set blib [binary_lib_path $lib_file]
+  if { [binary_lib_usable $blib] } {
+    return $blib
+  }
+  return $lib_file
 }
