@@ -1647,8 +1647,8 @@ ABSTRACT_SOURCE:
 ABSTRACT_BINARY_LIBERTY:
   description: >
     Write the abstract's timing model as binary liberty,
-    <DESIGN_NAME>_<corner>.blib, in place of the Liberty text
-    <DESIGN_NAME>_<corner>.lib. write_timing_model encodes the model as it
+    `<DESIGN_NAME>_<corner>.blib`, in place of the Liberty text
+    `<DESIGN_NAME>_<corner>.lib`. write_timing_model encodes the model as it
     is written, so the text is never written or held, which saves time and
     disk for a macro with many pins. The OpenROAD stages of a parent read
     the .blib in ADDITIONAL_LIBS; yosys does not, so a parent that
