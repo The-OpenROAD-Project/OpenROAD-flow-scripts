@@ -3,13 +3,13 @@ source $::env(SCRIPTS_DIR)/util.tcl
 source $::env(SCRIPTS_DIR)/report_metrics.tcl
 
 # A step's input is the result of an earlier step of its stage.
-proc load_design { design_file } {
-  load_design_from $::env(RESULTS_DIR) $design_file
+proc load_design { design_file args } {
+  load_design_from $::env(RESULTS_DIR) $design_file {*}$args
 }
 
 # A stage's input is the previous stage's result, read from the
 # variant FLOW_INPUT_VARIANT names.
-proc load_stage_input { design_file } {
+proc load_stage_input { design_file args } {
   if { $::env(INPUT_RESULTS_DIR) ne $::env(RESULTS_DIR) } {
     if {
       $::env(AUTO_MEMORIES)
@@ -28,10 +28,22 @@ proc load_stage_input { design_file } {
         FLOW_INPUT_VARIANT unset, and remove a copy left from an earlier run."
     }
   }
-  load_design_from $::env(INPUT_RESULTS_DIR) $design_file
+  load_design_from $::env(INPUT_RESULTS_DIR) $design_file {*}$args
 }
 
-proc load_design_from { dir design_file } {
+# -liberty drive|full: the view read of the libraries FILTERED_LIBS names
+# (read_liberty -filter); full, the default, reads them whole. Every other
+# library is read whole.
+proc load_design_from { dir design_file args } {
+  sta::parse_key_args "load_design" args keys {-liberty} flags {}
+  sta::check_argc_eq0 "load_design" $args
+  set liberty_view full
+  if { [info exists keys(-liberty)] } {
+    set liberty_view $keys(-liberty)
+    if { $liberty_view ni {drive full} } {
+      error "load_design -liberty $liberty_view: the view is drive or full."
+    }
+  }
   # Do not reload if design is already loaded
   set db [ord::get_db]
   if { [$db getChip] ne "NULL" && [[$db getChip] getBlock] ne "NULL" } {

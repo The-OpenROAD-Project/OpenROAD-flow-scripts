@@ -1234,6 +1234,35 @@ ADDITIONAL_LIBS:
     Hardened macro library files listed here. The library information is
     immutable and used throughout all stages. Not stored in the .odb file.
   default: ""
+FILTERED_LIBS:
+  description: >
+    Library files, of those in LIB_FILES, that the steps of the stages
+    LIBERTY_VIEW lists read with read_liberty -filter LIBERTY_VIEW when it
+    is not full. Typically the ADDITIONAL_LIBS of macros with many pins.
+  stages:
+    - synth
+    - floorplan
+    - place
+    - cts
+    - grt
+  default: ""
+LIBERTY_VIEW:
+  description: >
+    The view in which the OpenROAD steps of synthesis, floorplan, place, CTS
+    and global route read the libraries FILTERED_LIBS names. full reads them
+    whole. drive (read_liberty -filter drive) keeps the cells and pins, every
+    timing group that is not a combinational arc and, of each pin's
+    combinational arcs, the first of each timing_type, and drops power,
+    current and parasitic groups: enough to drive and load each pin, for a
+    design whose stages up to global route time no path through those
+    macros. Every other library, and every later stage, reads the full model.
+  stages:
+    - synth
+    - floorplan
+    - place
+    - cts
+    - grt
+  default: full
 ADDITIONAL_TYP_LIBS:
   description: >
     Hardened macro library files for the typical corner, on a platform that keeps

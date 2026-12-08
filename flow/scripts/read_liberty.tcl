@@ -1,4 +1,9 @@
 #Read Liberty
+# load_design sets liberty_view; a script that sources this file itself
+# reads every library whole.
+if { ![info exists liberty_view] } {
+  set liberty_view full
+}
 # With corners, every library is read once and then bound to the scene of
 # each corner that lists it. define_scene resolves a library by the
 # filename read_liberty was given.
@@ -10,7 +15,7 @@ if { $::env(CORNERS) ne "" } {
     foreach libFile $::env($LIBKEY) {
       set lib [lib_file_to_read $libFile]
       if { $lib ni $read_libs } {
-        log_cmd read_liberty $lib
+        log_cmd read_liberty {*}[liberty_filter_args $libFile $liberty_view] $lib
         lappend read_libs $lib
       }
       dict lappend corner_libs $corner $lib
@@ -21,7 +26,8 @@ if { $::env(CORNERS) ne "" } {
 } else {
   ## no corner
   foreach libFile $::env(LIB_FILES) {
-    log_cmd read_liberty [lib_file_to_read $libFile]
+    log_cmd read_liberty {*}[liberty_filter_args $libFile $liberty_view] \
+      [lib_file_to_read $libFile]
   }
 }
 

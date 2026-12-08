@@ -5,7 +5,7 @@ if { $::env(GPL_PLACE_IOS) } {
     $::env(RESULTS_DIR)/3_1_place_gp_skip_io.odb
   return
 }
-load_stage_input 2_floorplan.odb
+load_stage_input 2_floorplan.odb -liberty $::env(LIBERTY_VIEW)
 source_step_tcl PRE GLOBAL_PLACE_SKIP_IO
 
 if { $::env(FLOORPLAN_DEF) ne "" } {

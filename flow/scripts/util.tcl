@@ -593,6 +593,15 @@ proc binary_lib_usable { blib } {
   return $usable
 }
 
+# read_liberty's -filter for lib_file in liberty_view: the view when
+# FILTERED_LIBS names lib_file and the view is not full, none otherwise.
+proc liberty_filter_args { lib_file liberty_view } {
+  if { $liberty_view ne "full" && $lib_file in $::env(FILTERED_LIBS) } {
+    return [list -filter $liberty_view]
+  }
+  return {}
+}
+
 # The cached .blib for lib_file, or lib_file when there is no usable .blib
 proc lib_file_to_read { lib_file } {
   set blib [binary_lib_path $lib_file]
