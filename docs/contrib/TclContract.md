@@ -133,6 +133,11 @@ to follow.
   *Breaks:* numbers that collide, unnoticed: `FLW 25` already names two
   different messages, and `GPL 200` sits in GPL's own range; and a check
   that only one flow runs.
+- **A variable that lists stages names every stage that reads it.**
+  `erase_non_stage_variables` unsets it in the stages its `stages:` list
+  leaves out, unless `KEEP_VARS=1`.
+  *Breaks:* the setting is silently dropped in that stage, and the staged
+  flow and `KEEP_VARS=1` disagree.
 
 ## Interface
 
