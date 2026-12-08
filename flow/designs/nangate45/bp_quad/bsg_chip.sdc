@@ -6,23 +6,23 @@
 set sdc_version 2.0
 set clk_period 3
 set clk_uncertainty 150
-set bp_clk_hp [expr ${clk_period}/2]
-set l_clk_p1 [expr ${clk_period}*2]
-set l_clk_p2 [expr ${clk_period}*4]
+set bp_clk_hp [expr { ${clk_period} / 2 }]
+set l_clk_p1 [expr { ${clk_period} * 2 }]
+set l_clk_p2 [expr { ${clk_period} * 4 }]
 set wv1 [list 0 $bp_clk_hp]
 set wv2 [list 0 $clk_period]
 set wv3 [list 0 $l_clk_p1]
-set mx_delay1 [expr ${l_clk_p1}*0.28]
-set mx_delay2 [expr ${l_clk_p2}*0.28]
-set mn_delay1 [expr ${l_clk_p1}*0.02]
+set mx_delay1 [expr { ${l_clk_p1} * 0.28 }]
+set mx_delay2 [expr { ${l_clk_p2} * 0.28 }]
+set mn_delay1 [expr { ${l_clk_p1} * 0.02 }]
 
 
 set_units -time ps -resistance kOhm -capacitance fF -power mW -voltage V \
   -current uA
 create_clock [get_ports p_bsg_tag_clk_i] -name tag_clk -period $l_clk_p2 -waveform $wv3
 create_clock -name vclk_tag_clk -period $l_clk_p2
-set_clock_latency [expr $mx_delay2 * 0.5] [get_clocks {tag_clk}]
-set_clock_latency [expr $mx_delay2 * 0.5] [get_clocks {vclk_tag_clk}]
+set_clock_latency [expr { $mx_delay2 * 0.5 }] [get_clocks {tag_clk}]
+set_clock_latency [expr { $mx_delay2 * 0.5 }] [get_clocks {vclk_tag_clk}]
 set_clock_uncertainty -hold $clk_uncertainty [get_clocks tag_clk]
 create_clock [get_ports p_clk_A_i] -name bp_clk -period $clk_period -waveform $wv1
 set_clock_uncertainty $clk_uncertainty [get_clocks bp_clk]
@@ -32,15 +32,15 @@ create_clock [get_ports p_clk_C_i] -name router_clk -period $clk_period -wavefor
 set_clock_uncertainty $clk_uncertainty [get_clocks router_clk]
 create_clock [get_ports p_ci_clk_i] -name sdi_a_clk -period $l_clk_p1 -waveform $wv2
 create_clock -name vclk_sdi_a_clk -period $l_clk_p1
-set_clock_latency [expr $mx_delay1 * 0.5] [get_clocks {sdi_a_clk}]
-set_clock_latency [expr $mx_delay1 * 0.5] [get_clocks {vclk_sdi_a_clk}]
+set_clock_latency [expr { $mx_delay1 * 0.5 }] [get_clocks {sdi_a_clk}]
+set_clock_latency [expr { $mx_delay1 * 0.5 }] [get_clocks {vclk_sdi_a_clk}]
 set_clock_uncertainty $clk_uncertainty [get_clocks sdi_a_clk]
 create_clock [get_ports p_ci2_tkn_i] -name sdo_a_tkn_clk -period $l_clk_p1 -waveform $wv2
 set_clock_uncertainty $clk_uncertainty [get_clocks sdo_a_tkn_clk]
 create_clock [get_ports p_co_clk_i] -name sdi_b_clk -period $l_clk_p1 -waveform $wv2
 create_clock -name vclk_sdi_b_clk -period $l_clk_p1
-set_clock_latency [expr $mx_delay1 * 0.5] [get_clocks {sdi_b_clk}]
-set_clock_latency [expr $mx_delay1 * 0.5] [get_clocks {vclk_sdi_b_clk}]
+set_clock_latency [expr { $mx_delay1 * 0.5 }] [get_clocks {sdi_b_clk}]
+set_clock_latency [expr { $mx_delay1 * 0.5 }] [get_clocks {vclk_sdi_b_clk}]
 set_clock_uncertainty $clk_uncertainty [get_clocks sdi_b_clk]
 create_clock [get_ports p_co2_tkn_i] -name sdo_b_tkn_clk -period $l_clk_p1 -waveform $wv2
 set_clock_uncertainty $clk_uncertainty [get_clocks sdo_b_tkn_clk]
