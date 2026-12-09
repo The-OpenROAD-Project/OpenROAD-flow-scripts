@@ -16,16 +16,7 @@ WORKDIR /OpenROAD-flow-scripts
 COPY --link dev_env.sh dev_env.sh
 COPY --link build_openroad.sh build_openroad.sh
 
-FROM orfs-base AS orfs-builder-base
-
-# Add compiler wrapper scripts for reproducible builds
-COPY --link etc/setup_compiler_wrappers.sh /tmp/
-RUN sh /tmp/setup_compiler_wrappers.sh && rm /tmp/setup_compiler_wrappers.sh
-
-# Prepend wrapper directory to PATH so they override system compilers
-ENV PATH="/usr/local/bin/wrapped-cc:$PATH"
-
-FROM orfs-builder-base AS orfs-tools-builder
+FROM orfs-base AS orfs-tools-builder
 
 # Exclude install so a local build's output (e.g. tools/install/OpenROAD)
 # cannot leak into the image; the build below starts from an empty install.
@@ -56,7 +47,7 @@ COPY --link --from=orfs-tools-builder /OpenROAD-flow-scripts/tools/install tools
 
 FROM $toolsImage AS tools
 
-FROM orfs-builder-base AS orfs-openroad-builder
+FROM orfs-base AS orfs-openroad-builder
 
 COPY --link --from=tools /OpenROAD-flow-scripts/tools/install tools/install
 COPY --link tools/OpenROAD tools/OpenROAD

@@ -18,12 +18,6 @@ else
     numThreads=$(nproc)
 fi
 
-_versionCompare() {
-    local a b IFS=. ; set -f
-    printf -v a %08d $1; printf -v b %08d $3
-    test $a "$2" $b
-}
-
 # Yosys is built with CMake and needs CMake >= 3.28,
 # newer than Ubuntu 22.04 ships, so fetch a release from Kitware when the
 # one on PATH is too old.
@@ -32,8 +26,8 @@ cmakeVersion=3.31.9
 cmakeChecksumX86_64=64797150473dabe9de95459cb1ce0715
 cmakeChecksumAarch64=8d426361ce8c54494c0a041a0e3bcc5c
 
-# True if version $1 >= version $2. Unlike _versionCompare, this handles
-# versions with a different number of components (3.22.1 vs 3.28).
+# True if version $1 >= version $2, also for versions with a different
+# number of components (3.22.1 vs 3.28).
 _versionAtLeast() {
     [[ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n1)" == "$2" ]]
 }
@@ -161,10 +155,6 @@ _installPipCommon() {
     fi
 }
 
-_installPipSystem() {
-    apt-get -y install python3-pandas python3-numpy python3-click python3-yaml python3-yamlfix
-}
-
 # Enterprise Linux 8/9 cleanup
 _install_EL8_EL9_CleanUp() {
     dnf clean -y all
@@ -238,60 +228,13 @@ _installUbuntuCleanUp() {
 _installUbuntuPackages() {
     export DEBIAN_FRONTEND="noninteractive"
     apt-get -y update
+    # The OpenROAD installer has installed curl, git and the libraries
+    # its Bazel build and GUI need. Bazel downloads the compiler and the
+    # libraries for OpenROAD, Yosys and kepler-formal. The flow needs make
+    # and a Python virtual environment for etc/requirements-common_lock.txt.
     apt-get -y install --no-install-recommends \
-        bison \
-        build-essential \
-        ca-certificates \
-        curl \
-        flex \
-        git \
-        help2man \
-        libboost-iostreams-dev \
-        libffi-dev \
-        libfl-dev \
-        libfl2 \
-        libgit2-dev \
-        libgmock-dev \
-        libgoogle-perftools-dev \
-        libgtest-dev \
-        libqt5multimediawidgets5 \
-        libqt5opengl5 \
-        libqt5svg5-dev \
-        libqt5xmlpatterns5-dev \
-        libreadline-dev \
-        libz-dev \
-        perl \
-        pkg-config \
-        python3-dev \
-        python3-pip \
-        python3-venv \
-        qtmultimedia5-dev \
-        qttools5-dev \
-        ruby \
-        ruby-dev \
-        tcl-dev \
-        tcl-tclreadline \
-        tcllib \
-        time \
-        unzip \
-        wget \
-        zlib1g \
-        zlib1g-dev
-
-    packages=()
-    # Choose libstdc++ version
-    if _versionCompare $1 -ge 25.04; then
-        packages+=("libstdc++-15-dev")
-    elif _versionCompare $1 -ge 24.04; then
-        packages+=("libstdc++-14-dev")
-    elif _versionCompare $1 -ge 22.10; then
-        packages+=("libstdc++-12-dev")
-    fi
-    apt-get install -y --no-install-recommends ${packages[@]}
-
-    if [[ $1 == "rodete" ]]; then
-        apt-get -y install --no-install-recommends python3-pandas
-    fi
+        make \
+        python3-venv
 
     if command -v docker &> /dev/null; then
         # The user can uninstall docker if they want to reinstall it,
@@ -526,16 +469,6 @@ case "${os}" in
         if [[ "${option}" == "base" || "${option}" == "all" ]]; then
             _installUbuntuPackages "${version}"
             _installUbuntuCleanUp
-        fi
-        if [[ "${option}" == "common" || "${option}" == "all" ]]; then
-            _installCmake
-        fi
-        # From Ubuntu 23.04 the system Python is externally managed
-        # (PEP 668): its packages come from apt, in -base with the other
-        # system packages.
-        if [[ $version != "rodete" ]] && _versionCompare ${version} -ge 23.04 \
-            && [[ "${option}" == "base" || "${option}" == "all" ]]; then
-            _installPipSystem
         fi
         # The lock, which also has packages apt does not carry, among them
         # the klayout module the flow writes GDS with, goes into the
