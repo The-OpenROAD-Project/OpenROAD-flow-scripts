@@ -56,6 +56,14 @@ class TestReportCollection(unittest.TestCase):
                 \t@true
                 """),
         )
+        # test_helper.sh runs ./make: the flow's, in this directory.
+        self.write_file(
+            "make",
+            '#!/usr/bin/env bash\nexec "{}" "$@"\n'.format(
+                os.path.join(os.path.dirname(GEN_REPORT_PATH), "../make")
+            ),
+        )
+        os.chmod(os.path.join(self.tmp, "make"), 0o755)
         self.env = dict(os.environ, WORK_HOME=self.tmp)
         for key in ("FLOW_VARIANT", "MAKE_ISSUE", "SAVE_TO_DB", "RUN_CALIBRE"):
             self.env.pop(key, None)
