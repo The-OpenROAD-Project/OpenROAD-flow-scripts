@@ -38,19 +38,10 @@ proc write_lec_verilog { filename } {
 }
 
 # Liberty files for kepler-formal: the ones read_liberty.tcl reads, LIB_FILES
-# plus the AUTO_MEMORIES views generated under RESULTS_DIR/memories. Without
-# the latter the generated macros are unknown cells and netlist loading stops.
-# The _pre_layout variants are skipped, as in read_liberty.tcl.
+# plus the AUTO_MEMORIES views. Without the latter the generated macros are
+# unknown cells and netlist loading stops.
 proc formal_lib_files { } {
-  set lib_list $::env(LIB_FILES)
-  if { [env_var_equals AUTO_MEMORIES 1] } {
-    foreach lib_file [glob -nocomplain $::env(RESULTS_DIR)/memories/*.lib] {
-      if { ![string match *_pre_layout.lib $lib_file] } {
-        lappend lib_list $lib_file
-      }
-    }
-  }
-  return $lib_list
+  return [concat $::env(LIB_FILES) [auto_memories_views .lib]]
 }
 
 proc write_lec_script { step file1 file2 } {
