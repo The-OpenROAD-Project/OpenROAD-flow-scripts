@@ -203,11 +203,20 @@ proc run_kepler_formal { step kind } {
   } else {
     set run_cmd [list $::env(PYTHON_EXE) $::env(SCRIPTS_DIR)/run_command.py]
   }
-  # run_command.py reports the elapsed time on stderr, which exec would
-  # otherwise treat as an error.
-  exec {*}$run_cmd --log $::env(LOG_DIR)/${step}_${kind}.log -- \
-    {*}$::env(KEPLER_FORMAL_EXE) --config $::env(OBJECTS_DIR)/${step}_${kind}_test.yml \
-    2>@ stderr
+  set log $::env(LOG_DIR)/${step}_${kind}.log
+  try {
+    # Keep the elapsed-time report on stderr so exec does not treat it as an error.
+    exec {*}$run_cmd --log $log -- \
+      {*}$::env(KEPLER_FORMAL_EXE) --config $::env(OBJECTS_DIR)/${step}_${kind}_test.yml \
+      2>@ stderr
+  } trap CHILDSTATUS { msg opts } {
+    set f [open $log r]
+    set tail [lrange [split [string trimright [read $f]] "\n"] end-9 end]
+    close $f
+    set status [lindex [dict get $opts -errorcode] 2]
+    error "Kepler Formal [string toupper $kind] check of $step failed (exit status $status).\
+      Last lines of $log:\n  [join $tail "\n  "]"
+  }
 }
 
 proc run_lec_test { step file1 file2 } {
