@@ -2,27 +2,23 @@ source $::env(SCRIPTS_DIR)/util.tcl
 
 source_env_var_if_exists PLATFORM_TCL
 
-if { [env_var_equals GUI_TIMING 1] } {
+if { $::env(GUI_TIMING) } {
   source $::env(SCRIPTS_DIR)/read_liberty.tcl
 }
 
 if { [env_var_exists_and_non_empty DEF_FILE] } {
   log_cmd read_lef $::env(TECH_LEF)
   log_cmd read_lef $::env(SC_LEF)
-  if { [env_var_exists_and_non_empty ADDITIONAL_LEFS] } {
-    foreach lef $::env(ADDITIONAL_LEFS) {
-      log_cmd read_lef $lef
-    }
+  foreach lef $::env(ADDITIONAL_LEFS) {
+    log_cmd read_lef $lef
   }
   set input_file $::env(DEF_FILE)
   log_cmd read_def $input_file
 } elseif { [env_var_exists_and_non_empty V_FILE] } {
   log_cmd read_lef $::env(TECH_LEF)
   log_cmd read_lef $::env(SC_LEF)
-  if { [env_var_exists_and_non_empty ADDITIONAL_LEFS] } {
-    foreach lef $::env(ADDITIONAL_LEFS) {
-      log_cmd read_lef $lef
-    }
+  foreach lef $::env(ADDITIONAL_LEFS) {
+    log_cmd read_lef $lef
   }
   set input_file $::env(V_FILE)
   log_cmd read_verilog $input_file
@@ -39,12 +35,12 @@ proc read_timing { input_file } {
     source $::env(PLATFORM_DIR)/derate.tcl
   }
 
-  if { [env_var_exists_and_non_empty LAYER_PARASITICS_FILE] } {
+  if { $::env(LAYER_PARASITICS_FILE) ne "" } {
     log_cmd source $::env(LAYER_PARASITICS_FILE)
   } else {
     log_cmd source $::env(PLATFORM_DIR)/setRC.tcl
   }
-  if { [env_var_exists_and_non_empty WIRE_LOAD_MODEL] } {
+  if { $::env(WIRE_LOAD_MODEL) ne "" } {
     # OpenSTA applies a wire-load model only to nets without parasitics.
     log_cmd set_wire_load_model -name $::env(WIRE_LOAD_MODEL)
   }
@@ -56,8 +52,10 @@ proc read_timing { input_file } {
   orfs_load_parasitics [file rootname [file tail $input_file]]
 
   # Warm up OpenSTA, so clicking on timing related buttons reacts faster
-  set _tmp [log_cmd sta::find_timing]
-  set _tmp [log_cmd sta::find_requireds]
+  if { [gui::enabled] } {
+    set _tmp [log_cmd sta::find_timing]
+    set _tmp [log_cmd sta::find_requireds]
+  }
 }
 
 if { [ord::openroad_gui_compiled] } {

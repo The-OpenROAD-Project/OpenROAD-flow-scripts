@@ -8,7 +8,7 @@ proc check_kepler_formal { } {
 }
 
 proc lec_check_enabled { } {
-  if { ![env_var_equals LEC_CHECK 1] } {
+  if { !$::env(LEC_CHECK) } {
     return 0
   }
   check_kepler_formal
@@ -17,28 +17,24 @@ proc lec_check_enabled { } {
 
 proc write_lec_verilog { filename } {
   set remove_cells [find_physical_only_masters]
-  if { [env_var_exists_and_non_empty REMOVE_CELLS_FOR_LEC] } {
-    lappend remove_cells {*}$::env(REMOVE_CELLS_FOR_LEC)
-  }
+  lappend remove_cells {*}$::env(REMOVE_CELLS_FOR_LEC)
   set out_file $::env(RESULTS_DIR)/$filename
   write_verilog -remove_cells $remove_cells $out_file
 
   # Add auxiliary Verilog files (e.g., blackbox stubs) for LEC
-  if { [env_var_exists_and_non_empty LEC_AUX_VERILOG_FILES] } {
-    set out [open $out_file a]
-    foreach aux_file $::env(LEC_AUX_VERILOG_FILES) {
-      if { ![file exists $aux_file] } {
-        close $out
-        error "LEC auxiliary Verilog file not found: $aux_file"
-      }
-      puts $out "\n// ORFS auxiliary Verilog for Kepler LEC: $aux_file"
-      set in [open $aux_file r]
-      fcopy $in $out
-      close $in
-      puts $out ""
+  set out [open $out_file a]
+  foreach aux_file $::env(LEC_AUX_VERILOG_FILES) {
+    if { ![file exists $aux_file] } {
+      close $out
+      error "LEC auxiliary Verilog file not found: $aux_file"
     }
-    close $out
+    puts $out "\n// ORFS auxiliary Verilog for Kepler LEC: $aux_file"
+    set in [open $aux_file r]
+    fcopy $in $out
+    close $in
+    puts $out ""
   }
+  close $out
 }
 
 # Liberty files for kepler-formal: the ones read_liberty.tcl reads, LIB_FILES
