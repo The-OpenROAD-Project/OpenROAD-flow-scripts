@@ -107,10 +107,7 @@ _installBison() {
 }
 
 _installORDependencies() {
-    if [[ ${YOSYS_VER} == "" ]]; then
-        YOSYS_VER=v$(grep 'yosys_ver =' tools/yosys/docs/source/conf.py | awk -F'"' '{print $2}')
-    fi
-    ./tools/OpenROAD/etc/DependencyInstaller.sh ${OR_INSTALLER_ARGS} -yosys-ver="${YOSYS_VER}"
+    ./tools/OpenROAD/etc/DependencyInstaller.sh ${OR_INSTALLER_ARGS}
 }
 
 # Succeeds only if the Python interpreter $1 is 3.12 or newer. The lock files
@@ -366,14 +363,6 @@ Usage: $0 [-all|-base|-common] [-<ARGS>]
                                 # Installs OpenROAD's common dependencies
                                 #     (-base must be executed in another
                                 #     command).
-       $0 -bazel
-                                # Default. Installs the dependencies to
-                                #     build OpenROAD with Bazel.
-       $0 -cmake
-                                # Installs the dependencies to build
-                                #     OpenROAD with CMake instead of Bazel,
-                                #     e.g. for build_openroad.sh
-                                #     --openroad-args -cmake-build.
        $0 -prefix=DIR
                                 # Installs common dependencies in an existing
                                 #     user-specified directory. Only used
@@ -386,10 +375,6 @@ Usage: $0 [-all|-base|-common] [-<ARGS>]
                                 #    sudo or with root access.
        $0 -ci
                                 # Installs CI tools
-       $0 -yosys-ver=VERSION
-                                # Installs specified version of Yosys.
-                                #    By default, the Yosys version is
-                                #    obtained from tools/yosys/docs/source/conf.py
        $0 -constant-build-dir
                                 #  Use constant build directory, instead of
                                 #    random one.
@@ -399,7 +384,6 @@ EOF
 
 # default args
 OR_INSTALLER_ARGS=""
-YOSYS_VER=""
 # default prefix
 PREFIX=""
 # default option
@@ -408,8 +392,6 @@ option="none"
 isLocal="false"
 constantBuildDir="false"
 CI="no"
-# OpenROAD build system to install dependencies for: bazel or cmake
-buildSystem="bazel"
 
 # default values, can be overwritten by cmdline args
 while [ "$#" -gt 0 ]; do
@@ -435,25 +417,12 @@ while [ "$#" -gt 0 ]; do
             fi
             option="common"
             ;;
-        -bazel)
-            buildSystem="bazel"
-            ;;
-        -cmake)
-            buildSystem="cmake"
-            ;;
         -local)
             OR_INSTALLER_ARGS="${OR_INSTALLER_ARGS} -local"
             PREFIX="${HOME}/.local"
             ;;
         -ci)
             CI="yes"
-            OR_INSTALLER_ARGS="${OR_INSTALLER_ARGS} -save-deps-prefixes=/etc/openroad_deps_prefixes.txt"
-            ;;
-        -save-deps-prefixes=*)
-            OR_INSTALLER_ARGS="${OR_INSTALLER_ARGS} $1"
-            ;;
-        -yosys-ver=*)
-            YOSYS_VER=${1#*=}
             ;;
         -prefix=*)
             OR_INSTALLER_ARGS="${OR_INSTALLER_ARGS} $1"
@@ -463,9 +432,9 @@ while [ "$#" -gt 0 ]; do
             OR_INSTALLER_ARGS="${OR_INSTALLER_ARGS} $1"
             constantBuildDir="true"
             ;;
-        -threads=*)
-            OR_INSTALLER_ARGS="${OR_INSTALLER_ARGS} $1"
-            numThreads=${1#*=}
+        -yosys-ver=*)
+            # The CI pipeline still passes it; etc/yosys pins Yosys.
+            echo "WARNING: ${1} has no effect; etc/yosys/MODULE.bazel pins Yosys." >&2
             ;;
         *)
             echo "unknown option: ${1}" >&2
@@ -480,16 +449,9 @@ if [[ "${option}" == "none"  ]]; then
         _help
 fi
 
+# The OpenROAD installer puts the runtime libraries the Bazel builds
+# need in -base, which needs root, and bazelisk in -common.
 OR_INSTALLER_ARGS="${OR_INSTALLER_ARGS} -${option}"
-# build_openroad.sh builds OpenROAD with Bazel by default. The Bazel runtime
-# libraries need root, and -common may run unprivileged, so they ride along
-# with -base only; -common installs bazelisk. -cmake asks for the OpenROAD
-# CMake dependencies instead.
-if [[ "${buildSystem}" == "cmake" ]]; then
-    OR_INSTALLER_ARGS="${OR_INSTALLER_ARGS} -cmake"
-elif [[ "${option}" == "base" || "${option}" == "all" ]]; then
-    OR_INSTALLER_ARGS="${OR_INSTALLER_ARGS} -bazel"
-fi
 
 platform="$(uname -s)"
 case "${platform}" in

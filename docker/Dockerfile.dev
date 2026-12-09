@@ -28,8 +28,8 @@ ENV PATH="/usr/local/bin/wrapped-cc:$PATH"
 ENV VIRTUAL_ENV=/opt/orfs-python
 ENV PATH="${VIRTUAL_ENV}/bin:$PATH"
 
-RUN ./DependencyInstaller.sh -base $options $constantBuildDir -save-deps-prefixes=/etc/openroad_deps_prefixes.txt \
-    && ./DependencyInstaller.sh -common $options $constantBuildDir -save-deps-prefixes=/etc/openroad_deps_prefixes.txt \
+RUN ./DependencyInstaller.sh -base $options $constantBuildDir \
+    && ./DependencyInstaller.sh -common $options $constantBuildDir \
     && rm -rf /tmp/installer /tmp/* /var/tmp/* /var/lib/apt/lists/*
 
 ARG fromImage
