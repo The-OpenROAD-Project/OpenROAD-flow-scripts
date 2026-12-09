@@ -216,9 +216,9 @@ structure for iterating on a change in minutes.
 ## Try this
 
 ```sh
-make DESIGN_CONFIG=./designs/asap7/chi_async_bridge/config.mk
-make DESIGN_CONFIG=./designs/asap7/chi_async_bridge/config.mk FLOW_VARIANT=small
-make DESIGN_CONFIG=./designs/asap7/chi_async_bridge/config.mk gui_grt
+./make DESIGN_CONFIG=./designs/asap7/chi_async_bridge/config.mk
+./make DESIGN_CONFIG=./designs/asap7/chi_async_bridge/config.mk FLOW_VARIANT=small
+./make DESIGN_CONFIG=./designs/asap7/chi_async_bridge/config.mk gui_grt
 ```
 
 To see the constraints check themselves, change a synchroniser in

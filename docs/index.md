@@ -110,10 +110,10 @@ You can select a design using either of the following methods:
 
 ```shell
 # Make sure you are in ./flow
-make DESIGN_CONFIG=./designs/nangate45/swerv/config.mk
+./make DESIGN_CONFIG=./designs/nangate45/swerv/config.mk
 # or
 export DESIGN_CONFIG=./designs/nangate45/swerv/config.mk
-make
+./make
 ```
 
 By default, the `gcd` design is selected using the
@@ -180,7 +180,7 @@ to set up a new platform for OpenROAD-flow-scripts.
 
 ### Implement the Design
 
-Run `make` to perform Verilog to GDS. The final output will be located
+Run `./make` in `flow/` to perform Verilog to GDS. The final output will be located
 at `flow/results/{platform}/{design_name}/6_final.gds`
 
 ### Miscellaneous
@@ -195,7 +195,7 @@ Start with a very small submodule in your design that has only a few pins.
 ```
 
 ```shell
-make DESIGN_NAME=TopLevelName DESIGN_CONFIG=$(pwd)/designs/harness.mk
+./make DESIGN_NAME=TopLevelName DESIGN_CONFIG=$(pwd)/designs/harness.mk
 ```
 
 ## How to contribute

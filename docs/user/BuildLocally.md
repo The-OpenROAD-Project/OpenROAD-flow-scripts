@@ -43,7 +43,8 @@ in the "Relevant log output" section of OpenROAD-flow-scripts repo
 ## Verify Installation
 
 The binaries should be available on your `$PATH` after setting
-up the environment. The `make` command runs from RTL-GDSII generation for default design `gcd` with `nangate45` PDK. 
+up the environment. `./make` in `flow/` runs RTL-GDSII generation for default design `gcd` with `nangate45` PDK.
+`./make` runs the GNU make that `build_openroad.sh` and `setup.sh` install from `etc/make`; plain `make` still works where GNU make is installed.
 
 ``` shell
 source ./env.sh
@@ -51,13 +52,13 @@ yosys -help
 yosys -p "plugin -i slang; slang_version"
 openroad -help
 cd flow
-make
+./make
 ```
 
 You can view final layout images in OpenROAD GUI using this command.
 
 ``` shell
-make gui_final
+./make gui_final
 ```
 
 ![gcd_final.webp](../images/gcd_final.webp)

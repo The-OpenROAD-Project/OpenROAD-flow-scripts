@@ -219,7 +219,7 @@ cd flow
 Run the complete flow with:
 
 ```shell
-make DESIGN_CONFIG=./designs/sky130hd/ibex/config.mk
+./make DESIGN_CONFIG=./designs/sky130hd/ibex/config.mk
 ```
 
 As the flow executes, check out the OpenROAD-flow-scripts directory contents and their
@@ -228,7 +228,7 @@ significance.
 OpenROAD-flow-scripts can generally restart from a previous partial run. If you have errors which prevent restarting the flow, you may try deleting all generated files and start a fresh run. Errors can occur if a tool crashes or is killed while writing a file. The files for `sky130hd/ibex` as an example can be deleted with:
 
 ```shell
-make clean_all DESIGN_CONFIG=./designs/sky130hd/ibex/config.mk
+./make clean_all DESIGN_CONFIG=./designs/sky130hd/ibex/config.mk
 ```
 
 You can also delete files related to individual stages of RTL to GDSII conversion like synthesis, floorplanning, macro placement, clock tree synthesis, routing and layout generation with `clean_synth`, `clean_floorplan`, `clean_place`, `clean_cts`, `clean_route`, and `clean_finish`, respectively.
@@ -365,7 +365,7 @@ The log structure is as follows:
 View design area and its core utilization:
 
 ```shell
-make gui_final DESIGN_CONFIG=./designs/sky130hd/ibex/config.mk
+./make gui_final DESIGN_CONFIG=./designs/sky130hd/ibex/config.mk
 ```
 
 In the `Tcl Commands` section:
@@ -387,7 +387,7 @@ the OpenROAD GUI to visualize further and debug. Learn more about the
 [GUI](https://openroad.readthedocs.io/en/latest/main/README.html#gui).
 
 ```shell
-make gui_final DESIGN_CONFIG=./designs/sky130hd/ibex/config.mk
+./make gui_final DESIGN_CONFIG=./designs/sky130hd/ibex/config.mk
 ```
 
 Use the following commands in the `Tcl Commands` section of GUI:
@@ -476,7 +476,7 @@ DESIGN_CONFIG=./designs/sky130hd/ibex/config.mk
 ```
 
 ```shell
-make gui_final
+./make gui_final
 ```
 
 ### Viewing Layout Results
@@ -774,10 +774,10 @@ To view `ibex` design [config.mk](https://github.com/The-OpenROAD-Project/OpenRO
 export ABC_AREA = 1
 ```
 
-Run `make` command from `flow` directory as follows:
+Run `./make` from the `flow` directory as follows:
 
 ```shell
-make DESIGN_CONFIG=./designs/sky130hd/gcd/config.mk
+./make DESIGN_CONFIG=./designs/sky130hd/gcd/config.mk
 ```
 
 The `gcd` design synthesis results for area and speed optimizations are shown below:
@@ -1190,7 +1190,7 @@ export PLACE_DENSITY_LB_ADDON = 0.1
 Re-run the `ibex` design with the below command:
 
 ```shell
-make DESIGN_CONFIG=./designs/sky130hd/ibex/config.mk
+./make DESIGN_CONFIG=./designs/sky130hd/ibex/config.mk
 ```
 
 View the `ibex` design placement density heat map as shown below:

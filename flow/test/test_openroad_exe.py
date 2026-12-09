@@ -51,7 +51,7 @@ class TestOpenroadExe(unittest.TestCase):
             os.remove(self.log)
         result = subprocess.run(
             [
-                "make",
+                "./make",
                 "--no-print-directory",
                 f"DESIGN_CONFIG={DESIGN_CONFIG}",
                 f"WORK_HOME={self.work_home}",

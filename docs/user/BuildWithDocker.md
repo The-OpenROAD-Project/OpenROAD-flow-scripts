@@ -95,7 +95,7 @@ yosys -help
 yosys -p "plugin -i slang; slang_version"
 openroad -help
 cd flow
-make
+./make
 exit
 ```
 

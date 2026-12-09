@@ -462,7 +462,7 @@ To validate the new platform, simply run a design through the flow using
 the new platform. The Makefile should already include the `DESIGN_CONFIG`
 variables for the new platform which were generated in the Setup section
 of the document. Simply uncomment a `DESIGN_CONFIG` variable for the new
-platform in the Makefile, save, and then run `make` in the terminal to run
+platform in the Makefile, save, and then run `./make` in the terminal to run
 the design through the flow. Try a small design first (i.e. `gcd`) so that
 run time is small and you can identify and fix errors faster.
 
