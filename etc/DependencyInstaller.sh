@@ -86,11 +86,9 @@ _install_EL8_EL9_Packages() {
     dnf -y update
     # The OpenROAD installer has installed curl, git and the libraries
     # its Bazel build and GUI need. Bazel downloads the compiler and the
-    # libraries for OpenROAD, Yosys and kepler-formal. The flow needs make,
-    # and build_openroad.sh needs find.
-    dnf -y install \
-        findutils \
-        make
+    # libraries for OpenROAD, Yosys, kepler-formal and make.
+    # build_openroad.sh needs find.
+    dnf -y install findutils
 
     # The pip lock files need Python 3.12 or newer, which
     # is newer than the EL8 and EL9 defaults.
@@ -110,11 +108,9 @@ _installUbuntuPackages() {
     apt-get -y update
     # The OpenROAD installer has installed curl, git and the libraries
     # its Bazel build and GUI need. Bazel downloads the compiler and the
-    # libraries for OpenROAD, Yosys and kepler-formal. The flow needs make
-    # and a Python virtual environment for etc/requirements-common_lock.txt.
-    apt-get -y install --no-install-recommends \
-        make \
-        python3-venv
+    # libraries for OpenROAD, Yosys, kepler-formal and make. The flow
+    # needs a Python virtual environment for etc/requirements-common_lock.txt.
+    apt-get -y install --no-install-recommends python3-venv
 
     if command -v docker &> /dev/null; then
         # The user can uninstall docker if they want to reinstall it,
