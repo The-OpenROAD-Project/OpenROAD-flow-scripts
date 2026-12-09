@@ -15,6 +15,16 @@ proc lec_check_enabled { } {
   return 1
 }
 
+# cluster_flops merges flip-flops into multi-bit cells during placement, so
+# the final netlist no longer has the flip-flops of the synthesis netlist. LEC
+# compares the logic between matching flip-flops and would report a
+# difference, so the check of the synthesis netlist against the final one is
+# left to SEC, which does not need that matching. The repair timing check
+# still runs: both of its netlists are written after the clustering.
+proc lec_test_skipped { step } {
+  return [expr { ![string equal $step 4_rsz] && $::env(CLUSTER_FLOPS) }]
+}
+
 proc write_lec_verilog { filename } {
   set remove_cells [find_physical_only_masters]
   lappend remove_cells {*}$::env(REMOVE_CELLS_FOR_LEC)
@@ -211,6 +221,10 @@ proc run_kepler_formal { step kind } {
 }
 
 proc run_lec_test { step file1 file2 } {
+  if { [lec_test_skipped $step] } {
+    puts "[formal_check_label $step] lec test skipped with CLUSTER_FLOPS=1: use SEC_CHECK=1"
+    return
+  }
   check_kepler_formal
   write_lec_script $step $file1 $file2
   run_kepler_formal $step lec

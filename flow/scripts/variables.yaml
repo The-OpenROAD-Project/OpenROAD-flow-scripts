@@ -1423,9 +1423,12 @@ CTS_BUF_LIST:
 CLUSTER_FLOPS:
   description: >
     Enable clustering of flip-flops into multi-bit flip-flops, if the platform
-    PDK includes multi-bit flip-flops
+    PDK includes multi-bit flip-flops. LEC_CHECK then skips the check of the
+    synthesis netlist against the final netlist, which LEC cannot compare once
+    flip-flops are clustered; SEC_CHECK covers it.
   stages:
     - place
+    - final
   default: 0
 CLUSTER_FLOPS_ARGS:
   description: >
@@ -1978,7 +1981,9 @@ LEC_CHECK:
   description: >
     Perform formal equivalence checks between before and after netlists.
     This checks CTS repair timing and the initial synthesis netlist against
-    the final netlist. If this fails, report an issue to OpenROAD.
+    the final netlist. If this fails, report an issue to OpenROAD. With
+    CLUSTER_FLOPS, the check against the final netlist is skipped and left to
+    SEC_CHECK.
   default: $(if $(wildcard $(KEPLER_FORMAL_EXE)),1,0)
   stages:
     - synth
