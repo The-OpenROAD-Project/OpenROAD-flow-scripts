@@ -21,9 +21,24 @@ if { [lsearch -exact $::env(GLOBAL_ROUTE_ARGS) -allow_congestion] >= 0 } {
 }
 
 proc set_grt_seed { } {
-  set seed_arg [env_var_or_empty GRT_SEED]
-  if { $seed_arg ne "" } {
-    log_cmd set_global_routing_random -seed $seed_arg
+  if { $::env(GRT_SEED) ne "" } {
+    log_cmd set_global_routing_random -seed $::env(GRT_SEED)
+  }
+}
+
+# Multiply every routing layer's adjustment by scale. The scaled adjustments
+# are written to the database, so antenna repair after detailed routing uses
+# them too.
+proc scale_layer_adjustments { scale } {
+  if { $scale == 1 } {
+    return
+  }
+  foreach layer [[ord::get_db_tech] getLayers] {
+    set adjustment [$layer getLayerAdjustment]
+    if { $adjustment != 0 } {
+      log_cmd set_global_routing_layer_adjustment [$layer getName] \
+        [expr { $adjustment * $scale }]
+    }
   }
 }
 
@@ -47,6 +62,12 @@ append_env_var additional_args VIA_IN_PIN_MAX_LAYER -via_in_pin_top_layer 1
 
 log_cmd pin_access {*}$additional_args
 
+# CUGR charges via demand and follows the design rules more closely than
+# FastRoute, so it may need less of the capacity the layer adjustments hold
+# back.
+if { $::env(GLOBAL_ROUTE_USE_CUGR) } {
+  scale_layer_adjustments $::env(GLOBAL_ROUTE_CUGR_ADJUSTMENT_SCALE)
+}
 do_global_route $res_aware $use_cugr
 
 use_ccs_delay_calculator
@@ -57,9 +78,11 @@ set_placement_padding -global \
 set_propagated_clock [all_clocks]
 log_cmd estimate_parasitics
 
-if { [env_var_exists_and_non_empty DONT_USE_CELLS] } {
-  set_dont_use $::env(DONT_USE_CELLS)
-}
+set_dont_use $::env(DONT_USE_CELLS)
+
+# Whether a step below changed the design or its routes since the
+# parasitics were estimated above.
+set design_changed 0
 
 if { !$::env(SKIP_INCREMENTAL_REPAIR) } {
   if { $::env(DETAILED_METRICS) } {
@@ -106,9 +129,10 @@ if { !$::env(SKIP_INCREMENTAL_REPAIR) } {
   log_cmd estimate_parasitics
 
   if { $::env(OPT_POST_GRT_WNS) } {
+    set design_changed 1
     set repair_timing_args \
       [list -setup -sequence "vt_swap reroute" -skip_last_gasp -repair_tns 0 -verbose]
-    if { [env_var_exists_and_non_empty MATCH_CELL_FOOTPRINT] } {
+    if { $::env(MATCH_CELL_FOOTPRINT) } {
       lappend repair_timing_args -match_cell_footprint
     }
     if { $::env(SETUP_SLACK_MARGIN) != 0 } {
@@ -122,7 +146,8 @@ if { !$::env(SKIP_INCREMENTAL_REPAIR) } {
   }
 }
 
-if { !$::env(OPT_POST_GRT_WNS) } {
+if { !$::env(OPT_POST_GRT_WNS) && $::env(RECOVER_POWER) != 0 } {
+  set design_changed 1
   utl::push_metrics_stage "globalroute__recover_power__{}"
   log_cmd global_route -start_incremental {*}$allow_congestion
   recover_power_helper
@@ -133,10 +158,8 @@ if { !$::env(OPT_POST_GRT_WNS) } {
   utl::pop_metrics_stage
 }
 
-if {
-  !$::env(SKIP_ANTENNA_REPAIR) &&
-  [env_var_exists_and_non_empty MAX_REPAIR_ANTENNAS_ITER_GRT]
-} {
+if { !$::env(SKIP_ANTENNA_REPAIR) } {
+  set design_changed 1
   puts "Repair antennas..."
   repair_antennas -iterations $::env(MAX_REPAIR_ANTENNAS_ITER_GRT) \
     {*}$allow_congestion
@@ -145,14 +168,26 @@ if {
   check_antennas -report_file $::env(REPORTS_DIR)/grt_antennas.log
 }
 
-puts "Estimate parasitics..."
-log_cmd estimate_parasitics
+# CUGR, unlike FastRoute, can end the incremental routes and antenna repair
+# with congestion; report it once global routing is final.
+if { $::env(GLOBAL_ROUTE_USE_CUGR) && [has_congestion] } {
+  log_cmd report_congestion
+}
+
+# The parasitics estimated after the global route above are still current
+# when nothing has changed since.
+if { $design_changed } {
+  puts "Estimate parasitics..."
+  log_cmd estimate_parasitics
+}
 
 report_metrics 5 "global route"
 
 # Write SDC to results with updated clock periods that are just failing.
 # Use make target update_sdc_clock to install the updated sdc.
-source [file join $::env(SCRIPTS_DIR) "write_ref_sdc.tcl"]
+if { !$::env(SKIP_REPORT_METRICS) } {
+  source [file join $::env(SCRIPTS_DIR) "write_ref_sdc.tcl"]
+}
 
 write_guides $::env(RESULTS_DIR)/route.guide
 source_step_tcl POST GLOBAL_ROUTE

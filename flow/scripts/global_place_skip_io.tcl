@@ -8,7 +8,7 @@ if { $::env(GPL_PLACE_IOS) } {
 load_stage_input 2_floorplan.odb
 source_step_tcl PRE GLOBAL_PLACE_SKIP_IO
 
-if { [env_var_exists_and_non_empty FLOORPLAN_DEF] } {
+if { $::env(FLOORPLAN_DEF) ne "" } {
   puts "FLOORPLAN_DEF is set. Skipping global placement without IOs"
 } elseif { [all_pins_placed] } {
   puts "All pins are placed. Skipping global placement without IOs"
@@ -19,7 +19,7 @@ if { [env_var_exists_and_non_empty FLOORPLAN_DEF] } {
   log_cmd global_placement -skip_io -density [place_density_with_lb_addon] \
     -pad_left $::env(CELL_PAD_IN_SITES_GLOBAL_PLACEMENT) \
     -pad_right $::env(CELL_PAD_IN_SITES_GLOBAL_PLACEMENT) \
-    {*}[env_var_or_empty GLOBAL_PLACEMENT_ARGS] \
+    {*}$::env(GLOBAL_PLACEMENT_ARGS) \
     {*}$global_placement_args
 }
 

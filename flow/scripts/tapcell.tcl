@@ -4,7 +4,7 @@ erase_non_stage_variables floorplan
 load_design 2_2_floorplan_macro.odb
 source_step_tcl PRE TAPCELL
 
-if { [env_var_exists_and_non_empty TAPCELL_TCL] } {
+if { $::env(TAPCELL_TCL) ne "" } {
   source $::env(TAPCELL_TCL)
 } else {
   cut_rows

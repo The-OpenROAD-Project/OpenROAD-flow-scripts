@@ -34,7 +34,7 @@ if { [final_extracts_parasitics] } {
   read_spef $::env(RESULTS_DIR)/6_final.spef
 
   # Static IR drop analysis
-  if { [env_var_exists_and_non_empty PWR_NETS_VOLTAGES] } {
+  if { $::env(PWR_NETS_VOLTAGES) ne "" } {
     dict for {pwrNetName pwrNetVoltage} $::env(PWR_NETS_VOLTAGES) {
       set_pdnsim_net_voltage -net ${pwrNetName} -voltage ${pwrNetVoltage}
       analyze_power_grid -net ${pwrNetName} \
@@ -43,7 +43,7 @@ if { [final_extracts_parasitics] } {
   } else {
     puts "IR drop analysis for power nets is skipped because PWR_NETS_VOLTAGES is undefined"
   }
-  if { [env_var_exists_and_non_empty GND_NETS_VOLTAGES] } {
+  if { $::env(GND_NETS_VOLTAGES) ne "" } {
     dict for {gndNetName gndNetVoltage} $::env(GND_NETS_VOLTAGES) {
       set_pdnsim_net_voltage -net ${gndNetName} -voltage ${gndNetVoltage}
       analyze_power_grid -net ${gndNetName} \
