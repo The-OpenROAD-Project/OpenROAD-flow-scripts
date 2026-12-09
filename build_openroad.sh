@@ -267,15 +267,6 @@ __docker_build()
 
 __local_build()
 {
-        # EL8: the default GCC 8 is too old for kepler-formal, which uses
-        # the host compiler where no downloaded clang is registered
-        # (aarch64).
-        if [[ -f "/opt/rh/gcc-toolset-13/enable" ]]; then
-                set +u
-                source /opt/rh/gcc-toolset-13/enable
-                set -u
-        fi
-
         if [ -z "${SKIP_OPENROAD+x}" ]; then
                 echo "[INFO FLW-0018] Compiling OpenROAD."
                 ${NICE} ./tools/OpenROAD/etc/Build.sh "${OPENROAD_APP_ARGS[@]}"

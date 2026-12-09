@@ -12,94 +12,6 @@ fi
 # Make sure we are on the correct folder before beginning
 cd "${_script_dir}/../"
 
-if [[ "$OSTYPE" == "darwin"* ]]; then
-    numThreads=$(sysctl -n hw.logicalcpu)
-else
-    numThreads=$(nproc)
-fi
-
-# Yosys is built with CMake and needs CMake >= 3.28,
-# newer than Ubuntu 22.04 ships, so fetch a release from Kitware when the
-# one on PATH is too old.
-cmakeMinVersion=3.28
-cmakeVersion=3.31.9
-cmakeChecksumX86_64=64797150473dabe9de95459cb1ce0715
-cmakeChecksumAarch64=8d426361ce8c54494c0a041a0e3bcc5c
-
-# True if version $1 >= version $2, also for versions with a different
-# number of components (3.22.1 vs 3.28).
-_versionAtLeast() {
-    [[ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -n1)" == "$2" ]]
-}
-
-# Prints the version of tool $2, looking in prefix $1 first, or 0 if absent.
-_toolVersion() {
-    local bin
-    bin=$(PATH="$1/bin:${PATH}" command -v "$2" || true)
-    if [[ -z "${bin}" ]]; then
-        echo 0
-        return
-    fi
-    "${bin}" --version | head -n1 | grep -oE '[0-9]+\.[0-9]+(\.[0-9]+)?' | head -n1
-}
-
-_installCmake() {
-    local prefix=${PREFIX:-"/usr/local"}
-    local current
-    current=$(_toolVersion "${prefix}" cmake)
-    if _versionAtLeast "${current}" "${cmakeMinVersion}"; then
-        echo "CMake ${current} found, skipping install"
-        return
-    fi
-    local arch checksum installer workDir
-    arch=$(uname -m)
-    if [[ "${arch}" == "aarch64" ]]; then
-        checksum=${cmakeChecksumAarch64}
-    else
-        checksum=${cmakeChecksumX86_64}
-    fi
-    installer="cmake-${cmakeVersion}-linux-${arch}.sh"
-    workDir=$(mktemp -d)
-    (
-        cd "${workDir}"
-        wget -q "https://github.com/Kitware/CMake/releases/download/v${cmakeVersion}/${installer}"
-        md5sum -c <(echo "${checksum}  ${installer}")
-        mkdir -p "${prefix}"
-        sh "${installer}" --skip-license --prefix="${prefix}"
-    )
-    rm -rf "${workDir}"
-}
-
-# Yosys needs Bison >= 3.6, newer than EL8 ships, so build the release that
-# the OpenROAD installer uses when the one on PATH is too old.
-bisonMinVersion=3.6
-bisonVersion=3.8.2
-bisonChecksum=1e541a097cda9eca675d29dd2832921f
-
-_installBison() {
-    local prefix=${PREFIX:-"/usr/local"}
-    local current
-    current=$(_toolVersion "${prefix}" bison)
-    if _versionAtLeast "${current}" "${bisonMinVersion}"; then
-        echo "Bison ${current} found, skipping install"
-        return
-    fi
-    local tarball="bison-${bisonVersion}.tar.gz"
-    local workDir
-    workDir=$(mktemp -d)
-    (
-        cd "${workDir}"
-        wget -q "https://ftp.gnu.org/gnu/bison/${tarball}"
-        md5sum -c <(echo "${bisonChecksum}  ${tarball}")
-        tar xzf "${tarball}"
-        cd "bison-${bisonVersion}"
-        ./configure --prefix="${prefix}"
-        make -j "${numThreads}"
-        make install
-    )
-    rm -rf "${workDir}"
-}
-
 _installORDependencies() {
     ./tools/OpenROAD/etc/DependencyInstaller.sh ${OR_INSTALLER_ARGS}
 }
@@ -172,52 +84,20 @@ _install_EL8_EL9_Packages() {
 
     # EL8 and EL9 use `dnf`, instead of `yum`
     dnf -y update
-    # EPEL has tcl-tclreadline.
-    dnf -y install "https://dl.fedoraproject.org/pub/epel/epel-release-latest-${elVersion}.noarch.rpm"
-    # The rest builds Yosys.
+    # The OpenROAD installer has installed curl, git and the libraries
+    # its Bazel build and GUI need. Bazel downloads the compiler and the
+    # libraries for OpenROAD, Yosys and kepler-formal. The flow needs make,
+    # and build_openroad.sh needs find.
     dnf -y install \
-        bison \
-        boost-devel \
         findutils \
-        flex \
-        gcc \
-        gcc-c++ \
-        git \
-        libffi-devel \
-        make \
-        pkgconf-pkg-config \
-        python3 \
-        python3-devel \
-        python3-pip \
-        readline \
-        ruby \
-        ruby-devel \
-        tcl-devel \
-        tcllib \
-        time \
-        wget \
-        zlib-devel
+        make
 
     # The pip lock files need Python 3.12 or newer, which
     # is newer than the EL8 and EL9 defaults.
-    dnf -y install python3.12 python3.12-devel python3.12-pip
+    dnf -y install python3.12 python3.12-pip
     update-alternatives --install /usr/bin/python3 python3 "$(command -v python3.12)" 50
     # EL8 registers its Python 3.6 with a higher priority, so select 3.12.
     update-alternatives --set python3 "$(command -v python3.12)"
-
-    if [[ "${elVersion}" == "8" ]]; then
-        dnf -y install \
-            readline-devel \
-            tcl-tclreadline \
-            tcl-tclreadline-devel
-        # The default GCC 8 is too old for Yosys, which needs C++20.
-        dnf -y install gcc-toolset-13
-    fi
-
-    if [[ "${elVersion}" == "9" ]]; then
-        dnf -y install \
-            https://mirror.stream.centos.org/9-stream/AppStream/x86_64/os/Packages/readline-devel-8.1-4.el9.x86_64.rpm
-    fi
 }
 
 _installUbuntuCleanUp() {
@@ -451,8 +331,6 @@ case "${os}" in
         esac
 
         if [[ "${option}" == "common" || "${option}" == "all" ]]; then
-            _installCmake
-            _installBison
             _installPipCommon
         fi
         ;;
