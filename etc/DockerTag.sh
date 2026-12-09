@@ -17,7 +17,7 @@ elif [[ "$@" == "-tools" ]]; then
     # Everything the orfs-tools target of Dockerfile.builder depends on:
     # the dev image, the build scripts, the ignore file that filters the
     # build context, the checked-out tools except OpenROAD, and the
-    # pinned Yosys and kepler-formal.
+    # pinned Yosys, kepler-formal and make.
     ignore_file=./docker/Dockerfile.builder.dockerignore
     if [[ ! -f "${ignore_file}" ]]; then
         ignore_file=./.dockerignore
@@ -27,8 +27,8 @@ elif [[ "$@" == "-tools" ]]; then
         cat ./build_openroad.sh ./dev_env.sh
         cat "${ignore_file}"
         git ls-tree HEAD tools/ | grep -v -e 'tools/OpenROAD$' -e 'tools/AutoTuner$' -e 'tools/yosys$'
-        # The Yosys version and the Bazel settings that install it.
-        git ls-tree -r HEAD etc/yosys
+        # The Yosys and make versions and the Bazel settings that install them.
+        git ls-tree -r HEAD etc/yosys etc/make
         # The kepler-formal version and the Bazel settings that install it.
         git ls-tree -r HEAD etc/kepler-formal
     } | sha256sum | awk '{print substr($1, 1, 6)}'

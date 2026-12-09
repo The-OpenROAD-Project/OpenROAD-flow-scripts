@@ -86,9 +86,9 @@ Options valid only for Docker builds:
     --os=DOCKER_OS_NAME     Use ubuntu26.04 (default) or ubuntu24.04.
 
     This script builds the OpenROAD tools: openroad, yosys with its slang
-    plugin, and kepler-formal. OpenROAD is built from the linked submodule
-    hash; Yosys and kepler-formal from the versions pinned in etc/yosys and
-    etc/kepler-formal.
+    plugin, kepler-formal and GNU make. OpenROAD is built from the linked
+    submodule hash; Yosys, kepler-formal and make from the versions pinned
+    in etc/yosys, etc/kepler-formal and etc/make.
 
 EOF
 }
@@ -276,11 +276,11 @@ __local_build()
                 return
         fi
 
-        # etc/yosys and etc/kepler-formal pin Yosys and kepler-formal;
-        # Bazel downloads them, their dependencies and the compiler. See
-        # the README.md in each.
+        # etc/yosys, etc/kepler-formal and etc/make pin Yosys,
+        # kepler-formal and GNU make; Bazel downloads them, their
+        # dependencies and the compiler. See the README.md in each.
         if ! command -v bazelisk &> /dev/null; then
-                echo "[ERROR FLW-0034] Yosys and kepler-formal need bazelisk; run etc/DependencyInstaller.sh -common." >&2
+                echo "[ERROR FLW-0034] Yosys, kepler-formal and make need bazelisk; run etc/DependencyInstaller.sh -common." >&2
                 exit 1
         fi
 
@@ -301,6 +301,15 @@ __local_build()
         (cd "${DIR}/etc/kepler-formal" && \
                 ${NICE} bazelisk run --jobs="${PROC}" //:install -- "${KEPLER_PREFIX}" && \
                 ./install_licenses.sh "${KEPLER_PREFIX}")
+
+        echo "[INFO FLW-0035] Installing make."
+        MAKE_PREFIX="${INSTALL_PATH}/make"
+        if [[ "${MAKE_PREFIX}" != /* ]]; then
+                MAKE_PREFIX="$(pwd)/${MAKE_PREFIX}"
+        fi
+        (cd "${DIR}/etc/make" && \
+                ${NICE} bazelisk run --jobs="${PROC}" //:install -- "${MAKE_PREFIX}" && \
+                ./install_licenses.sh "${MAKE_PREFIX}")
 }
 
 __update_openroad_app_remote()

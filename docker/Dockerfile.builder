@@ -23,6 +23,7 @@ FROM orfs-base AS orfs-tools-builder
 COPY --link --exclude=OpenROAD --exclude=AutoTuner --exclude=install tools tools
 COPY --link etc/kepler-formal etc/kepler-formal
 COPY --link etc/yosys etc/yosys
+COPY --link etc/make etc/make
 ARG numThreads=$(nproc)
 
 RUN ./build_openroad.sh --no_init \
@@ -40,7 +41,8 @@ RUN find /OpenROAD-flow-scripts/tools \( -name "*LICENSE*" -o -name "*LICENSES*"
         cp -r "$f" "/OpenROAD-flow-scripts/tools/install/licenses/$rel"; \
     done
 
-# Yosys, kepler-formal and their licenses, without sources or build trees.
+# Yosys, kepler-formal, make and their licenses, without sources or build
+# trees.
 FROM orfs-base AS orfs-tools
 
 COPY --link --from=orfs-tools-builder /OpenROAD-flow-scripts/tools/install tools/install

@@ -13,6 +13,8 @@ etc/kepler-formal/bazel-*
 etc/kepler-formal/MODULE.bazel.lock
 etc/yosys/bazel-*
 etc/yosys/MODULE.bazel.lock
+etc/make/bazel-*
+etc/make/MODULE.bazel.lock
 
 # Build files
 build_openroad.log

@@ -14,6 +14,7 @@ function __setpaths() {
   export PATH=${DIR}/tools/install/OpenROAD/bin:$PATH
   export PATH=${DIR}/tools/install/yosys/bin:$PATH
   export PATH=${DIR}/tools/install/kepler-formal/bin:$PATH
+  export PATH=${DIR}/tools/install/make/bin:$PATH
   # The Python packages setup.sh installs, the klayout module among them
   export PATH=${DIR}/.venv/bin:$PATH
 
