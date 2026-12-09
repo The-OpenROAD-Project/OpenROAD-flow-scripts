@@ -147,9 +147,7 @@ _installUbuntuPackages() {
 }
 
 _installDarwinPackages() {
-    brew install libffi tcl-tk ruby
-    brew install python libomp doxygen bison flex boost spdlog zlib cmake
-    brew link --force libomp
+    brew install python
     brew install docker docker-buildx
 }
 
