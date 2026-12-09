@@ -7,11 +7,7 @@ and its slang plugin into tools/install/yosys. See README.md.
 module(name = "orfs-yosys")
 
 # To bump Yosys, change this version.
-bazel_dep(name = "yosys", version = "0.68.bcr.6")
-
-# Yosys 0.68.bcr.6 asks for abc 0.62, which does not build with clang;
-# abc 0.68 is the one the Yosys 0.68 release ships.
-bazel_dep(name = "abc", version = "0.68-yosyshq.bcr.1")
+bazel_dep(name = "yosys", version = "0.71")
 
 # The slang plugin: sv-elab, the SystemVerilog frontend behind read_slang.
 bazel_dep(name = "sv-elab", version = "2026-11-09")
