@@ -31,33 +31,13 @@ FROM orfs-builder-base AS orfs-tools-builder
 # cannot leak into the image; the build below starts from an empty install.
 COPY --link --exclude=OpenROAD --exclude=AutoTuner --exclude=install tools tools
 COPY --link etc/kepler-formal etc/kepler-formal
+COPY --link etc/yosys etc/yosys
 ARG numThreads=$(nproc)
-ARG verificPath=""
-# Pass the Yosys commit when the copied sources have no usable Git checkout.
-ARG yosysCommit=""
 
-RUN <<EOF
-set -e
-echo "" > tools/yosys/abc/.gitcommit
-if [ -n "${yosysCommit}" ]; then
-    echo "${yosysCommit}" > tools/yosys/.gitcommit
-    # Override the commit even when Yosys can read Git metadata.
-    set -- --yosys-args '-DYOSYS_CHECKOUT_INFO="${yosysCommit}"'
-fi
-if [ -n "${verificPath}" ]; then
-    verificArgs="--with-verific ${verificPath}"
-else
-    verificArgs=""
-fi
-./build_openroad.sh --no_init \
-                    --local \
-                    --skip_openroad \
-                    --threads ${numThreads} \
-                    ${verificArgs} "$@"
-if [ -n "${verificPath}" ]; then
-    rm -rf "${verificPath}"
-fi
-EOF
+RUN ./build_openroad.sh --no_init \
+                        --local \
+                        --skip_openroad \
+                        --threads ${numThreads}
 
 # Collect LICENSE files from tool source trees into the install directory so
 # they are available in the final image.
