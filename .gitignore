@@ -108,6 +108,8 @@ MODULE.bazel.lock
 bazel-kepler-formal
 # etc/yosys
 bazel-yosys
+# etc/make
+bazel-make
 
 # python venv
 venv/
