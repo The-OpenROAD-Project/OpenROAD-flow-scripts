@@ -24,6 +24,9 @@ Make sure `python3` is Python 3.12 or newer, then run `sudo ./setup.sh` again to
 ``` shell
 ./build_openroad.sh --local
 ```
+
+To run the flow with a Yosys you build yourself, for example one with a
+commercial frontend, see [Run the Flow with Your Own Yosys](OwnYosys.md).
 :::{Note}
 There is a `build_openroad.log` file that is generated with every
 build in the main directory. In case of filing issues, it can be uploaded
