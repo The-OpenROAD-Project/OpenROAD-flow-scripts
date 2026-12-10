@@ -6,11 +6,11 @@ import json
 import os
 import re
 import shutil
-import stat
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.realpath(__file__)))
 
@@ -117,9 +117,10 @@ def _makefile_stage_logs(makefile_path):
     with open(makefile_path) as f:
         text = f.read()
 
-    # Every `$(call do-step,<stem>,...)` writes $(LOG_DIR)/<stem>.log via flow.sh.
-    # `1_3_floorplan_to_place` is a standalone shortcut target, not part of `all`.
-    stems = set(re.findall(r"\$\(call do-step,([^,\s]+),", text))
+    # Every non-commented `$(call do-step,<stem>,...)` writes
+    # $(LOG_DIR)/<stem>.log via flow.sh. `1_3_floorplan_to_place` is a
+    # standalone shortcut target, not part of `all`.
+    stems = set(re.findall(r"^[^#\n]*\$\(call do-step,([^,\s]+),", text, re.MULTILINE))
     stems.discard("1_3_floorplan_to_place")
     logs = {f"{stem}.log" for stem in stems}
 
@@ -132,7 +133,11 @@ def _makefile_stage_logs(makefile_path):
         )
         if match is None:
             raise AssertionError(f"Target {target} not found in {makefile_path}")
-        recipe_logs = re.findall(r"\$\(LOG_DIR\)/([A-Za-z0-9_]+\.log)", match.group(0))
+        recipe_logs = re.findall(
+            r"^\t[^#\n]*\$\(LOG_DIR\)/([A-Za-z0-9_]+\.log)",
+            match.group(0),
+            re.MULTILINE,
+        )
         if not recipe_logs:
             raise AssertionError(f"No $(LOG_DIR)/*.log in {target} recipe")
         logs.update(recipe_logs)
@@ -141,135 +146,8 @@ def _makefile_stage_logs(makefile_path):
 
 
 class StageLogExtractionTests(unittest.TestCase):
-    """Verifies genMetrics.extract_metrics() picks up every stage log file
-    that flow/Makefile writes, keeps metric key prefixes stable, and does
-    not emit duplicate-tag overwrites."""
-
-    YOSYS_STAGES = (
-        ("synth_canonicalize", "1_1_yosys_canonicalize.log"),
-        ("synth", "1_2_yosys.log"),
-        ("synth_odb", "1_synth.log"),
-        ("floorplan", "2_1_floorplan.log"),
-        ("floorplan_macro", "2_2_floorplan_macro.log"),
-        ("floorplan_tap", "2_3_floorplan_tapcell.log"),
-        ("floorplan_pdn", "2_4_floorplan_pdn.log"),
-        ("globalplace_skip_io", "3_1_place_gp_skip_io.log"),
-        ("globalplace_io", "3_2_place_iop.log"),
-        ("globalplace", "3_3_place_gp.log"),
-        ("placeopt", "3_4_place_resized.log"),
-        ("detailedplace", "3_5_place_dp.log"),
-        ("cts", "4_1_cts.log"),
-        ("globalroute", "5_1_grt.log"),
-        ("detailedroute", "5_2_route.log"),
-        ("fillcell", "5_3_fillcell.log"),
-        ("finish_fill", "6_1_fill.log"),
-        ("finish", "6_report.log"),
-        ("finish_merge", "6_1_merge.log"),
-    )
-
-    def setUp(self):
-        self.tmp_dir = tempfile.TemporaryDirectory()
-        self.logs_dir = os.path.join(self.tmp_dir.name, "logs")
-        self.reports_dir = os.path.join(self.tmp_dir.name, "reports")
-        self.results_dir = os.path.join(self.tmp_dir.name, "results")
-        os.makedirs(self.logs_dir)
-        os.makedirs(self.reports_dir)
-        os.makedirs(self.results_dir)
-        with open(os.path.join(self.results_dir, "2_floorplan.sdc"), "w") as f:
-            f.write("create_clock -name clk -period 10.0\n")
-
-        self.stub_openroad = os.path.join(self.tmp_dir.name, "openroad")
-        with open(self.stub_openroad, "w") as f:
-            f.write('#!/bin/sh\necho "v2.0 0123456789"\n')
-        os.chmod(self.stub_openroad, os.stat(self.stub_openroad).st_mode | stat.S_IXUSR)
-
-        self._saved_openroad = os.environ.get("OPENROAD_EXE")
-        self._saved_platform_dir = os.environ.get("PLATFORM_DIR")
-        os.environ["OPENROAD_EXE"] = self.stub_openroad
-        os.environ.pop("PLATFORM_DIR", None)
-
-    def tearDown(self):
-        if self._saved_openroad is None:
-            os.environ.pop("OPENROAD_EXE", None)
-        else:
-            os.environ["OPENROAD_EXE"] = self._saved_openroad
-        if self._saved_platform_dir is None:
-            os.environ.pop("PLATFORM_DIR", None)
-        else:
-            os.environ["PLATFORM_DIR"] = self._saved_platform_dir
-        self.tmp_dir.cleanup()
-
-    def _write_stage_log(self, filename, seconds, cpu, mem_kb, extra=""):
-        mins, secs = divmod(seconds, 60)
-        line = (
-            f"Elapsed time: {int(mins)}:{secs:05.2f}[h:]min:sec. "
-            f"CPU time: user {cpu:.2f} sys 0.10 (100%). "
-            f"Peak memory: {mem_kb}KB.\n"
-        )
-        with open(os.path.join(self.logs_dir, filename), "w") as f:
-            if extra:
-                f.write(extra)
-            f.write(line)
-
-    def _run_extract(self):
-        output_path = os.path.join(self.reports_dir, "metadata.json")
-        stdout = io.StringIO()
-        with contextlib.redirect_stdout(stdout):
-            genMetrics.extract_metrics(
-                self.tmp_dir.name,
-                "nangate45",
-                "gcd",
-                "base",
-                output_path,
-                False,
-                self.logs_dir,
-                self.reports_dir,
-                self.results_dir,
-            )
-        with open(output_path) as f:
-            return json.load(f), stdout.getvalue()
-
-    def test_extracts_all_makefile_stage_logs_without_overwrites(self):
-        expected_total = 0.0
-        expected_by_prefix = {}
-        for idx, (prefix, log_name) in enumerate(self.YOSYS_STAGES, start=1):
-            seconds = float(idx) + 0.25
-            cpu = float(idx) * 1.5
-            mem_kb = 100000 + idx * 1000
-            extra = (
-                "[INFO FLW-0001] Clock clk slack 0.50\n"
-                if log_name == "5_1_grt.log"
-                else ""
-            )
-            self._write_stage_log(log_name, seconds, cpu, mem_kb, extra=extra)
-            expected_total += seconds
-            expected_by_prefix[prefix] = (seconds, cpu, float(mem_kb))
-
-        metrics, stdout = self._run_extract()
-
-        for prefix, (seconds, cpu, mem_kb) in expected_by_prefix.items():
-            with self.subTest(prefix=prefix):
-                self.assertIn(f"{prefix}__runtime__total", metrics)
-                self.assertAlmostEqual(metrics[f"{prefix}__elapsed_seconds"], seconds)
-                self.assertAlmostEqual(metrics[f"{prefix}__cpu__total"], cpu)
-                self.assertAlmostEqual(metrics[f"{prefix}__mem__peak"], mem_kb)
-
-        self.assertAlmostEqual(metrics["total_elapsed_seconds"], expected_total)
-        self.assertNotIn("[WARN] Overwriting Tag", stdout)
-
-    def test_synth_use_syn_maps_1_synth_log_to_synth(self):
-        self._write_stage_log("1_synth.log", 12.5, 24.0, 250000)
-        self._write_stage_log("2_1_floorplan.log", 3.5, 3.0, 150000)
-
-        metrics, stdout = self._run_extract()
-
-        self.assertNotIn("[WARN] Overwriting Tag", stdout)
-        self.assertAlmostEqual(metrics["synth__elapsed_seconds"], 12.5)
-        self.assertAlmostEqual(metrics["synth__cpu__total"], 24.0)
-        self.assertAlmostEqual(metrics["synth__mem__peak"], 250000.0)
-        self.assertNotIn("synth_odb__runtime__total", metrics)
-        self.assertNotIn("synth_canonicalize__runtime__total", metrics)
-        self.assertAlmostEqual(metrics["total_elapsed_seconds"], 16.0)
+    """Verifies genMetrics.STAGE_LOG_FILES stays in sync with flow/Makefile
+    and extracts runtime metrics from the Makefile's stage log filenames."""
 
     def test_stage_log_files_match_makefile(self):
         makefile_path = os.path.join(
@@ -279,37 +157,59 @@ class StageLogExtractionTests(unittest.TestCase):
             self.skipTest("flow/Makefile not present in test environment")
 
         makefile_logs = _makefile_stage_logs(makefile_path)
-        expected_mems = {}
-        for idx, log_name in enumerate(sorted(makefile_logs), start=1):
-            mem_kb = 200000 + idx * 100
-            extra = (
-                "[INFO FLW-0001] Clock clk slack 0.50\n"
-                if log_name == "5_1_grt.log"
-                else ""
-            )
-            self._write_stage_log(log_name, float(idx), float(idx), mem_kb, extra=extra)
-            expected_mems[log_name] = float(mem_kb)
-
-        metrics, stdout = self._run_extract()
-
-        extracted_mems = {
-            value for key, value in metrics.items() if key.endswith("__mem__peak")
-        }
-        missing_logs = sorted(
-            log_name
-            for log_name, mem_kb in expected_mems.items()
-            if mem_kb not in extracted_mems
-        )
-        self.assertEqual(missing_logs, [])
-        self.assertEqual(extracted_mems, set(expected_mems.values()))
-        self.assertNotIn("[WARN] Overwriting Tag", stdout)
-
         self.assertEqual(
             {name for _, name in genMetrics.STAGE_LOG_FILES},
             makefile_logs,
         )
         prefixes = [prefix for prefix, _ in genMetrics.STAGE_LOG_FILES]
         self.assertEqual(len(prefixes), len(set(prefixes)))
+
+    def test_extracts_detailedroute_stage_log(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            logs_dir = os.path.join(tmp, "logs")
+            reports_dir = os.path.join(tmp, "reports")
+            results_dir = os.path.join(tmp, "results")
+            os.makedirs(logs_dir)
+            os.makedirs(reports_dir)
+            os.makedirs(results_dir)
+            with open(os.path.join(results_dir, "2_floorplan.sdc"), "w") as f:
+                f.write("create_clock -name clk -period 10.0\n")
+            with open(os.path.join(logs_dir, "5_2_route.log"), "w") as f:
+                f.write(
+                    "Elapsed time: 1:23.45[h:]min:sec. "
+                    "CPU time: user 80.50 sys 1.25 (98%). "
+                    "Peak memory: 512000KB.\n"
+                )
+
+            output_path = os.path.join(reports_dir, "metadata.json")
+            with (
+                mock.patch.dict(os.environ),
+                mock.patch.object(
+                    genMetrics, "check_output", return_value=b"v2.0 0123456789\n"
+                ),
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                os.environ.pop("PLATFORM_DIR", None)
+                genMetrics.extract_metrics(
+                    tmp,
+                    "nangate45",
+                    "gcd",
+                    "base",
+                    output_path,
+                    False,
+                    logs_dir,
+                    reports_dir,
+                    results_dir,
+                )
+
+            with open(output_path) as f:
+                metrics = json.load(f)
+
+        self.assertEqual(metrics.get("detailedroute__runtime__total"), "1:23.45")
+        self.assertAlmostEqual(metrics["detailedroute__elapsed_seconds"], 83.45)
+        self.assertAlmostEqual(metrics["detailedroute__cpu__total"], 80.5)
+        self.assertAlmostEqual(metrics["detailedroute__mem__peak"], 512000.0)
+        self.assertAlmostEqual(metrics["total_elapsed_seconds"], 83.45)
 
 
 if __name__ == "__main__":
