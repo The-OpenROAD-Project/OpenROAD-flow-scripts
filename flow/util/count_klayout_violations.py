@@ -6,10 +6,17 @@ import xml.etree.ElementTree as ET
 def main(argv: list[str]) -> int:
     report_file = argv[0]
     count = 0
-    for _, element in ET.iterparse(report_file):
+    parents = []
+    for event, element in ET.iterparse(report_file, events=("start", "end")):
+        if event == "start":
+            parents.append(element)
+            continue
         if element.tag == "item":
             count += 1
         element.clear()
+        parents.pop()
+        if parents:
+            parents[-1].remove(element)
     print(count)
     return 0
 
