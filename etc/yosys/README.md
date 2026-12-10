@@ -44,7 +44,8 @@ directory. That line goes when the registry's abc sets it.
 ## Other Yosys builds
 
 The registry's Yosys has no commercial frontend. To run the flow with a
-Yosys that has one, build that Yosys and point `YOSYS_EXE` at it.
+Yosys that has one, or any other Yosys build, see
+[Run the Flow with Your Own Yosys](../../docs/user/OwnYosys.md).
 
 ## macOS
 
