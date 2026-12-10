@@ -177,6 +177,10 @@ while (( "$#" )); do
                 -c|--copy-platforms)
                         DOCKER_COPY_PLATFORMS=1
                         ;;
+                --with-verific)
+                        echo "[ERROR FLW-0035] ORFS no longer builds Yosys with Verific; build it outside ORFS and set YOSYS_EXE, see docs/user/OwnYosys.md." >&2
+                        exit 1
+                        ;;
                 --openroad-args-overwrite)
                         OPENROAD_APP_OVERWRITE_ARGS=1
                         ;;
