@@ -9,13 +9,7 @@ frontend.
 
 - A Yosys install: `bin/yosys`, with `bin/yosys-abc` and `share/yosys`
   next to it, as `cmake --install` lays them out.
-- The Yosys version this ORFS checkout pins, the commit of the
-  `tools/yosys` submodule:
-
-  ``` shell
-  git ls-tree HEAD tools/yosys
-  ```
-
+- The Yosys version that `etc/yosys/MODULE.bazel` pins (0.71 or newer).
   The flow scripts are tested with that version only.
 - `YOSYS_EXE` is a command line, so a wrapper can come first, as in
   `YOSYS_EXE="valgrind /opt/yosys/bin/yosys"`.
@@ -51,12 +45,12 @@ shared libraries there.
 Build it outside ORFS, following Yosys's own instructions:
 [Building from Source](https://github.com/YosysHQ/yosys#building-from-source)
 and the frontend vendor's notes on building it into Yosys. Check out the
-Yosys version above and install with a prefix:
+Yosys release tag of the version above and install with a prefix:
 
 ``` shell
 git clone --recurse-submodules https://github.com/YosysHQ/yosys
 cd yosys
-git checkout <commit> && git submodule update --init --recursive
+git checkout <tag> && git submodule update --init --recursive
 cmake -B build . -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=<prefix>
 cmake --build build --parallel $(nproc)
 cmake --install build
@@ -67,10 +61,15 @@ Add the frontend's CMake options to the first `cmake` command, then set
 
 ### Migrating from the ORFS build options
 
+ORFS no longer builds Yosys from source; it installs the Yosys that
+`etc/yosys` pins. The options that built the commercial frontend into
+that Yosys now stop with an error that points here.
+
 | Before | Now |
 | --- | --- |
 | The `build_openroad.sh` option that built Yosys with the commercial frontend from its source folder | Build that Yosys as above and set `YOSYS_EXE` |
 | The `Dockerfile.builder` build argument that passed the frontend's source folder | Build that Yosys for the image's operating system, mount it with `util/docker_shell` and set `YOSYS_EXE` |
+| `--yosys-args` and `--yosys-args-overwrite` | Options on the `cmake` command above |
 
 ## VHDL
 
