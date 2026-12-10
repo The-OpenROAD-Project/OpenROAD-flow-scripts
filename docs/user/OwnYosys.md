@@ -25,7 +25,7 @@ Locally:
 ``` shell
 export YOSYS_EXE=<prefix>/bin/yosys
 cd flow
-make DESIGN_CONFIG=./designs/nangate45/gcd/config.mk synth
+./make DESIGN_CONFIG=./designs/nangate45/gcd/config.mk synth
 ```
 
 In Docker, `util/docker_shell` mounts the directory it is started from at
