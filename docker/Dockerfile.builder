@@ -15,6 +15,13 @@ FROM $fromImage AS orfs-base
 WORKDIR /OpenROAD-flow-scripts
 COPY --link dev_env.sh dev_env.sh
 COPY --link build_openroad.sh build_openroad.sh
+ARG verificPath=""
+RUN <<EOF
+if [ -n "${verificPath}" ]; then
+    echo "Error: ORFS no longer builds Yosys with Verific; build it outside ORFS and set YOSYS_EXE, see docs/user/OwnYosys.md." >&2
+    exit 1
+fi
+EOF
 
 FROM orfs-base AS orfs-tools-builder
 
