@@ -21,7 +21,7 @@ frontend.
   `YOSYS_EXE="valgrind /opt/yosys/bin/yosys"`.
 
 One Yosys serves every `SYNTH_HDL_FRONTEND` value: `read_slang` is built
-into Yosys since 0.67, so `SYNTH_HDL_FRONTEND=slang` needs no plugin, and
+into Yosys since 0.39, so `SYNTH_HDL_FRONTEND=slang` needs no plugin, and
 the commercial frontend is there when that Yosys is built with it.
 
 ## Point the flow at it
