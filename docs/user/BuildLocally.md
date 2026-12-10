@@ -30,9 +30,8 @@ kepler-formal from the versions that `etc/yosys` and `etc/kepler-formal`
 pin; see the `README.md` in each. Bazel downloads the compiler and the
 libraries they need, so `setup.sh` installs no compiler.
 
-A Yosys built with a commercial frontend is not part of ORFS. To use one,
-build it and point `YOSYS_EXE` at it; `SYNTH_HDL_FRONTEND` selects the
-frontend.
+To run the flow with a Yosys you build yourself, for example one with a
+commercial frontend, see [Run the Flow with Your Own Yosys](OwnYosys.md).
 :::{Note}
 There is a `build_openroad.log` file that is generated with every
 build in the main directory. In case of filing issues, it can be uploaded
