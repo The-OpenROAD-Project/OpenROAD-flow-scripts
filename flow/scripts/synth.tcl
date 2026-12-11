@@ -305,7 +305,7 @@ if { $::env(DFF_LIB_FILE) ne "" } {
   dfflegalize {*}$legalize_args
   techmap -map $::env(DFF_MAP_FILE)
 } else {
-  dfflibmap {*}$lib_args {*}$lib_dont_use_args
+  dfflibmap {*}$map_lib_args {*}$lib_dont_use_args
 }
 opt
 

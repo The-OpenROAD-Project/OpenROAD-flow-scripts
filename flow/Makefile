@@ -112,6 +112,7 @@ ifneq ($(BLOCKS),)
   $(foreach block,$(BLOCKS),$(eval BLOCK_CDL += $(WORK_HOME)/results/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/6_final.cdl))
   $(foreach block,$(BLOCKS),$(eval BLOCK_LOG_FOLDERS += $(WORK_HOME)/logs/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/))
   export ADDITIONAL_LEFS += $(BLOCK_LEFS)
+  export BLOCK_TYP_LIBS
   export ADDITIONAL_LIBS += $(BLOCK_TYP_LIBS)
   export ADDITIONAL_TYP_LIBS += $(BLOCK_TYP_LIBS)
   export ADDITIONAL_FAST_LIBS += $(BLOCK_FAST_LIBS)

@@ -225,6 +225,15 @@ foreach lib $::env(LIB_FILES) {
   append lib_args "-liberty $lib "
 }
 
+# Technology mapping reads each liberty file whole, every time it runs.
+# A block's timing model is no mapping target (see BLOCKS below).
+set map_lib_args ""
+foreach lib $::env(LIB_FILES) {
+  if { $lib ni $::env(BLOCK_TYP_LIBS) } {
+    append map_lib_args "-liberty $lib "
+  }
+}
+
 # Exclude dont_use cells. This includes macros that are specified via
 # LIB_FILES and ADDITIONAL_LIBS that are included in LIB_FILES.
 set lib_dont_use_args ""
@@ -239,7 +248,7 @@ foreach block $::env(BLOCKS) {
 
 # Technology mapping for cells
 set abc_args [list -script $abc_script \
-  {*}$lib_args {*}$lib_dont_use_args -constr $::env(OBJECTS_DIR)/abc.constr]
+  {*}$map_lib_args {*}$lib_dont_use_args -constr $::env(OBJECTS_DIR)/abc.constr]
 
 set constr [open $::env(OBJECTS_DIR)/abc.constr w]
 puts $constr "set_driving_cell $::env(ABC_DRIVER_CELL)"
