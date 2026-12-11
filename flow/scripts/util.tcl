@@ -27,6 +27,15 @@ proc log_cmd { cmd args } {
   return $result
 }
 
+# Parasitics whose only reader is report_metrics, which returns at once
+# when SKIP_REPORT_METRICS is set.
+proc estimate_parasitics_for_report { } {
+  if { $::env(SKIP_REPORT_METRICS) } {
+    return
+  }
+  log_cmd estimate_parasitics
+}
+
 proc repair_timing_helper { args } {
   set additional_args {}
   append_env_var additional_args SETUP_SLACK_MARGIN -setup_margin 1

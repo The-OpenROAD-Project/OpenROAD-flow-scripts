@@ -31,7 +31,7 @@ log_cmd clock_tree_synthesis {*}$cts_args
 
 if { $::env(DETAILED_METRICS) } {
   utl::push_metrics_stage "cts__{}__pre_repair_timing"
-  log_cmd estimate_parasitics
+  estimate_parasitics_for_report
   report_metrics 4 "cts pre-repair-timing"
   utl::pop_metrics_stage
 }
@@ -42,9 +42,9 @@ set_placement_padding -global \
 
 detailed_placement_helper -quiet
 
-log_cmd estimate_parasitics
-
 if { !$::env(SKIP_CTS_REPAIR_TIMING) } {
+  log_cmd estimate_parasitics
+
   set lec_enabled [lec_check_enabled]
   if { $lec_enabled } {
     write_lec_verilog 4_before_rsz_lec.v
@@ -60,9 +60,9 @@ if { !$::env(SKIP_CTS_REPAIR_TIMING) } {
   detailed_placement_helper -quiet
 
   log_cmd check_placement -placeable -verbose
-
-  log_cmd estimate_parasitics
 }
+
+estimate_parasitics_for_report
 
 report_metrics 4 "cts final"
 
