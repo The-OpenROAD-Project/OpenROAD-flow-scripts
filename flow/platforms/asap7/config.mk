@@ -28,12 +28,6 @@ ifneq ($(INFER_CLKGATES),1)
 export DONT_USE_CELLS          += ICG*
 endif
 
-# Yosys >= 0.69 dfflibmap ranks a non-inverting flip-flop above an inverting
-# one regardless of area, which maps every flop onto the large, slow
-# DFFHQx4/DFFLQx4 instead of DFFHQNx1/DFFLQNx1 plus an inverter. Keep them
-# out of synthesis only; OpenROAD may still size up to them.
-export SYNTH_DONT_USE_CELLS    ?= DFFHQx4_ASAP7* DFFLQx4_ASAP7*
-
 export SYNTH_MINIMUM_KEEP_SIZE       ?= 1000
 
 # BUF_X1, pin (A) = 0.974659. Arbitrarily multiply by 4

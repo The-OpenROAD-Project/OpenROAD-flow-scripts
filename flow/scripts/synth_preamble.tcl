@@ -225,7 +225,7 @@ foreach lib $::env(LIB_FILES) {
 # Exclude dont_use cells. This includes macros that are specified via
 # LIB_FILES and ADDITIONAL_LIBS that are included in LIB_FILES.
 set lib_dont_use_args ""
-foreach cell [concat $::env(DONT_USE_CELLS) $::env(SYNTH_DONT_USE_CELLS)] {
+foreach cell $::env(DONT_USE_CELLS) {
   lappend lib_dont_use_args -dont_use $cell
 }
 # Never map logic onto a hardened block. A block's timing model gives a

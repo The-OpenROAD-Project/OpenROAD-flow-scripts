@@ -171,17 +171,6 @@ DONT_USE_CELLS:
   description: |
     Dont use cells eases pin access in detailed routing.
   default: ""
-SYNTH_DONT_USE_CELLS:
-  description: >
-    Cells Yosys must not map to during synthesis, in addition to
-    DONT_USE_CELLS, while OpenROAD stays free to use them. asap7 lists its
-    non-inverting flip-flops here: since Yosys 0.69 dfflibmap prefers a
-    non-inverting flip-flop over an inverting one regardless of area, and
-    asap7's only non-inverting flip-flops are the large, slow x4 drive
-    strengths.
-  stages:
-    - synth
-  default: ""
 SYNTH_GUT:
   description: >
     Load design and remove all internal logic before doing synthesis. This is
