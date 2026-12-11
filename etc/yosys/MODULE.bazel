@@ -18,6 +18,7 @@ single_version_override(
     patch_strip = 1,
     patches = [
         "//patches:0001-tcl-library-in-share.patch",
+        "//patches:0002-dfflibmap-area-first.patch",
     ],
 )
 
