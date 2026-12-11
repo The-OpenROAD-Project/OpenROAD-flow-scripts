@@ -288,6 +288,31 @@ class TestCollectMetadata(unittest.TestCase):
                     open(os.path.join(log_dir, name), "w").close()
                 self.assertEqual(collectMetadata.stage_logs(log_dir), [later, earlier])
 
+    def test_macro_merge_logs_run_between_report_and_merge(self):
+        log_dir = os.path.join(self.flow, "logs")
+        os.makedirs(log_dir)
+        names = [
+            "6_1_fill.log",
+            "6_report.log",
+            "6_merge_macro_a_mod.log",
+            "6_merge_macro_b_mod.log",
+            "6_1_merge.log",
+            "6_drc.log",
+        ]
+        for name in reversed(names):
+            open(os.path.join(log_dir, name), "w").close()
+        self.assertEqual(collectMetadata.stage_logs(log_dir), names[::-1])
+
+    def test_crash_in_the_final_merge_is_found_after_macro_merges(self):
+        self.report()
+        self.log("6_1_fill.log", "fine\n")
+        self.log("6_report.log", "fine\n")
+        self.log("6_merge_macro_mod.log", "fine\n")
+        self.log("6_1_merge.log", "Segmentation fault\n")
+        (design,) = self.collect()["designs"]
+        self.assertEqual(design["logs"]["last_stage"], "finish")
+        self.assertTrue(design["logs"]["crashed"])
+
     def test_crash_in_a_late_unnumbered_step_is_found(self):
         self.report()
         self.log("6_1_fill.log", "fine\n")

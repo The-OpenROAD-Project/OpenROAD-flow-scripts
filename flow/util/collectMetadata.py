@@ -106,6 +106,20 @@ LOG_ORDER = [
     "6_lvs",
 ]
 LOG_RANK = {name + ".log": rank for rank, name in enumerate(LOG_ORDER)}
+# One 6_merge_<macro>.log per wrapped macro (WRAP_LEFS): flow/Makefile runs the
+# merges after 6_report and before 6_1_merge.
+MACRO_MERGE_LOG = "6_merge_"
+MACRO_MERGE_RANK = LOG_RANK["6_report.log"] + 0.5
+
+
+def log_rank(name):
+    """Where a stage log falls in the order flow/Makefile runs it."""
+    if name in LOG_RANK:
+        return LOG_RANK[name]
+    if name.startswith(MACRO_MERGE_LOG):
+        return MACRO_MERGE_RANK
+    sub = STAGE_LOG.match(name).group(2)
+    return len(LOG_RANK) + int(sub or 0)
 
 
 class Run(namedtuple("Run", "platform design variant")):
@@ -134,8 +148,9 @@ def stage_name(log_name):
 def stage_logs(log_dir):
     """The run's stage logs, last run first; none when it has no log dir.
 
-    Logs flow/Makefile writes follow LOG_ORDER; any other stage log follows
-    the known logs of its step, in sub-step order.
+    Logs flow/Makefile writes follow LOG_ORDER, with the wrapped-macro merge
+    logs between 6_report and 6_1_merge; any other stage log follows the known
+    logs of its step, in sub-step order.
     """
     try:
         file_names = os.listdir(log_dir)
@@ -145,9 +160,7 @@ def stage_logs(log_dir):
     for name in file_names:
         match = STAGE_LOG.match(name)
         if match and os.path.isfile(os.path.join(log_dir, name)):
-            step, sub = match.groups()
-            rank = LOG_RANK.get(name, len(LOG_RANK) + int(sub or 0))
-            keyed.append((int(step), rank, name))
+            keyed.append((int(match.group(1)), log_rank(name), name))
     return [name for _, _, name in sorted(keyed, reverse=True)]
 
 
