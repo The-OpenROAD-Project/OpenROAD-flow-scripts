@@ -28,3 +28,8 @@ else ifeq ($(FLOW_VARIANT),combine)
 endif
 
 export SYNTH_USE_SYN = 1
+
+# Retiming moves registers, so the final netlist is not combinationally
+# equivalent to the synthesis netlist.
+export PLACE_RETIME = 1
+export LEC_CHECK = 0
