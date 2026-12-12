@@ -76,7 +76,15 @@ set_placement_padding -global \
   -right $::env(CELL_PAD_IN_SITES_DETAIL_PLACEMENT)
 
 set_propagated_clock [all_clocks]
-log_cmd estimate_parasitics
+# Whether the parasitics are estimated and current: a repair or power
+# recovery below reads them, report_metrics alone does not need them here.
+set estimated [expr {
+  !$::env(SKIP_INCREMENTAL_REPAIR)
+  || (!$::env(OPT_POST_GRT_WNS) && $::env(RECOVER_POWER) != 0)
+}]
+if { $estimated } {
+  log_cmd estimate_parasitics
+}
 
 set_dont_use $::env(DONT_USE_CELLS)
 
@@ -126,7 +134,10 @@ if { !$::env(SKIP_INCREMENTAL_REPAIR) } {
     -congestion_report_file $::env(REPORTS_DIR)/congestion_post_repair_timing.rpt
   utl::pop_metrics_stage
 
-  log_cmd estimate_parasitics
+  set estimated [expr { $::env(OPT_POST_GRT_WNS) || $::env(RECOVER_POWER) != 0 }]
+  if { $estimated } {
+    log_cmd estimate_parasitics
+  }
 
   if { $::env(OPT_POST_GRT_WNS) } {
     set design_changed 1
@@ -174,11 +185,10 @@ if { $::env(GLOBAL_ROUTE_USE_CUGR) && [has_congestion] } {
   log_cmd report_congestion
 }
 
-# The parasitics estimated after the global route above are still current
-# when nothing has changed since.
-if { $design_changed } {
-  puts "Estimate parasitics..."
-  log_cmd estimate_parasitics
+# The parasitics for report_metrics: those estimated above are still
+# current when nothing has changed since.
+if { $design_changed || !$estimated } {
+  estimate_parasitics_for_report
 }
 
 report_metrics 5 "global route"

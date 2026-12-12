@@ -54,7 +54,11 @@ if { [final_extracts_parasitics] } {
   }
 } else {
   puts "OpenRCX is not enabled for this platform or detailed route was skipped."
-  log_cmd estimate_parasitics
+  if { $::env(REPORT_ENDPOINT_SLACK) } {
+    log_cmd estimate_parasitics
+  } else {
+    estimate_parasitics_for_report
+  }
 }
 write_endpoint_slack 6_final 0
 
