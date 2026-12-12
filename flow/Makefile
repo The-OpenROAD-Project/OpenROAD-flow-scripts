@@ -238,14 +238,6 @@ $(WRAPPED_LIBS):
 .PHONY: synth
 synth: $(RESULTS_DIR)/1_synth.odb
 
-.PHONY: synth-report
-synth-report: synth
-	$(UNSET_AND_MAKE) do-synth-report
-
-.PHONY: do-synth-report
-do-synth-report:
-	$(RUN_CMD) --log $(abspath $(LOG_DIR)/1_2_yosys_metrics.log) --tee -- $(OPENROAD_CMD) $(SCRIPTS_DIR)/synth_metrics.tcl
-
 # ==============================================================================
 
 
