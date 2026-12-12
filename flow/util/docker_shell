@@ -1,17 +1,22 @@
 #!/usr/bin/env bash
-set -ex
+set -euo pipefail
 
 # docker_shell — unified launcher for AutoTuner / OpenROAD
 #
-# Usage: etc/docker_shell [OPTIONS] [-- CMD [ARGS...]]
+# Usage: util/docker_shell [OPTIONS] [-- CMD [ARGS...]]
 #
 # Options:
-#   -i, --image IMAGE Docker image (overrides $OR_IMAGE and default)
-#   --user            Map host UID/GID into the container via entrypoint.sh
-#   -p, --port SPEC   Forward a port, e.g. --port 8265:8265 (repeatable)
-#   --pids-limit N    Container PID limit: -1 = unlimited (default: -1)
-#   --dry-run         Print the commands (xauth setup + docker run) without executing them
-#   -h|--help         Show this help and exit
+#   -i, --image IMAGE   Docker image (overrides $OR_IMAGE and default)
+#   --user              Map host UID/GID into the container via entrypoint.sh
+#   -p, --port SPEC     Forward a port, e.g. --port 127.0.0.1:8265:8265 (repeatable)
+#   --pids-limit N      Container PID limit: -1 = unlimited (default: 512)
+#   --cpus N            Container CPU limit (default: 2)
+#   --memory SIZE       Container memory limit (default: 4g)
+#   --read-only-base    Mount container root filesystem read-only with bounded /tmp
+#   --network-host      Use --network host instead of isolated --network none
+#   --x11               Forward host X11 socket/auth (auto-enabled for gui_* targets)
+#   --dry-run           Print the commands without executing them
+#   -h|--help           Show this help and exit
 
 #
 # Method to use docker CLI to determine if we're using docker or podman
@@ -19,23 +24,29 @@ set -ex
 # Sets container_engine global variable with either "docker" or "podman"
 #
 get_container_engine () {
-    local DOCKER_VERSION_STRING=$(docker --version 2> /dev/null)
+    local DOCKER_VERSION_STRING
+    DOCKER_VERSION_STRING=$(docker --version 2> /dev/null || true)
 
     if [[ "$DOCKER_VERSION_STRING" == *"Docker"* ]]; then
         container_engine="docker"
     elif [[ "$DOCKER_VERSION_STRING" == *"podman"* ]]; then
         container_engine="podman"
     else
-        echo "Unable to determine container engine using docker CLI"
+        echo "Unable to determine container engine using docker CLI" >&2
         exit 1
     fi
 }
 
 DEFAULT_IMAGE="openroad/orfs:latest"
-PIDS_LIMIT=-1
+PIDS_LIMIT=512
+CPUS_LIMIT="2"
+MEMORY_LIMIT="4g"
+READ_ONLY_BASE=false
 FLOW_DIR="/OpenROAD-flow-scripts/flow"
 USE_USER=false
 DRY_RUN=false
+NETWORK_HOST=false
+ENABLE_X11=false
 PORTS=()
 IMAGE=""
 CMD_ARGS=()
@@ -47,15 +58,20 @@ usage() {
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        -i|--image)   IMAGE="$2"; shift 2 ;;
-        --user)       USE_USER=true; shift ;;
-        -p|--port)    PORTS+=("$2"); shift 2 ;;
-        --pids-limit) PIDS_LIMIT="$2"; shift 2 ;;
-        --dry-run)    DRY_RUN=true; shift ;;
-        -h|--help)    usage ;;
-        --)           shift; CMD_ARGS=("$@"); break ;;
-        -*)           echo "Unknown option: $1" >&2; exit 1 ;;
-        *)            CMD_ARGS=("$@"); break ;;
+        -i|--image)       IMAGE="$2"; shift 2 ;;
+        --user)           USE_USER=true; shift ;;
+        -p|--port)        PORTS+=("$2"); shift 2 ;;
+        --pids-limit)     PIDS_LIMIT="$2"; shift 2 ;;
+        --cpus)           CPUS_LIMIT="$2"; shift 2 ;;
+        --memory)         MEMORY_LIMIT="$2"; shift 2 ;;
+        --read-only-base) READ_ONLY_BASE=true; shift ;;
+        --network-host)   NETWORK_HOST=true; shift ;;
+        --x11)            ENABLE_X11=true; shift ;;
+        --dry-run)        DRY_RUN=true; shift ;;
+        -h|--help)      usage ;;
+        --)             shift; CMD_ARGS=("$@"); break ;;
+        -*)             echo "Unknown option: $1" >&2; exit 1 ;;
+        *)              CMD_ARGS=("$@"); break ;;
     esac
 done
 
@@ -79,32 +95,77 @@ if [[ -n "${KLAYOUT_CMD:-}" ]]; then
     KLAYOUT_ENV=(-e "KLAYOUT_CMD=$KLAYOUT_CMD")
 fi
 
-XSOCK=/tmp/.X11-unix
+# Auto-enable X11 only when invoking an interactive GUI target, unless --x11 set
+for arg in "${CMD_ARGS[@]}"; do
+    if [[ "$arg" == gui_* ]] || [[ "$arg" == "gui" ]]; then
+        ENABLE_X11=true
+        break
+    fi
+done
 
-if $DRY_RUN; then
-    # Use a fixed path so the printed commands work when run by hand
-    XAUTH=/tmp/.docker.xauth.dry-run
-else
-    XAUTH=$(mktemp /tmp/.docker.xauth.XXXXXXXXXX)
-    trap 'rm -f "$XAUTH"' EXIT
-    xauth nlist "${DISPLAY:-:0}" | sed -e 's/^..../ffff/' | xauth -f "$XAUTH" nmerge -
+# Fix #4940: resolve relative DESIGN_CONFIG paths located under host $WORKSPACE (/work)
+RESOLVED_CMD_ARGS=()
+for arg in "${CMD_ARGS[@]}"; do
+    if [[ "$arg" == DESIGN_CONFIG=* ]]; then
+        cfg_val="${arg#DESIGN_CONFIG=}"
+        if [[ "$cfg_val" != /* ]] && [[ -f "$WORKSPACE/$cfg_val" ]]; then
+            cfg_clean="${cfg_val#./}"
+            RESOLVED_CMD_ARGS+=("DESIGN_CONFIG=/work/$cfg_clean")
+            continue
+        fi
+    fi
+    RESOLVED_CMD_ARGS+=("$arg")
+done
+if [[ ${#RESOLVED_CMD_ARGS[@]} -eq 0 ]]; then
+    RESOLVED_CMD_ARGS=("bash")
 fi
 
+X11_ARGS=()
+if $ENABLE_X11; then
+    XSOCK=/tmp/.X11-unix
+    if $DRY_RUN; then
+        XAUTH=/tmp/.docker.xauth.dry-run
+    else
+        XAUTH=$(mktemp /tmp/.docker.xauth.XXXXXXXXXX)
+        trap 'rm -f "$XAUTH"' EXIT
+        xauth nlist "${DISPLAY:-:0}" | sed -e 's/^..../ffff/' | xauth -f "$XAUTH" nmerge -
+    fi
+    X11_ARGS=(
+        -e LIBGL_ALWAYS_SOFTWARE=1
+        -e QT_X11_NO_MITSHM=1
+        -e "DISPLAY=${DISPLAY:-:0}"
+        -e QT_XKB_CONFIG_ROOT=/usr/share/X11/xkb
+        -v "$XSOCK:$XSOCK"
+        -v "$XAUTH:$XAUTH:ro"
+        -e "XAUTHORITY=$XAUTH"
+    )
+fi
+
+INTERACTIVE_ARGS=()
 if test -t 0; then
-    DOCKER_INTERACTIVE=-ti
-else
-    DOCKER_INTERACTIVE=
+    INTERACTIVE_ARGS=(-ti)
 fi
 
+USER_ARGS=()
 if $USE_USER; then
-    user_args="--entrypoint=entrypoint.sh --user=root"
-    user_env="-e CUSTOM_USER=$(id --user --name) -e CUSTOM_USER_ID=$(id --user) -e CUSTOM_GROUP_ID=$(id --group)"
+    USER_ARGS=(
+        --entrypoint=entrypoint.sh
+        --user=root
+        -e "CUSTOM_USER=$(id --user --name)"
+        -e "CUSTOM_USER_ID=$(id --user)"
+        -e "CUSTOM_GROUP_ID=$(id --group)"
+    )
 elif [[ $container_engine == "podman" ]]; then
-    user_args="--privileged --userns=keep-id --user $(id -u):$(id -g)"
-    user_env=
+    USER_ARGS=(--userns=keep-id --user "$(id -u):$(id -g)")
 else
-    user_args="-u $(id -u ${USER}):$(id -g ${USER})"
-    user_env=
+    USER_ARGS=(-u "$(id -u):$(id -g)")
+fi
+
+NET_ARGS=()
+if $NETWORK_HOST; then
+    NET_ARGS=(--network host)
+elif [[ ${#PORTS[@]} -eq 0 ]]; then
+    NET_ARGS=(--network none)
 fi
 
 PORT_ARGS=()
@@ -112,40 +173,41 @@ for port in "${PORTS[@]}"; do
     PORT_ARGS+=(-p "$port")
 done
 
-CMD_STR=
-[[ ${#CMD_ARGS[@]} -gt 0 ]] && CMD_STR="${CMD_ARGS[*]}"
+ROOTFS_ARGS=()
+if $READ_ONLY_BASE; then
+    ROOTFS_ARGS=(--read-only --tmpfs /tmp:rw,noexec,nosuid,size=512m)
+fi
 
-ENV_SH_CMD='if [ -f ../env.sh ]; then . ../env.sh; fi;'
-
-# Build the command once; dry-run prints it, otherwise run it.
+# Build container command using safe positional forwarding (no $CMD_STR shell interpolation)
 DOCKER_CMD=(
     "$container_engine" run --rm -i
-    $DOCKER_INTERACTIVE
+    "${INTERACTIVE_ARGS[@]}"
+    --cap-drop=ALL
+    --security-opt=no-new-privileges
     --pids-limit "$PIDS_LIMIT"
-    $user_env $user_args
-    -e LIBGL_ALWAYS_SOFTWARE=1
-    -e QT_X11_NO_MITSHM=1
+    --cpus "$CPUS_LIMIT"
+    --memory "$MEMORY_LIMIT"
+    "${ROOTFS_ARGS[@]}"
+    "${USER_ARGS[@]}"
     -e XDG_RUNTIME_DIR=/tmp/xdg-run
-    -e "DISPLAY=${DISPLAY:-:0}"
-    -e QT_XKB_CONFIG_ROOT=/usr/share/X11/xkb
-    -v "$XSOCK:$XSOCK"
-    -v "$XAUTH:$XAUTH"
-    -e "XAUTHORITY=$XAUTH"
+    "${X11_ARGS[@]}"
     -e FLOW_HOME=/OpenROAD-flow-scripts/flow/
     -e WORK_HOME=/work
     -e "YOSYS_EXE=$YOSYS_EXE"
     -e "OPENROAD_EXE=$OPENROAD_EXE"
     "${KLAYOUT_ENV[@]}"
     -v "$WORKSPACE:/work:Z"
-    --network host
+    "${NET_ARGS[@]}"
     "${PORT_ARGS[@]}"
     "$IMAGE"
-    bash -c "set -ex; mkdir /tmp/xdg-run; cd ${FLOW_DIR}; ${ENV_SH_CMD}$CMD_STR"
+    bash -ec 'mkdir -p /tmp/xdg-run && cd "$1" && shift && if [ -f ../env.sh ]; then . ../env.sh; fi && exec "$@"' -- "$FLOW_DIR" "${RESOLVED_CMD_ARGS[@]}"
 )
 
 if $DRY_RUN; then
-    echo "# Run both lines; the first creates $XAUTH for X forwarding"
-    echo "xauth nlist '${DISPLAY:-:0}' | sed -e 's/^..../ffff/' | xauth -f '$XAUTH' nmerge -"
+    if $ENABLE_X11; then
+        echo "# Run both lines; the first creates $XAUTH for X forwarding"
+        echo "xauth nlist '${DISPLAY:-:0}' | sed -e 's/^..../ffff/' | xauth -f '$XAUTH' nmerge -"
+    fi
     printf '%q ' "${DOCKER_CMD[@]}"
     echo
     exit 0
