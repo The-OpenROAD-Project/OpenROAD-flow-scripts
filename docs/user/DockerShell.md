@@ -64,3 +64,13 @@ Two ways to use `docker_shell`
    easily, publish a new Docker image, modify the copy of `docker_shell`
    and create a pull request to possibly test your upgrade on your private
    build serves.
+
+Run your own or new designs with `docker_shell`
+---------------------------------------------
+
+If you are running your own design using `docker_shell`, your own designs placed in your local `flow/designs/<platform>/<your_design>/` path, do not exist in the image of the flow directory. So use the /work path to execute the RTL to GDSII flow. Also set `DESIGN_HOME` as shown below:
+
+```
+util/docker_shell make DESIGN_CONFIG=/work/designs/<platform>/<your_design>/config.mk DESIGN_HOME=/work/designs
+```
+
