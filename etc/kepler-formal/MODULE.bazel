@@ -7,7 +7,7 @@ kepler-formal into tools/install/kepler-formal. See README.md.
 module(name = "orfs-kepler-formal")
 
 # To bump kepler-formal, change this version.
-bazel_dep(name = "kepler-formal", version = "1.0.0-20261105-6870bd1a")
+bazel_dep(name = "kepler-formal", version = "1.0.0-20261209-987340ea")
 
 # kepler-formal builds with a downloaded clang on x86-64 Linux. It
 # registers that toolchain for its own builds only, a dev_dependency by
