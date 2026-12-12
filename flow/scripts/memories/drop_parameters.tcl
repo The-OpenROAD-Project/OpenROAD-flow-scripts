@@ -7,7 +7,7 @@
 # sources are read; `names` is the blackboxes.txt list.
 proc auto_memories_drop_parameters { names } {
   foreach m $names {
-    set dump [tee -q -s result.string dump t:$m]
+    set dump [tee -q -s result.string dump -readable t:$m]
     set params {}
     foreach {- name} [regexp -all -inline -- {parameter \\(\S+)} $dump] {
       lappend params $name

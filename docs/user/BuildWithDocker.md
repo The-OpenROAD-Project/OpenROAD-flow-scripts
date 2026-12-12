@@ -92,7 +92,7 @@ Then, inside docker:
 ``` shell
 source ./env.sh
 yosys -help
-yosys -p "slang_version"
+yosys -p "plugin -i slang; slang_version"
 openroad -help
 cd flow
 make
@@ -158,5 +158,5 @@ cd OpenROAD-flow-scripts
 
 Valid values for `$OS_NAME` are `ubuntu26.04` and `ubuntu24.04`.
 
-`DockerHelper.sh` passes the OpenROAD version and the Yosys commit from the tool checkouts to the builder.
-It appends `-dirty` when a checkout has changes to tracked files.
+`DockerHelper.sh` passes the OpenROAD version from the `tools/OpenROAD` checkout to the builder.
+It appends `-dirty` when the checkout has changes to tracked files.

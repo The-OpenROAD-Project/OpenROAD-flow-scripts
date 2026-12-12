@@ -54,10 +54,7 @@ proc read_auto_memories_inline { } {
     # declaration for, which hierarchy refuses. The netlist is that module
     # at the instance's widths, as regfile_ram.py's port check has
     # confirmed: drop the parameters from its instances.
-    set dump [tee -q -s result.string dump t:$m]
-    foreach {- name} [regexp -all -inline -- {parameter \\(\S+)} $dump] {
-      setparam -unset $name t:$m
-    }
+    auto_memories_drop_parameters [list $m]
     read_verilog -overwrite "$::env(AUTO_MEMORIES_DIR)/$m.v"
   }
 }

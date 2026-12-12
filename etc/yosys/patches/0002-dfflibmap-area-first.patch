@@ -1,0 +1,40 @@
+dfflibmap ranks candidate flip-flops by area first.
+
+Since YosysHQ/yosys#6176 (0.69), dfflibmap ranks the cells that can
+implement a flip-flop on (inverting, pins, area): a cell with a
+non-inverted output beats one that needs an output inverter, whatever
+their areas. On asap7 every $_DFF_P_ became DFFHQx4_ASAP7_75t_R (area
+0.36, CK->Q ~51 ps at 2 fF) instead of DFFHQNx1_ASAP7_75t_R plus an
+inverter (area 0.29, ~40 ps); asap7/mock-alu's cts worst slack went from
+-272.9 ps (yosys 0.68) to -307.0 ps.
+
+Before #6176 the choice depended on the order of the cells in the
+library: 0.68 got DFFHQNx1 on asap7 only because asap7 lists it first.
+This patch keeps #6176's order independence and only moves area to the
+front of the ranking: (area, inverting, pins). Cells of equal area are
+ranked as #6176 ranks them, so #6172's case (two cells of the same area,
+one with only QN) still picks the non-inverted cell.
+
+Filed as YosysHQ/yosys#6653; retires when yosys has a fix: delete this
+file and its line in ../MODULE.bazel.
+
+diff --git a/passes/techmap/dfflibmap.cc b/passes/techmap/dfflibmap.cc
+index 69deeaa..20eb1b4 100644
+--- a/passes/techmap/dfflibmap.cc
++++ b/passes/techmap/dfflibmap.cc
+@@ -217,11 +217,13 @@ struct FfType {
+ 	FfSpec spec;
+ };
+ 
+-// how good a candidate cell is, in decreasing order of importance
++// how good a candidate cell is, in decreasing order of importance: the
++// smallest cell wins, and of cells with the same area one that needs no
++// output inverter, then the one with fewer pins
+ struct CellRank {
++	double area = 0;
+ 	bool inv = false; // the cell only drives the inverted output, so it needs an output inverter
+ 	int pins = 0;
+-	double area = 0;
+ 
+ 	auto operator<=>(const CellRank &other) const = default;
+ 

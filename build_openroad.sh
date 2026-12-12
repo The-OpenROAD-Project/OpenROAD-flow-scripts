@@ -8,7 +8,7 @@ set -eu
 DIR="$(dirname $(readlink -f $0))"
 cd "$DIR"
 
-# Set up paths to dependencies, such as cmake and boost. Safe no-op
+# Set up paths to dependencies, such as bazelisk. Safe no-op
 # if tools were set up elsewhere in the path.
 . dev_env.sh
 
@@ -20,19 +20,11 @@ OPENROAD_APP_BRANCH="master"
 
 INSTALL_PATH="$(pwd)/tools/install"
 
-YOSYS_USER_ARGS=""
-YOSYS_ARGS=""
-
 OPENROAD_APP_USER_ARGS=()
 OPENROAD_APP_ARGS=()
 
 DOCKER_OS_NAME="ubuntu26.04"
 PROC=-1
-
-WITH_VERIFIC=0
-VERIFIC_SRC=""
-VERIFIC_COMPONENTS='database util containers pct hier_tree verilog'
-VERIFIC_ARGS=" -DYOSYS_VERIFIC_DIR=\"${DIR}/tools/yosys/verific\""
 
 function usage() {
         cat << EOF
@@ -41,8 +33,6 @@ Usage: $0 [-h|--help] [-o|--local] [-l|--latest]
           [--or_branch BRANCH_NAME] [--or_repo REPO_URL] [--no_init]
           [-s|--skip_openroad] [--openroad_only]
           [-n|--nice] [-t|--threads N]
-          [--yosys-args-overwrite] [--yosys-args STRING]
-          [--with-verific PATH]
           [--openroad-args-overwrite] [--openroad-args STRING]
           [--install-path PATH] [--clean] [--clean-force]
 
@@ -58,7 +48,7 @@ Options:
 
     -s, --skip_openroad     Skip building and all git operations on OpenROAD.
 
-    --openroad_only         Build only OpenROAD; skip Yosys, Verific and
+    --openroad_only         Build only OpenROAD; skip Yosys and
                             kepler-formal. Requires --local.
 
     --or_branch BRANCH_NAME Use the head of branch BRANCH for tools/OpenROAD.
@@ -71,14 +61,6 @@ Options:
 
     -n, --nice              Nice all jobs. Use all cpus unless --threads is
                             also given, then use N threads.
-
-    --yosys-args-overwrite  Do not use default flags set by this script during
-                            Yosys compilation.
-
-    --yosys-args STRING     Additional compilation flags for Yosys compilation.
-
-    --with-verific PATH     Compile Yosys with Verific support. PATH is the path
-                            to the Verific source folder.
 
     --openroad-args-overwrite
                             Do not use the default OpenROAD Build.sh arguments.
@@ -103,8 +85,10 @@ Options valid only for Docker builds:
 
     --os=DOCKER_OS_NAME     Use ubuntu26.04 (default) or ubuntu24.04.
 
-    This script builds the OpenROAD tools: openroad, yosys and yosys plugins.
-    By default, the tools will be built from the linked submodule hashes.
+    This script builds the OpenROAD tools: openroad, yosys with its slang
+    plugin, and kepler-formal. OpenROAD is built from the linked submodule
+    hash; Yosys and kepler-formal from the versions pinned in etc/yosys and
+    etc/kepler-formal.
 
 EOF
 }
@@ -193,22 +177,9 @@ while (( "$#" )); do
                 -c|--copy-platforms)
                         DOCKER_COPY_PLATFORMS=1
                         ;;
-                --yosys-args-overwrite)
-                        YOSYS_OVERWRITE_ARGS=1
-                        ;;
-                --yosys-args)
-                        YOSYS_USER_ARGS+=" $2"
-                        shift
-                        ;;
                 --with-verific)
-                        WITH_VERIFIC=1
-                        VERIFIC_SRC=${2}
-                        if [ ! -d "${VERIFIC_SRC}" ]; then
-                                echo "[ERROR] Verific path '${VERIFIC_SRC}' does not exist." >&2
-                                exit 1
-                        fi
-                        YOSYS_USER_ARGS+="${VERIFIC_ARGS}"
-                        shift
+                        echo "[ERROR FLW-0035] ORFS no longer builds Yosys with Verific; build it outside ORFS and set YOSYS_EXE, see docs/user/OwnYosys.md." >&2
+                        exit 1
                         ;;
                 --openroad-args-overwrite)
                         OPENROAD_APP_OVERWRITE_ARGS=1
@@ -268,7 +239,6 @@ fi
 echo "[INFO FLW-0028] Compiling with ${PROC} threads."
 
 # Only add install prefix variables after parsing arguments.
-YOSYS_ARGS+=" -DCMAKE_INSTALL_PREFIX=\"${INSTALL_PATH}/yosys\""
 # Build.sh always builds with Bazel --config=release, which includes
 # --config=opt (-O3 and ThinLTO).
 OPENROAD_APP_ARGS=(
@@ -277,13 +247,6 @@ OPENROAD_APP_ARGS=(
 )
 
 __args_setup() {
-        if [ ! -z "${YOSYS_OVERWRITE_ARGS+x}" ]; then
-                echo "[INFO FLW-0014] Overwriting Yosys compilation flags."
-                YOSYS_ARGS="${YOSYS_USER_ARGS}"
-        else
-                YOSYS_ARGS+=" ${YOSYS_USER_ARGS}"
-        fi
-
         if [ ! -z "${OPENROAD_APP_OVERWRITE_ARGS+x}" ]; then
                 echo "[INFO FLW-0015] Overwriting OpenROAD build arguments."
                 OPENROAD_APP_ARGS=("${OPENROAD_APP_USER_ARGS[@]}")
@@ -299,14 +262,8 @@ __docker_build()
                 cp .dockerignore{,.bak}
                 sed -i '/flow\/platforms/d' .dockerignore
         fi
-        local options=()
-        if [ "${WITH_VERIFIC}" -eq 1 ]; then
-                cp -r "${VERIFIC_SRC}" tools/verific
-                options=("-buildArgs=--build-arg verificPath=tools/verific")
-        fi
         ./etc/DockerHelper.sh create -target=dev -os="${DOCKER_OS_NAME}" -threads="${PROC}"
-        ./etc/DockerHelper.sh create -target=builder -os="${DOCKER_OS_NAME}" -threads="${PROC}" "${options[@]}"
-        rm -rf tools/verific
+        ./etc/DockerHelper.sh create -target=builder -os="${DOCKER_OS_NAME}" -threads="${PROC}"
         if [ ! -z "${DOCKER_COPY_PLATFORMS+x}" ]; then
                 mv .dockerignore{.bak,}
         fi
@@ -314,75 +271,6 @@ __docker_build()
 
 __local_build()
 {
-        if [[ "$OSTYPE" == "darwin"* ]]; then
-                        
-                _bison=$(brew --prefix bison 2>/dev/null || true)
-                _flex=$(brew --prefix flex 2>/dev/null || true)
-                _ortools=$(brew --prefix or-tools 2>/dev/null || true)
-
-                if [[ -z "$_bison" || ! -d "$_bison/bin" ]]; then
-                        echo "[ERROR] bison not found or broken. Run: brew install bison" >&2
-                        exit 1
-                fi
-                if [[ -z "$_flex" || ! -d "$_flex/bin" ]]; then
-                        echo "[ERROR] flex not found or broken. Run: brew install flex" >&2
-                        exit 1
-                fi
-                if [[ -z "$_ortools" || ! -d "$_ortools/lib" || ! -d "$_ortools/include" ]]; then
-                        echo "[ERROR] or-tools not found or broken. Run: brew install or-tools" >&2
-                        exit 1
-                fi
-
-                export PATH="$_bison/bin:$_flex/bin:$PATH"
-                export CMAKE_PREFIX_PATH="${_ortools}"
-
-                _qt5=$(brew --prefix qt@5 2>/dev/null || true)
-                if [[ -z "$_qt5" || ! -d "$_qt5/lib" ]]; then
-                        echo "[ERROR] qt@5 not found or broken. Run: brew install qt@5" >&2
-                        exit 1
-                fi
-                
-                cmakeOptions+=" -DQt5_DIR=$_qt5/lib/cmake/Qt5"
-
-                _tcl8=$(brew --prefix tcl-tk@8 2>/dev/null || true)     
-                if [[ -z "$_tcl8" || ! -d "$_tcl8/lib" || ! -d "$_tcl8/include" ]]; then
-                        echo "[ERROR] tcl-tk@8 not found or broken. Run: brew install tcl-tk@8" >&2
-                        exit 1
-                fi
-                
-                cmakeOptions+=" -DTCL_LIBRARY=$_tcl8/lib/libtcl8.6.dylib"
-
-                cmakeOptions+=" -DTCL_INCLUDE_PATH=$_tcl8/include"
-                cmakeOptions+=" -DFLEX_INCLUDE_DIR=$_flex/include"
-
-                cmakeOptions+=" -DCMAKE_CXX_FLAGS=-DBOOST_STACKTRACE_GNU_SOURCE_NOT_REQUIRED"
-
-                _icu="$(brew --prefix icu4c 2>/dev/null || true)"
-                if [[ -z "$_icu" || ! -d "$_icu/lib" ]]; then
-                        echo "[ERROR] icu4c not found or broken. Run: brew install icu4c" >&2
-                        exit 1
-                fi
-
-                export LDFLAGS="-L$_icu/lib"
-                export CPPFLAGS="-I$_icu/include" 
-                export PKG_CONFIG_PATH="$_icu/lib/pkgconfig"
-
-                _extra_lib_paths=("/opt/homebrew/lib")
-
-                _joined_paths="$(IFS=:; echo "${_extra_lib_paths[*]}")"
-
-                export LIBRARY_PATH="${_joined_paths}${LIBRARY_PATH:+:$LIBRARY_PATH}"
-                echo "[INFO] General LIBRARY_PATH=$LIBRARY_PATH"
-        fi
-        # EL8: the default GCC 8 is too old for Yosys, which needs C++20.
-        # It stays active for kepler-formal, which uses the host compiler
-        # where no downloaded clang is registered (aarch64).
-        if [[ -f "/opt/rh/gcc-toolset-13/enable" ]]; then
-                set +u
-                source /opt/rh/gcc-toolset-13/enable
-                set -u
-        fi
-
         if [ -z "${SKIP_OPENROAD+x}" ]; then
                 echo "[INFO FLW-0018] Compiling OpenROAD."
                 ${NICE} ./tools/OpenROAD/etc/Build.sh "${OPENROAD_APP_ARGS[@]}"
@@ -392,35 +280,24 @@ __local_build()
                 return
         fi
 
-        YOSYS_ABC_PATH=tools/yosys/abc
-        if [[ -d "${YOSYS_ABC_PATH}/.git" ]]; then
-                # update indexes to make sure git diff-index uses correct data
-                git --work-tree=${YOSYS_ABC_PATH} --git-dir=${YOSYS_ABC_PATH}/.git update-index --refresh
-        fi
-
-        if [ ${WITH_VERIFIC} -eq 1 ]; then
-                echo "[INFO FLW-0031] Compiling Verific components."
-                cp -r "${VERIFIC_SRC}" tools/yosys/verific
-                for c in ${VERIFIC_COMPONENTS}; do
-                        make -j -C "tools/yosys/verific/${c}" clean
-                        make -j -C "tools/yosys/verific/${c}"
-                done
-        fi
-
-        echo "[INFO FLW-0017] Compiling Yosys."
-        eval ${NICE} cmake -B tools/yosys/build tools/yosys \
-                -DCMAKE_BUILD_TYPE=Release \
-                -DYOSYS_SKIP_ABC_SUBMODULE_CHECK=ON \
-                ${YOSYS_ARGS}
-        ${NICE} cmake --build tools/yosys/build --target install -j "${PROC}"
-
-        echo "[INFO FLW-0031] Installing kepler-formal"
-        # etc/kepler-formal pins kepler-formal; Bazel downloads it, its
-        # dependencies and the compiler. See etc/kepler-formal/README.md.
+        # etc/yosys and etc/kepler-formal pin Yosys and kepler-formal;
+        # Bazel downloads them, their dependencies and the compiler. See
+        # the README.md in each.
         if ! command -v bazelisk &> /dev/null; then
-                echo "[ERROR FLW-0034] kepler-formal needs bazelisk; run etc/DependencyInstaller.sh -common." >&2
+                echo "[ERROR FLW-0034] Yosys and kepler-formal need bazelisk; run etc/DependencyInstaller.sh -common." >&2
                 exit 1
         fi
+
+        echo "[INFO FLW-0017] Installing Yosys."
+        YOSYS_PREFIX="${INSTALL_PATH}/yosys"
+        if [[ "${YOSYS_PREFIX}" != /* ]]; then
+                YOSYS_PREFIX="$(pwd)/${YOSYS_PREFIX}"
+        fi
+        (cd "${DIR}/etc/yosys" && \
+                ${NICE} bazelisk run --jobs="${PROC}" //:install -- "${YOSYS_PREFIX}" && \
+                ./install_licenses.sh "${YOSYS_PREFIX}")
+
+        echo "[INFO FLW-0031] Installing kepler-formal"
         KEPLER_PREFIX="${INSTALL_PATH}/kepler-formal"
         if [[ "${KEPLER_PREFIX}" != /* ]]; then
                 KEPLER_PREFIX="$(pwd)/${KEPLER_PREFIX}"
@@ -428,11 +305,6 @@ __local_build()
         (cd "${DIR}/etc/kepler-formal" && \
                 ${NICE} bazelisk run --jobs="${PROC}" //:install -- "${KEPLER_PREFIX}" && \
                 ./install_licenses.sh "${KEPLER_PREFIX}")
-
-        if [ ${WITH_VERIFIC} -eq 1 ]; then
-                echo "[INFO FLW-0032] Cleaning up Verific components."
-                rm -rf tools/yosys/verific
-        fi
 }
 
 __update_openroad_app_remote()
@@ -507,11 +379,6 @@ __cleanup()
         fi
         echo "[INFO FLW-0026] Cleaning up previous binaries and build files."
         git clean ${CLEAN_CMD} tools
-        YOSYS_ABC_PATH="tools/yosys/abc"
-        if [[ -d "${YOSYS_ABC_PATH}" ]]; then
-                echo "Entering '${YOSYS_ABC_PATH}'"
-                git --work-tree=${YOSYS_ABC_PATH} --git-dir=${YOSYS_ABC_PATH}/.git clean ${CLEAN_CMD}
-        fi
         git submodule foreach --recursive git clean ${CLEAN_CMD}
 }
 
