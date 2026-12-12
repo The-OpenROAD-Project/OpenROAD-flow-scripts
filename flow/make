@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Runs the GNU make that build_openroad.sh and setup.sh install from
+# etc/make. Recipes that run $(MAKE) get the same make.
+make="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/../tools/install/make/bin/make"
+if [[ ! -x "${make}" ]]; then
+    echo "ERROR: ${make} is not installed. Run ./build_openroad.sh --local or" \
+        "sudo ./setup.sh, or see etc/make/README.md." >&2
+    exit 1
+fi
+exec "${make}" "$@"

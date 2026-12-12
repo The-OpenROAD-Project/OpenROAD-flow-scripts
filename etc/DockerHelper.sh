@@ -68,29 +68,18 @@ _setup() {
             context="."
             buildArgs+=" --build-arg numThreads=${numThreads}"
             # Git can otherwise find the ORFS repository above a tool directory.
-            local or_version yosys_commit
+            local or_version
             if [[ -e tools/OpenROAD/.git ]] &&
                 or_version=$(git -C tools/OpenROAD describe --tags \
                     --match '[0-9][0-9]Q[0-9]' --always --dirty 2>/dev/null); then
                 echo "OpenROAD version: ${or_version}"
                 buildArgs+=" --build-arg openroadVersion=${or_version}"
             fi
-            if [[ -e tools/yosys/.git ]] &&
-                yosys_commit=$(git -C tools/yosys rev-parse --short=9 HEAD 2>/dev/null); then
-                if ! git -C tools/yosys diff --quiet HEAD --; then
-                    yosys_commit+="-dirty"
-                fi
-                echo "Yosys commit: ${yosys_commit}"
-                buildArgs+=" --build-arg yosysCommit=${yosys_commit}"
-            fi
             ;;
         "dev" )
             fromImage="${FROM_IMAGE_OVERRIDE:-$osBaseImage}"
             cp tools/OpenROAD/etc/DependencyInstaller.sh etc/InstallerOpenROAD.sh
             context="etc"
-            local yosys_ver
-            yosys_ver=v$(grep 'yosys_ver =' tools/yosys/docs/source/conf.py | awk -F'"' '{print $2}')
-            options+=" -yosys-ver=${yosys_ver}"
             buildArgs+=" --build-arg \"options=${options}\" ${noConstantBuildDir}"
             ;;
         *)

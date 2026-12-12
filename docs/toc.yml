@@ -15,6 +15,9 @@ entries:
       title: Claude Code in Docker
   - file: user/BuildLocally.md
     title: Build Locally
+    entries:
+    - file: user/OwnYosys.md
+      title: Run the Flow with Your Own Yosys
   - file: user/BuildWithWSL.md
     title: Build Using WSL
   - file: user/AddingNewDesign.md

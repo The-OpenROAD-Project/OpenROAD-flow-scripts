@@ -106,6 +106,10 @@ bazel-testlogs
 MODULE.bazel.lock
 # etc/kepler-formal
 bazel-kepler-formal
+# etc/yosys
+bazel-yosys
+# etc/make
+bazel-make
 
 # python venv
 venv/

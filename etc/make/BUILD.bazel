@@ -1,0 +1,10 @@
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+
+# bazelisk run //:install -- <prefix>
+sh_binary(
+    name = "install",
+    srcs = ["install.sh"],
+    data = ["@make"],
+    env = {"MAKE_RLOCATION": "$(rlocationpath @make)"},
+    deps = ["@bazel_tools//tools/bash/runfiles"],
+)

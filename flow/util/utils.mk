@@ -112,7 +112,7 @@ correlate_rc: $(RESULTS_DIR)/6_segments_rc.csv
 correlate_platform_rc:
 	for config in designs/$(PLATFORM)/*/config.mk; do \
 	  design=$$(basename $$(dirname $$config)); \
-	  make DESIGN_CONFIG=./$$config \
+	  $(MAKE) DESIGN_CONFIG=./$$config \
 	    results/$(PLATFORM)/$$design/base/6_nets_rc.csv \
 	    results/$(PLATFORM)/$$design/base/6_segments_rc.csv; \
 	done
