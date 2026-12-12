@@ -58,12 +58,12 @@ usage() {
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        -i|--image)       IMAGE="$2"; shift 2 ;;
+        -i|--image)       IMAGE="${2?Error: $1 requires an argument}"; shift 2 ;;
         --user)           USE_USER=true; shift ;;
-        -p|--port)        PORTS+=("$2"); shift 2 ;;
-        --pids-limit)     PIDS_LIMIT="$2"; shift 2 ;;
-        --cpus)           CPUS_LIMIT="$2"; shift 2 ;;
-        --memory)         MEMORY_LIMIT="$2"; shift 2 ;;
+        -p|--port)        PORTS+=("${2?Error: $1 requires an argument}"); shift 2 ;;
+        --pids-limit)     PIDS_LIMIT="${2?Error: $1 requires an argument}"; shift 2 ;;
+        --cpus)           CPUS_LIMIT="${2?Error: $1 requires an argument}"; shift 2 ;;
+        --memory)         MEMORY_LIMIT="${2?Error: $1 requires an argument}"; shift 2 ;;
         --read-only-base) READ_ONLY_BASE=true; shift ;;
         --network-host)   NETWORK_HOST=true; shift ;;
         --x11)            ENABLE_X11=true; shift ;;
@@ -108,10 +108,13 @@ RESOLVED_CMD_ARGS=()
 for arg in "${CMD_ARGS[@]}"; do
     if [[ "$arg" == DESIGN_CONFIG=* ]]; then
         cfg_val="${arg#DESIGN_CONFIG=}"
-        if [[ "$cfg_val" != /* ]] && [[ -f "$WORKSPACE/$cfg_val" ]]; then
-            cfg_clean="${cfg_val#./}"
-            RESOLVED_CMD_ARGS+=("DESIGN_CONFIG=/work/$cfg_clean")
-            continue
+        if [[ "$cfg_val" != /* ]]; then
+            cfg_abs=$(realpath "$WORKSPACE/$cfg_val" 2>/dev/null || true)
+            if [[ -n "$cfg_abs" && -f "$cfg_abs" && "$cfg_abs" == "$WORKSPACE"/* ]]; then
+                cfg_clean="${cfg_abs#$WORKSPACE/}"
+                RESOLVED_CMD_ARGS+=("DESIGN_CONFIG=/work/$cfg_clean")
+                continue
+            fi
         fi
     fi
     RESOLVED_CMD_ARGS+=("$arg")
