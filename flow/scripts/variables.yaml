@@ -1301,6 +1301,14 @@ BLOCKS:
   stages:
     - synth
   default: ""
+BLOCK_TYP_LIBS:
+  description: >
+    The typical corner timing model of each block in BLOCKS, set by the
+    Makefile and appended to ADDITIONAL_LIBS. Synthesis leaves them out of
+    technology mapping.
+  stages:
+    - synth
+  default: ""
 CDL_FILES:
   description: |
     Insert additional Circuit Description Language (`.cdl`) netlist files.
