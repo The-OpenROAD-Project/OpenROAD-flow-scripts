@@ -68,7 +68,7 @@ Two ways to use `docker_shell`
 Run your own or new designs with `docker_shell`
 ---------------------------------------------
 
-If you are running your own design using `docker_shell`, your own designs placed in your local `flow/designs/<platform>/<your_design>/` path, do not exist in the image of the flow directory. So use the /work path to execute the RTL to GDSII flow. Also set `DESIGN_HOME` as shown below:
+If you run a custom design using docker_shell, the files in your local flow/designs/<platform>/<your_design>/ directory are not present in the container's built-in flow directory. Since your local flow directory is mounted at /work inside the container, you must use the /work prefix and set DESIGN_HOME to /work/designs as shown below:
 
 ```
 util/docker_shell make DESIGN_CONFIG=/work/designs/<platform>/<your_design>/config.mk DESIGN_HOME=/work/designs
