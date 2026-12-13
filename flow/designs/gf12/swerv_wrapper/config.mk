@@ -35,5 +35,3 @@ export DESIGN_TYPE = CELL
 else
 export DESIGN_TYPE = CELL_NODEN
 endif
-
-export REBUFFER_SIZE_DRIVER = 1

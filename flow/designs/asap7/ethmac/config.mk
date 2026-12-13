@@ -13,5 +13,3 @@ export PLACE_DENSITY          = 0.75
 export GPL_PLACE_IOS          = 1
 
 export HOLD_SLACK_MARGIN      = -10
-
-export REBUFFER_SIZE_DRIVER = 1

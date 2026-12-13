@@ -14,5 +14,3 @@ export TNS_END_PERCENT = 100
 export USE_FILL = 1
 
 export SYNTH_USE_SYN = 1
-
-export REBUFFER_SIZE_DRIVER = 1
