@@ -226,12 +226,17 @@ foreach lib $::env(LIB_FILES) {
 }
 
 # Technology mapping reads each liberty file whole, every time it runs.
-# A block's timing model, <block>_typ.lib from the Makefile's BLOCKS
-# handling, is no mapping target (see BLOCKS below).
-set block_libs [lmap block $::env(BLOCKS) { string cat $block _typ.lib }]
+# A macro's timing model is no mapping target: leave SYNTH_MACRO_LIBS out.
+set all_libs [lmap lib $::env(LIB_FILES) { file normalize $lib }]
+set macro_libs [lmap lib $::env(SYNTH_MACRO_LIBS) { file normalize $lib }]
+foreach lib $macro_libs {
+  if { $lib ni $all_libs } {
+    error "SYNTH_MACRO_LIBS: $lib is not in LIB_FILES"
+  }
+}
 set map_lib_args ""
 foreach lib $::env(LIB_FILES) {
-  if { [file tail $lib] ni $block_libs } {
+  if { [file normalize $lib] ni $macro_libs } {
     append map_lib_args "-liberty $lib "
   }
 }
