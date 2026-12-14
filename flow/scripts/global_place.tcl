@@ -68,15 +68,11 @@ proc do_placement { global_placement_args } {
   log_cmd global_placement {*}$all_args
 }
 
-# Scope driver sizing to timing-driven global placement.
-set size_rebuffer_driver [expr { $::env(GPL_TIMING_DRIVEN) && $::env(REBUFFER_SIZE_DRIVER) }]
-if { $size_rebuffer_driver } {
+# Size drivers with their buffer trees in timing-driven rebuffering.
+if { $::env(REBUFFER_SIZE_DRIVER) } {
   log_cmd set_opt_config -rebuffer_size_driver true
 }
 do_placement $global_placement_args
-if { $size_rebuffer_driver } {
-  log_cmd reset_opt_config -rebuffer_size_driver
-}
 if { $place_ios } {
   log_cmd reset_placer_config
 }
