@@ -36,6 +36,7 @@ deleted.
 | Patch | Retires when |
 | --- | --- |
 | `0001-tcl-library-in-share.patch`: `Tcl_Init()` finds Tcl's script library in `share/yosys/tcl` | The registry's Yosys ships Tcl's script library |
+| `0002-dfflibmap-rank-cells-by-area-first.patch`: YosysHQ/yosys#6657 as merged, `dfflibmap` ranks flip-flops by area first | `MODULE.bazel` pins a Yosys release that contains YosysHQ/yosys#6657 |
 
 `.bazelrc` also builds abc with `ABC_NO_HISTORY`, as Yosys's own build
 does, so that `yosys-abc` writes no `abc.history` into the working
