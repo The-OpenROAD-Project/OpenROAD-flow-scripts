@@ -1,16 +1,16 @@
 proc absolute_rectangle { rect offset } {
   return [list \
-    [expr [lindex $rect 0] + [lindex $offset 0]] \
-    [expr [lindex $rect 1] + [lindex $offset 1]] \
-    [expr [lindex $rect 2] + [lindex $offset 0]] \
-    [expr [lindex $rect 3] + [lindex $offset 1]]]
+    [expr { [lindex $rect 0] + [lindex $offset 0] }] \
+    [expr { [lindex $rect 1] + [lindex $offset 1] }] \
+    [expr { [lindex $rect 2] + [lindex $offset 0] }] \
+    [expr { [lindex $rect 3] + [lindex $offset 1] }]]
 }
 proc relative_rectangle { rect offset } {
   return [list \
-    [expr [lindex $rect 0] - [lindex $offset 0]] \
-    [expr [lindex $rect 1] - [lindex $offset 1]] \
-    [expr [lindex $rect 2] - [lindex $offset 0]] \
-    [expr [lindex $rect 3] - [lindex $offset 1]]]
+    [expr { [lindex $rect 0] - [lindex $offset 0] }] \
+    [expr { [lindex $rect 1] - [lindex $offset 1] }] \
+    [expr { [lindex $rect 2] - [lindex $offset 0] }] \
+    [expr { [lindex $rect 3] - [lindex $offset 1] }]]
 }
 
 # tclint-disable-next-line command-args
@@ -65,11 +65,11 @@ proc get_cell { cell_name } {
 }
 
 proc get_width { cell } {
-  return [expr [lindex [dict get $cell die_area] 2] - [lindex [dict get $cell die_area] 0]]
+  return [expr { [lindex [dict get $cell die_area] 2] - [lindex [dict get $cell die_area] 0] }]
 }
 
 proc get_height { cell } {
-  return [expr [lindex [dict get $cell die_area] 3] - [lindex [dict get $cell die_area] 1]]
+  return [expr { [lindex [dict get $cell die_area] 3] - [lindex [dict get $cell die_area] 1] }]
 }
 
 # tclint-disable line-length
@@ -94,11 +94,11 @@ proc read_macros { file_name } {
         } elseif { [regexp {CLASS\s+([^\s]*)} $line - cell_class] } {
           dict set cells $cell_name cell_class $cell_class
         } elseif { [regexp {ORIGIN\s+([^\s]*)\s+([^\s]*)} $line - origin_x origin_y] } {
-          dict set cells $cell_name origin [lmap x [list $origin_x $origin_y] { expr round($x * $def_units) }]
+          dict set cells $cell_name origin [lmap x [list $origin_x $origin_y] { expr { round($x * $def_units) } }]
         } elseif { [regexp {FOREIGN\s+([^\s]*)\s+([^\s]*)\s+([^\s]*)} $line - foreign x y] } {
-          dict set cells $cell_name foreign [list ref $foreign origin [lmap x [list $x $y] { expr round($x * $def_units) }]]
+          dict set cells $cell_name foreign [list ref $foreign origin [lmap x [list $x $y] { expr { round($x * $def_units) } }]]
         } elseif { [regexp {SIZE\s+([^\s]*)\s+BY\s+([^\s]*)} $line - width height] } {
-          dict set cells $cell_name die_area [list 0 0 [expr round($width * $def_units)] [expr round($height * $def_units)]]
+          dict set cells $cell_name die_area [list 0 0 [expr { round($width * $def_units) }] [expr { round($height * $def_units) }]]
         } elseif { [regexp {SYMMETRY\s+(.*)\s;} $line - symmetry] } {
           dict set cells $cell_name symmetry $symmetry
         } elseif { [regexp {SITE\s+([^\s]*)} $line - site] } {
@@ -165,11 +165,11 @@ proc read_macros { file_name } {
                   if { [dict exists $port fixed] } {
                     set offset [dict get $port fixed]
                   } else {
-                    set offset [lmap x [list $x1 $y1] { expr round($x * $def_units) }]
+                    set offset [lmap x [list $x1 $y1] { expr { round($x * $def_units) } }]
                     dict set port fixed $offset
                   }
                   set new_shape [list \
-                    rect [relative_rectangle [lmap x [list $x1 $y1 $x2 $y2] { expr round($x * $def_units) }] $offset] \
+                    rect [relative_rectangle [lmap x [list $x1 $y1 $x2 $y2] { expr { round($x * $def_units) } }] $offset] \
                     mask $mask]
                   lappend layer_shapes $new_shape
                   dict set port layers $layer shapes $layer_shapes
@@ -182,11 +182,11 @@ proc read_macros { file_name } {
                   if { [dict exists $port fixed] } {
                     set offset [dict get $port fixed]
                   } else {
-                    set offset [lmap x [list $x1 $y1] { expr round($x * $def_units) }]
+                    set offset [lmap x [list $x1 $y1] { expr { round($x * $def_units) } }]
                     dict set port fixed $offset
                   }
                   set new_shape [list \
-                    rect [relative_rectangle [lmap x [list $x1 $y1 $x2 $y2] { expr round($x * $def_units) }] $offset]]
+                    rect [relative_rectangle [lmap x [list $x1 $y1 $x2 $y2] { expr { round($x * $def_units) } }] $offset]]
                   lappend layer_shapes $new_shape
                   dict set port layers $layer shapes $layer_shapes
                 } elseif { [regexp {END} $line] } {
@@ -224,7 +224,7 @@ proc read_macros { file_name } {
               } else {
                 set obstructions {}
               }
-              lappend obstructions [list rect [lmap x [list $x1 $y1 $x2 $y2] { expr round($x * $def_units) }] mask $mask]
+              lappend obstructions [list rect [lmap x [list $x1 $y1 $x2 $y2] { expr { round($x * $def_units) } }] mask $mask]
               dict set cells $cell_name obstructions $layer $obstructions
             } elseif { [regexp {RECT\s([0-9\-\.]*)\s\s*([0-9\-\.]*)\s\s*([0-9\-\.]*)\s\s*([0-9\-\.]*)} $line - x1 y1 x2 y2] } {
               if { [dict exists $cells $cell_name obstructions $layer] } {
@@ -232,7 +232,7 @@ proc read_macros { file_name } {
               } else {
                 set obstructions {}
               }
-              lappend obstructions [list rect [lmap x [list $x1 $y1 $x2 $y2] { expr round($x * $def_units) }]]
+              lappend obstructions [list rect [lmap x [list $x1 $y1 $x2 $y2] { expr { round($x * $def_units) } }]]
               dict set cells $cell_name obstructions $layer $obstructions
             } elseif { [regexp {END} $line] } {
               break
@@ -312,8 +312,8 @@ proc write { design } {
     out "  ORIGIN 0.0 0.0 ;"
   }
   out "  FOREIGN [dict get $design foreign ref] [dict get $design foreign origin] ;"
-  out "  SIZE [expr 1.0 * [lindex [dict get $design die_area] 2] / $def_units]\
-     BY [expr 1.0 * [lindex [dict get $design die_area] 3] / $def_units] ;"
+  out "  SIZE [expr { 1.0 * [lindex [dict get $design die_area] 2] / $def_units }]\
+     BY [expr { 1.0 * [lindex [dict get $design die_area] 3] / $def_units }] ;"
   out "  SYMMETRY [dict get $design symmetry] ;"
   if { [dict exists $design site] } {
     out "  SITE [dict get $design site] ;"
@@ -348,7 +348,7 @@ proc write { design } {
                  [lmap x $rect { expr { 1.0 * $x / $def_units } }] \
                  ;"
             } else {
-              out "         RECT [lmap x $rect { expr 1.0 * $x / $def_units }] ;"
+              out "         RECT [lmap x $rect { expr { 1.0 * $x / $def_units } }] ;"
             }
           }
         }
@@ -366,8 +366,8 @@ proc write { design } {
       }
       set sheet [concat \
         0 0 \
-        [expr 1.0 * [lindex [dict get $design die_area] 2] / $def_units] \
-        [expr 1.0 * [lindex [dict get $design die_area] 3] / $def_units]]
+        [expr { 1.0 * [lindex [dict get $design die_area] 2] / $def_units }] \
+        [expr { 1.0 * [lindex [dict get $design die_area] 3] / $def_units }]]
       foreach layer_name [get_blockage_layers $design] {
         if { [dict exists $design layers $layer_name drw] } {
           set drw "DESIGNRULEWIDTH [dict get $design layers $layer_name drw] "
@@ -386,7 +386,7 @@ proc write { design } {
                [lmap x [dict get $obs rect] { expr { 1.0 * $x / $def_units } }]
                ;"
           } else {
-            out "      RECT [lmap x [dict get $obs rect] { expr 1.0 * $x / $def_units }] ;"
+            out "      RECT [lmap x [dict get $obs rect] { expr { 1.0 * $x / $def_units } }] ;"
           }
         }
       }
@@ -544,13 +544,13 @@ proc out { args } {
 #
 
 proc shift_point { point x y } {
-  return [list [expr [lindex $point 0] + $x] [expr [lindex $point 1] + $y]]
+  return [list [expr { [lindex $point 0] + $x }] [expr { [lindex $point 1] + $y }]]
 }
 
 proc shift_rect { rect x y } {
   return [concat \
-    [list [expr [lindex $rect 0] + $x] [expr [lindex $rect 1] + $y]] \
-    [list [expr [lindex $rect 2] + $x] [expr [lindex $rect 3] + $y]]]
+    [list [expr { [lindex $rect 0] + $x }] [expr { [lindex $rect 1] + $y }]] \
+    [list [expr { [lindex $rect 2] + $x }] [expr { [lindex $rect 3] + $y }]]]
 }
 
 proc shift_origin { design x y } {
@@ -691,19 +691,19 @@ proc get_extended_line { layer_name points } {
   set direction [get_line_direction $points]
 
   if { $direction eq [get_layer_direction $layer_name] } {
-    set extension [expr [get_layer_non_preferred_width $layer_name] / 2]
+    set extension [expr { [get_layer_non_preferred_width $layer_name] / 2 }]
   } else {
-    set extension [expr [get_layer_width $layer_name] / 2]
+    set extension [expr { [get_layer_width $layer_name] / 2 }]
   }
 
   if { $direction eq "VERTICAL" } {
     set x_min [lindex $points 0 0]
     set x_max [lindex $points 0 0]
-    set y_min [expr min([lindex $points 0 1], [lindex $points 1 1]) - $extension]
-    set y_max [expr max([lindex $points 0 1], [lindex $points 1 1]) + $extension]
+    set y_min [expr { min([lindex $points 0 1], [lindex $points 1 1]) - $extension }]
+    set y_max [expr { max([lindex $points 0 1], [lindex $points 1 1]) + $extension }]
   } else {
-    set x_min [expr min([lindex $points 0 0], [lindex $points 1 0])]
-    set x_max [expr max([lindex $points 0 0], [lindex $points 1 0])]
+    set x_min [expr { min([lindex $points 0 0], [lindex $points 1 0]) }]
+    set x_max [expr { max([lindex $points 0 0], [lindex $points 1 0]) }]
     set y_min [lindex $points 0 1]
     set y_max [lindex $points 0 1]
   }
@@ -897,7 +897,7 @@ proc write { design } {
         set route [lindex [dict get $net routes] 0]
         out -nonewline \
           "  + ROUTED [dict get $route layer]\
-          [expr round([dict get $route width])]\
+          [expr { round([dict get $route width]) }]\
           + SHAPE [dict get $route shape] "
         foreach point [dict get $route points] {
           out -nonewline " $point"
@@ -906,7 +906,7 @@ proc write { design } {
 
         foreach route [lrange [dict get $net routes] 1 end] {
           out \
-            "    NEW [dict get $route layer] [expr round([dict get $route width])]\
+            "    NEW [dict get $route layer] [expr { round([dict get $route width]) }]\
             + SHAPE [dict get $route shape] "
           foreach point [dict get $route points] {
             out -nonewline " $point"

@@ -6,8 +6,8 @@ package require wrapper
 package require lefdef
 
 if { [set idx [lsearch -exact $argv {-cfg}]] > -1 } {
-  set cfg_file [lindex $argv [expr $idx + 1]]
-  set argv [lreplace $argv $idx [expr $idx + 1]]
+  set cfg_file [lindex $argv [expr { $idx + 1 }]]
+  set argv [lreplace $argv $idx [expr { $idx + 1 }]]
 
   wrapper information 0 "Loading config file $cfg_file"
   source $cfg_file

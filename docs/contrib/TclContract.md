@@ -76,6 +76,10 @@ to follow.
   that means one thing (`has_clock`) stays a flag; an empty string or a
   sentinel value never stands in for it.
   *Breaks:* the reader has to work out what the special value means.
+- **A boolean is tested as a boolean: `if { $::env(FLAG) }`.**
+  `env_var_exists_and_non_empty` on a boolean is always true for its default
+  `0`.
+  *Breaks:* the flag is on whatever the user sets it to.
 - **Tcl is never written with tabs, quotes or braces it does not need, or
   `[...]` around an `expr` condition.** `lappend` takes several values at
   once. `tclint` and `tclfmt` (`tclint.toml`) check the rest in CI.
@@ -102,6 +106,11 @@ to follow.
   *Breaks:* the guard is a code path no CI run exercises, it lets an empty
   value silently take the other branch, and a missing variable or file shows
   up later, somewhere else, as a wrong result.
+- **A flag has a default in `variables.yaml` for every stage that reads it,
+  and is read as `$::env(FLAG)`.** No `env_var_equals FLAG 1`: the stage is
+  in the flag's `stages:` list, or `erase_non_stage_variables` unsets it.
+  *Breaks:* the guard turns a missing, misspelled or erased flag into
+  silently off.
 - **A failing step never writes the file a successful step writes.** It
   calls `error`, and `flow/scripts/run_step.tcl` writes
   `<step>-failed.odb` and `.sdc` (`WRITE_ON_FAILURE`).
@@ -124,6 +133,11 @@ to follow.
   *Breaks:* numbers that collide, unnoticed: `FLW 25` already names two
   different messages, and `GPL 200` sits in GPL's own range; and a check
   that only one flow runs.
+- **A variable that lists stages names every stage that reads it.**
+  `erase_non_stage_variables` unsets it in the stages its `stages:` list
+  leaves out, unless `KEEP_VARS=1`.
+  *Breaks:* the setting is silently dropped in that stage, and the staged
+  flow and `KEEP_VARS=1` disagree.
 
 ## Interface
 
@@ -147,8 +161,8 @@ Automated reviewers make some suggestions on these scripts again and again
 that break the rules above. An agent writing a change does not take them, and
 an agent reviewing one does not make them.
 
-- **"Crashes if the variable is undefined; use `env_var_exists_and_non_empty`,
-  `env_var_or_empty` or `env_var_equals`."** Not when the variable has a
+- **"Crashes if the variable is undefined; use `env_var_exists_and_non_empty`
+  or `env_var_or_empty`."** Not when the variable has a
   default in `variables.yaml` and is read in a stage where it is set (see
   "A script never guards a read the flow guarantees" above): it is set
   there, and a crash is what the flow wants when it is not.

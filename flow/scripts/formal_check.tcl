@@ -8,7 +8,7 @@ proc check_kepler_formal { } {
 }
 
 proc lec_check_enabled { } {
-  if { ![env_var_equals LEC_CHECK 1] } {
+  if { !$::env(LEC_CHECK) } {
     return 0
   }
   check_kepler_formal

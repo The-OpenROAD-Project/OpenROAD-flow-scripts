@@ -132,7 +132,7 @@ if { !$::env(SKIP_INCREMENTAL_REPAIR) } {
     set design_changed 1
     set repair_timing_args \
       [list -setup -sequence "vt_swap reroute" -skip_last_gasp -repair_tns 0 -verbose]
-    if { [env_var_exists_and_non_empty MATCH_CELL_FOOTPRINT] } {
+    if { $::env(MATCH_CELL_FOOTPRINT) } {
       lappend repair_timing_args -match_cell_footprint
     }
     if { $::env(SETUP_SLACK_MARGIN) != 0 } {
@@ -185,7 +185,9 @@ report_metrics 5 "global route"
 
 # Write SDC to results with updated clock periods that are just failing.
 # Use make target update_sdc_clock to install the updated sdc.
-source [file join $::env(SCRIPTS_DIR) "write_ref_sdc.tcl"]
+if { !$::env(SKIP_REPORT_METRICS) } {
+  source [file join $::env(SCRIPTS_DIR) "write_ref_sdc.tcl"]
+}
 
 write_guides $::env(RESULTS_DIR)/route.guide
 source_step_tcl POST GLOBAL_ROUTE

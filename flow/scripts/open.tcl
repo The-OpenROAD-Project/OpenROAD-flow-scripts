@@ -2,7 +2,7 @@ source $::env(SCRIPTS_DIR)/util.tcl
 
 source_env_var_if_exists PLATFORM_TCL
 
-if { [env_var_equals GUI_TIMING 1] } {
+if { $::env(GUI_TIMING) } {
   source $::env(SCRIPTS_DIR)/read_liberty.tcl
 }
 

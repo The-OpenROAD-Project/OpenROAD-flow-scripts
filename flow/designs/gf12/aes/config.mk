@@ -10,7 +10,7 @@ export CORE_UTILIZATION  = 45
 export CORE_ASPECT_RATIO = 1
 export CORE_MARGIN       = 2
 
-export PLACE_DENSITY_LB_ADDON = 0.65
+export PLACE_DENSITY = 1.0
 
 ifeq ($(USE_FILL),1)
 export DESIGN_TYPE = CELL

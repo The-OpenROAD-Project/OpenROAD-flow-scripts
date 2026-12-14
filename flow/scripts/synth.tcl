@@ -124,7 +124,7 @@ if { $::env(SYNTH_OPERATIONS_ARGS) ne "" } {
   set synth_full_args [concat $synth_full_args \
     "-extra-map $::env(FLOW_HOME)/platforms/common/lcu_kogge_stone.v"]
 }
-if { [env_var_equals SYNTH_OPT_HIER 1] } {
+if { $::env(SYNTH_OPT_HIER) } {
   set synth_full_args [concat $synth_full_args -hieropt]
 }
 
@@ -160,7 +160,7 @@ if {
 }
 
 # Resolve internal tristates left by the slang frontend ---
-if { [env_var_equals SYNTH_HDL_FRONTEND slang] } {
+if { $::env(SYNTH_HDL_FRONTEND) eq "slang" } {
   tribuf -logic
   opt_clean
 }
@@ -217,8 +217,8 @@ if { $::env(SYNTH_RETIME_MODULES) ne "" } {
 }
 
 if {
-  [env_var_equals SYNTH_WRAPPED_OPERATORS 1] ||
-  [env_var_equals SWAP_ARITH_OPERATORS 1]
+  $::env(SYNTH_WRAPPED_OPERATORS) ||
+  $::env(SWAP_ARITH_OPERATORS)
 } {
   log_cmd source $::env(SCRIPTS_DIR)/synth_wrap_operators.tcl
 } else {
@@ -241,10 +241,10 @@ opt -purge
 if {
   $::env(ADDER_MAP_FILE) ne "" &&
   (
-    (![env_var_equals SYNTH_WRAPPED_OPERATORS 1] &&
-      ![env_var_equals SWAP_ARITH_OPERATORS 1]) ||
-    (([env_var_equals SYNTH_WRAPPED_OPERATORS 1] ||
-        [env_var_equals SWAP_ARITH_OPERATORS 1]) &&
+    (!$::env(SYNTH_WRAPPED_OPERATORS) &&
+      !$::env(SWAP_ARITH_OPERATORS)) ||
+    (($::env(SYNTH_WRAPPED_OPERATORS) ||
+        $::env(SWAP_ARITH_OPERATORS)) &&
       ![design_has_extracted_operators])
   )
 } {
@@ -266,7 +266,7 @@ if { $::env(LATCH_MAP_FILE) ne "" } {
 }
 
 # Clock gate inference.
-if { [env_var_equals INFER_CLKGATES 1] } {
+if { $::env(INFER_CLKGATES) } {
   set clkgate_args {}
   if {
     $::env(POS_CLKGATE_AND_PORTS) ne "" ||
@@ -313,8 +313,8 @@ opt
 setundef -zero
 
 if {
-  ![env_var_equals SYNTH_WRAPPED_OPERATORS 1] &&
-  ![env_var_equals SWAP_ARITH_OPERATORS 1]
+  !$::env(SYNTH_WRAPPED_OPERATORS) &&
+  !$::env(SWAP_ARITH_OPERATORS)
 } {
   log_cmd abc {*}$abc_args
 } else {
@@ -355,8 +355,8 @@ tee -o $::env(REPORTS_DIR)/synth_stat.txt stat -hierarchy {*}$lib_args
 # check the design is composed exclusively of target cells, and
 # check for other problems
 if {
-  ![env_var_equals SYNTH_WRAPPED_OPERATORS 1] &&
-  ![env_var_equals SWAP_ARITH_OPERATORS 1]
+  !$::env(SYNTH_WRAPPED_OPERATORS) &&
+  !$::env(SWAP_ARITH_OPERATORS)
 } {
   check -assert -mapped
 } else {

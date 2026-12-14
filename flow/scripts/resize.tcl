@@ -15,7 +15,7 @@ if { $::env(EARLY_SIZING_CAP_RATIO) ne "" } {
   log_cmd set_opt_config -set_early_sizing_cap_ratio $::env(EARLY_SIZING_CAP_RATIO)
 }
 
-if { [env_var_equals SWAP_ARITH_OPERATORS 1] } {
+if { $::env(SWAP_ARITH_OPERATORS) } {
   # Enable sanity checker until replace_arith_modules becomes stable
   set_debug_level ODB replace_design_check_sanity 1
   set density [estimate_target_density -overflow 0.1]
