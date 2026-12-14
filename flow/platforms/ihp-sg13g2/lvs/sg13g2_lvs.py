@@ -4643,7 +4643,9 @@ def lvs(deck):
         deck.info(
             "flag_missing_ports enabled: missing/mislabeled top-level ports are treated as errors."
         )
-        match = deck.compare() and deck.flag_missing_ports()
+        match = deck.compare()
+        ports_match = deck.flag_missing_ports()
+        match = match and ports_match
 
     # ================================================
     # ------------- COMPARISON RESULTS ---------------
