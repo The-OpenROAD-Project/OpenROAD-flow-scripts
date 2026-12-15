@@ -14,6 +14,7 @@ Skipped when no openroad is available: OPENROAD_EXE or openroad on PATH.
 
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -78,12 +79,17 @@ ENV = {
 
 
 def openroad():
-    return os.environ.get("OPENROAD_EXE") or shutil.which("openroad")
+    """OPENROAD_EXE is a command, maybe with a wrapper, split as a shell would."""
+    exe = os.environ.get("OPENROAD_EXE")
+    if exe:
+        return shlex.split(exe)
+    exe = shutil.which("openroad")
+    return [exe] if exe else None
 
 
 def run(script, cwd, env):
     result = subprocess.run(
-        [openroad(), "-no_init", "-no_splash", "-exit", script],
+        openroad() + ["-no_init", "-no_splash", "-exit", script],
         cwd=cwd,
         env=env,
         capture_output=True,
