@@ -22,7 +22,8 @@ if { $::env(CORNERS) ne "" } {
 } else {
   log_cmd write_timing_model $::env(RESULTS_DIR)/$::env(DESIGN_NAME)_typ.lib
 }
-log_cmd write_abstract_lef -bloat_occupied_layers $::env(RESULTS_DIR)/$::env(DESIGN_NAME).lef
+log_cmd write_abstract_lef {*}$::env(ABSTRACT_LEF_ARGS) \
+  $::env(RESULTS_DIR)/$::env(DESIGN_NAME).lef
 
 if { $::env(CDL_FILES) ne "" } {
   cdl read_masters $::env(CDL_FILES)
