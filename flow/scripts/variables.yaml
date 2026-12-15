@@ -859,6 +859,13 @@ GPL_TIMING_DRIVEN:
   stages:
     - place
   default: 1
+REBUFFER_SIZE_DRIVER:
+  description: >
+    Size the driver together with the buffer tree during timing-driven global
+    placement. Only used when GPL_TIMING_DRIVEN is enabled.
+  stages:
+    - place
+  default: 0
 GPL_ROUTABILITY_DRIVEN:
   description: |
     Specifies whether the placer should use routability driven placement.
