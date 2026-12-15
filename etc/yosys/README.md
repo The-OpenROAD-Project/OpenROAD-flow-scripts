@@ -30,12 +30,13 @@ The install can be moved or copied.
 ## Carried patches
 
 `patches/` holds the patches ORFS applies on top of the registry's
-Yosys, one file per patch. Each says what it fixes and when it can be
-deleted.
+Yosys and abc, one file per patch; a `NNNN-abc-*.patch` is against abc.
+Each says what it fixes and when it can be deleted.
 
 | Patch | Retires when |
 | --- | --- |
 | `0001-tcl-library-in-share.patch`: `Tcl_Init()` finds Tcl's script library in `share/yosys/tcl` | The registry's Yosys ships Tcl's script library |
+| `0002-abc-reverse-levels-exact.patch`: berkeley-abc/abc#630 as merged, applied to abc, reverse levels stay exact across `Aig_ObjReplace` | The registry's abc includes berkeley-abc/abc@564d3abc |
 
 `.bazelrc` also builds abc with `ABC_NO_HISTORY`, as Yosys's own build
 does, so that `yosys-abc` writes no `abc.history` into the working
