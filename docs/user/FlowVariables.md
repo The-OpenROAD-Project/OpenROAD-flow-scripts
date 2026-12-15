@@ -112,6 +112,7 @@ configuration file.
 | <a name="AUTO_MEMORIES_REGFILES"></a>AUTO_MEMORIES_REGFILES| Experimental. Space-separated list of register-file spec files, one per RTL module to build as a register file of placed standard cells rather than synthesise to flops. Each spec names its module, words, bits, read and write ports by the RTL's own port names, and the cells. memories/regfile_ram.py checks the spec against the module's ports and has OpenROAD's generate_ram build it as `<module>_ram`, under `$(RESULTS_DIR)/memories/`, with a wrapper in the module's place. A module named in AUTO_MEMORIES_MACRO_PLACE is blackboxed like an AUTO_MEMORIES macro and placed as one; any other is inlined as its generated netlist. A placed spec in `mode netlist` then dissolves into its cells after macro placement: its core FIRM where the macro was placed, in the macro's orientation, its periphery left to placement. Every register file appears in memories.json with kind `regfile`. Requires AUTO_MEMORIES=1.| |
 | <a name="BALANCE_ROWS"></a>BALANCE_ROWS| Balance rows during placement.| 0|
 | <a name="BLOCKS"></a>BLOCKS| Blocks used as hard macros in a hierarchical flow. Do note that you have to specify block-specific inputs file in the directory mentioned by Makefile.| |
+| <a name="BMAP_FILES"></a>BMAP_FILES| 3D flow: the `*_From_*.bmap` bump maps, one for each bonding interface that YAP simulates. OpenROAD reads them in `check_3dblox` and `prepare` stages them for YAP. An interface whose bump map is not listed is not simulated.| |
 | <a name="BUFFER_PORTS_ARGS"></a>BUFFER_PORTS_ARGS| Specify arguments to the buffer_ports call during placement. Only used if DONT_BUFFER_PORTS=0.| |
 | <a name="CACHED_REPORTS"></a>CACHED_REPORTS| List of pre-existing report files to copy into the reports directory before synthesis. Used when reusing prior synthesis results with SYNTH_NETLIST_FILES.| |
 | <a name="CAP_MARGIN"></a>CAP_MARGIN| Specifies a capacitance margin when fixing max capacitance violations. This option allows you to overfix.| |
@@ -119,6 +120,7 @@ configuration file.
 | <a name="CDL_FILES"></a>CDL_FILES| Insert additional Circuit Description Language (`.cdl`) netlist files.| |
 | <a name="CELL_PAD_IN_SITES_DETAIL_PLACEMENT"></a>CELL_PAD_IN_SITES_DETAIL_PLACEMENT| Cell padding on both sides in site widths to ease routability in detail placement.| 0|
 | <a name="CELL_PAD_IN_SITES_GLOBAL_PLACEMENT"></a>CELL_PAD_IN_SITES_GLOBAL_PLACEMENT| Cell padding on both sides in site widths to ease routability during global placement.| 0|
+| <a name="CHIPLET_DEFS"></a>CHIPLET_DEFS| 3D flow: the `.3dbv` file with the chiplet definitions that STACK_CONFIG includes. OpenROAD reads it in `check_3dblox` and `prepare` stages it for YAP.| |
 | <a name="CLKGATE_MAP_FILE"></a>CLKGATE_MAP_FILE| Optional mapping file supplied to Yosys to map clock gating cells| |
 | <a name="CLUSTER_FLOPS"></a>CLUSTER_FLOPS| Enable clustering of flip-flops into multi-bit flip-flops, if the platform PDK includes multi-bit flip-flops| 0|
 | <a name="CLUSTER_FLOPS_ARGS"></a>CLUSTER_FLOPS_ARGS| Additional arguments passed to the cluster_flops command. Only used when CLUSTER_FLOPS is set.| |
@@ -157,6 +159,7 @@ configuration file.
 | <a name="FILL_CONFIG"></a>FILL_CONFIG| JSON rule file for metal fill during chip finishing.| |
 | <a name="FLOORPLAN_DEF"></a>FLOORPLAN_DEF| Use the DEF file to initialize floorplan. Mutually exclusive with FOOTPRINT or DIE_AREA/CORE_AREA or CORE_UTILIZATION.| |
 | <a name="FLOW_INPUT_VARIANT"></a>FLOW_INPUT_VARIANT| Flow variant a stage reads the previous stage's result from, the .odb and the .sdc beside it. Defaults to FLOW_VARIANT. A variant forked off another sets it to that variant for the first stage it runs, then leaves it at the default: the shared stages run once, and the fork writes only its own results. A stage's later steps read the stage's own results. A stage stops when its input is in both variants. With AUTO_MEMORIES=1, AUTO_MEMORIES_DIR names the memories of the variant that synthesised them, for every stage the fork runs.| |
+| <a name="FLOW_TYPE"></a>FLOW_TYPE| Selects the flow a design runs. Unset, the design gets the RTL-to-GDS flow. Set to `3d`, it gets the 3D hybrid bonding yield flow of `flow/scripts/3d.mk` instead, which has steps of its own and reads only the variables listed for those steps. See docs/user/ThreeDFlow.md.| |
 | <a name="FLOW_VARIANT"></a>FLOW_VARIANT| Flow variant to use, used in the flow variant directory name.| base|
 | <a name="FOOTPRINT"></a>FOOTPRINT| Custom footprint definition file for ICeWall-based floorplan initialization. Mutually exclusive with FLOORPLAN_DEF or DIE_AREA/CORE_AREA or CORE_UTILIZATION.| |
 | <a name="FOOTPRINT_TCL"></a>FOOTPRINT_TCL| Specifies a Tcl script with custom footprint-related commands for floorplan setup.| |
@@ -209,6 +212,8 @@ configuration file.
 | <a name="MIN_ROUTING_LAYER"></a>MIN_ROUTING_LAYER| The lowest metal layer name to be used in routing.| |
 | <a name="NEG_CLKGATE_AND_PORTS"></a>NEG_CLKGATE_AND_PORTS| Specifies the active low enable clock gating cell and port names when used in conjunction with the INFER_CLKGATES variable. Format is "cell_name enable_port:master_clock:gated_clock"| |
 | <a name="NUM_CORES"></a>NUM_CORES| Passed to `openroad -threads $(NUM_CORES)`, defaults to numbers of cores in system as determined by system specific code in Makefile, `nproc` is tried first. OpenROAD does not limit itself to this number of cores across OpenROAD running instances, which can lead to overprovisioning in contexts such as bazel-orfs where there could be many routing, or place jobs running at the same time.| |
+| <a name="NUM_DIE_STACKS"></a>NUM_DIE_STACKS| 3D flow, YAP_FLOW `D2W`: the number of die stacks the Monte Carlo simulation samples. `prepare` writes it to `NUM_DIE_STACKS` in its copy of YAP_CONFIG.| 1000|
+| <a name="NUM_WAFERS"></a>NUM_WAFERS| 3D flow, YAP_FLOW `W2W`: the number of wafer stacks the Monte Carlo simulation samples. `prepare` writes it to `NUM_WAFER_STACKS` in its copy of YAP_CONFIG.| 1|
 | <a name="OPENROAD_HIERARCHICAL"></a>OPENROAD_HIERARCHICAL| Feature toggle to enable to run OpenROAD in hierarchical mode, otherwise considered flat. Will eventually be the default and this option will be retired.| 0|
 | <a name="OPT_POST_GRT_WNS"></a>OPT_POST_GRT_WNS| Optimize WNS after global routing by additional repair_timing that uses VT swap and wire rerouting only to minimize placement and routing disturbance| 1|
 | <a name="OR_K"></a>OR_K| Passed as -or_k to detailed routing.| |
@@ -309,6 +314,8 @@ configuration file.
 | <a name="SKIP_REPORT_METRICS"></a>SKIP_REPORT_METRICS| If set to 1, then metrics, report_metrics does nothing. Useful to speed up builds.| 0|
 | <a name="SKIP_VT_SWAP"></a>SKIP_VT_SWAP| Do not perform VT swap to improve QoR (default: do VT swap).| 0|
 | <a name="SLEW_MARGIN"></a>SLEW_MARGIN| Specifies a slew margin when fixing max slew violations. This option allows you to overfix.| |
+| <a name="STACK_CONFIG"></a>STACK_CONFIG| 3D flow: the `.3dbx` file that describes the chiplet stack. OpenROAD reads it in `check_3dblox` and `prepare` stages it for YAP.| |
+| <a name="STACK_EXTRA_FILES"></a>STACK_EXTRA_FILES| 3D flow: the files CHIPLET_DEFS names that only OpenROAD reads: the bump map of the other side of each interface (the `*_To_*.bmap` files) and the LEF. OpenROAD finds them next to CHIPLET_DEFS; they are listed here so that a change to one of them reruns `check_3dblox`.| |
 | <a name="SWAP_ARITH_OPERATORS"></a>SWAP_ARITH_OPERATORS| Improve timing QoR by swapping ALU and MULT arithmetic operators.| 0|
 | <a name="SYNTH_ARGS"></a>SYNTH_ARGS| Optional synthesis variables for yosys.| |
 | <a name="SYNTH_BLACKBOXES"></a>SYNTH_BLACKBOXES| List of cells treated as a black box by Yosys. With Bazel, this can be used to run synthesis in parallel for the large modules of the design. Non-existant modules are ignored silently, useful when listing modules statically, even if modules come and go dynamically.| |
@@ -341,6 +348,7 @@ configuration file.
 | <a name="TAPCELL_TCL"></a>TAPCELL_TCL| Path to Endcap and Welltie cells file.| |
 | <a name="TAP_CELL_NAME"></a>TAP_CELL_NAME| Name of the cell to use in tap cell insertion.| |
 | <a name="TECH_LEF"></a>TECH_LEF| A technology LEF file of the PDK that includes all relevant information regarding metal layers, vias, and spacing requirements.| |
+| <a name="THREEDBF_FILES"></a>THREEDBF_FILES| 3D flow: the `.3dbf` files of the chiplets. `prepare` stages them for YAP, the only tool that reads them.| |
 | <a name="TIEHI_CELL_AND_PORT"></a>TIEHI_CELL_AND_PORT| Tie high cells used in Yosys synthesis to replace a logical 1 in the Netlist.| |
 | <a name="TIELO_CELL_AND_PORT"></a>TIELO_CELL_AND_PORT| Tie low cells used in Yosys synthesis to replace a logical 0 in the Netlist.| |
 | <a name="TIE_SEPARATION"></a>TIE_SEPARATION| Distance separating tie high/low instances from the load.| 0|
@@ -357,6 +365,11 @@ configuration file.
 | <a name="WIRE_LOAD_MODEL"></a>WIRE_LOAD_MODEL| Name of a Liberty wire_load group applied with set_wire_load_model whenever open.tcl reads timing. OpenSTA applies a wire-load model only to nets without parasitics, so it gives wire delay to timing read before placement and leaves placed and routed timing unaffected. An unknown name is an error. Empty, the default, applies none. A platform whose libraries define no wire_load group can supply one in a Liberty file listed in ADDITIONAL_LIBS.| |
 | <a name="WRITE_ODB_AND_SDC_EACH_STAGE"></a>WRITE_ODB_AND_SDC_EACH_STAGE| Save out .sdc and .odb file after each stage, useful to disable when using a single OpenROAD instance to run all stages of the flow.| 1|
 | <a name="WRITE_ON_FAILURE"></a>WRITE_ON_FAILURE| If set to 1, a step that fails writes the design as it was at the failure to $RESULTS_DIR/<step>-failed.odb and .sdc, then fails with the original error. `make web_<step>-failed.odb` opens it, e.g. `make web_3_3_place_gp-failed.odb`. Set to 0 where writing a large design on failure costs too much time or disk.| 1|
+| <a name="YAP_ASSIGN_BUMP_NAMES_ARGS"></a>YAP_ASSIGN_BUMP_NAMES_ARGS| 3D flow: arguments to YAP's `D2W/utils/assign_bump_names.py`, for `.bmap` files that have `-` in place of every port and net name. When set, `prepare` names the bumps in its copies of BMAP_FILES by these ratios, for example `--critical-ratio 0.30 --redundant-ratio 0 --pg-ratio 0.50 --dummy-ratio 0.20`. Empty, the names in the `.bmap` files are used as they are.| |
+| <a name="YAP_CONFIG"></a>YAP_CONFIG| 3D flow: the YAP `.yaml` file with the simulation parameters. `prepare` copies it and sets the output directory and the sample count in the copy; the original is never modified. With YAP_FLOW set to `D2W`, its file name is part of the names of the files YAP writes.| |
+| <a name="YAP_CRITICALITY_PROFILE"></a>YAP_CRITICALITY_PROFILE| 3D flow, YAP_FLOW `D2W`: the criticality profile. With `default`, a replicated net tolerates all but one of its bumps failing from ESD or mechanical stress. With `esd_strict`, a replicated signal net tolerates no ESD failure. See `D2W/utils/generate_criticality.py` in YAP.| default|
+| <a name="YAP_FLOW"></a>YAP_FLOW| 3D flow: the YAP simulator a design runs through. `W2W` is wafer-to-wafer, whole wafers bonded to each other. `D2W` is die-to-wafer, individual dies placed onto a base wafer or substrate.| W2W|
+| <a name="YAP_MODE"></a>YAP_MODE| 3D flow: the section of YAP_CONFIG that `yap_simulate` runs. Unset, it is `w2w_simulation` when YAP_FLOW is `W2W` and `d2w_simulation` when it is `D2W`.| |
 | <a name="YOSYS_FLAGS"></a>YOSYS_FLAGS| Flags to pass to yosys.| -v 3|
 ## synth variables
 
@@ -696,10 +709,47 @@ configuration file.
 - [WRITE_ODB_AND_SDC_EACH_STAGE](#WRITE_ODB_AND_SDC_EACH_STAGE)
 - [WRITE_ON_FAILURE](#WRITE_ON_FAILURE)
 
+## check_3dblox variables
+
+- [BMAP_FILES](#BMAP_FILES)
+- [CHIPLET_DEFS](#CHIPLET_DEFS)
+- [STACK_CONFIG](#STACK_CONFIG)
+- [STACK_EXTRA_FILES](#STACK_EXTRA_FILES)
+
 ## generate_abstract variables
 
 - [ABSTRACT_SOURCE](#ABSTRACT_SOURCE)
 - [SKIP_DETAILED_ROUTE](#SKIP_DETAILED_ROUTE)
+
+## generate_criticality variables
+
+- [YAP_CRITICALITY_PROFILE](#YAP_CRITICALITY_PROFILE)
+- [YAP_FLOW](#YAP_FLOW)
+
+## generate_risk_map variables
+
+- [YAP_CONFIG](#YAP_CONFIG)
+- [YAP_CRITICALITY_PROFILE](#YAP_CRITICALITY_PROFILE)
+- [YAP_FLOW](#YAP_FLOW)
+
+## prepare variables
+
+- [BMAP_FILES](#BMAP_FILES)
+- [CHIPLET_DEFS](#CHIPLET_DEFS)
+- [NUM_DIE_STACKS](#NUM_DIE_STACKS)
+- [NUM_WAFERS](#NUM_WAFERS)
+- [STACK_CONFIG](#STACK_CONFIG)
+- [THREEDBF_FILES](#THREEDBF_FILES)
+- [YAP_ASSIGN_BUMP_NAMES_ARGS](#YAP_ASSIGN_BUMP_NAMES_ARGS)
+- [YAP_CONFIG](#YAP_CONFIG)
+- [YAP_FLOW](#YAP_FLOW)
+
+## yap_simulate variables
+
+- [YAP_CONFIG](#YAP_CONFIG)
+- [YAP_CRITICALITY_PROFILE](#YAP_CRITICALITY_PROFILE)
+- [YAP_FLOW](#YAP_FLOW)
+- [YAP_MODE](#YAP_MODE)
 
 ## Uncategorized variables
 
@@ -719,6 +769,7 @@ configuration file.
 - [DONT_USE_CELLS](#DONT_USE_CELLS)
 - [FASTROUTE_TCL](#FASTROUTE_TCL)
 - [FILL_CONFIG](#FILL_CONFIG)
+- [FLOW_TYPE](#FLOW_TYPE)
 - [FLOW_VARIANT](#FLOW_VARIANT)
 - [GDS_FILES](#GDS_FILES)
 - [GUI_TIMING](#GUI_TIMING)

@@ -4,7 +4,7 @@ A Makefile-driven flow for 3D hybrid bonding yield analysis. It combines
 OpenROAD for 3D stack validation with [YAP](https://github.com/The-OpenROAD-Project/YAP)
 (Yield Analysis Platform) for wafer-to-wafer (W2W) or die-to-wafer (D2W) hybrid
 bonding yield simulation, and visualizes per-pad risk heatmaps in the OpenROAD
-GUI.
+web viewer.
 
 This flow shares the ORFS directory layout and `make` entry point with the
 RTL-to-GDS flow, but nothing else: there is no platform, no synthesis and no
@@ -32,13 +32,20 @@ with `git submodule update --init --recursive`. Its Python requirements are not
 installed by default, since the RTL-to-GDS flow has no use for them:
 
 ```bash
-./build_openroad.sh --3d
+./build_openroad.sh --local --3d
 ```
 
-This is additive - it does everything a normal `./build_openroad.sh` does, plus
-installing `tools/YAP/requirements.txt` into a venv at `tools/install/yap-venv`
-The flow uses that venv's Python by default; set `PYTHON_EXE` to use
-another interpreter.
+This is additive - it does everything a normal `./build_openroad.sh --local`
+does, plus installing `tools/YAP/requirements.txt` into a venv at
+`tools/install/yap-venv`. YAP gets a venv of its own because it pins versions
+of numpy and pandas that differ from the ones ORFS's own Python has. The flow
+runs YAP with that venv's Python whenever the venv exists, whatever
+`PYTHON_EXE` is set to. Without the venv, `PYTHON_EXE` has to provide YAP's
+requirements itself.
+
+The 3D flow needs a local build for now. `./build_openroad.sh` without
+`--local` builds a Docker image when Docker is installed, and that image does
+not have YAP's requirements.
 
 `YAP_HOME` defaults to `tools/YAP` and can be pointed at a YAP checkout
 elsewhere.
@@ -60,7 +67,7 @@ One design ships with the flow:
 
 | Design | Stack | Simulator | Inputs |
 | --- | --- | --- | --- |
-| `design_2` | Four `Compute_Large` chiplets side by side on an organic substrate, four interfaces at the same z | D2W | Next to `config.mk`, in the design directory |
+| `design_2` | Four `Compute_Large` chiplets side by side on an organic substrate, four interfaces at the same z | D2W | Next to `config.mk`, in the design directory; `README.md` there gives their source and licenses |
 
 | Step | Target | Description | Output |
 | --- | --- | --- | --- |
@@ -159,15 +166,23 @@ own output. The design directory is never written to.
 
 ## Failure mechanisms
 
-YAP models five failure mechanisms per bonding interface:
+YAP writes six fail maps per bonding interface, and `generate_risk_map` turns
+each into a risk CSV:
 
-| Mechanism | Description |
-| --- | --- |
-| `overlay` | Random and systematic pad misalignment |
-| `particle` | Particle contamination defects |
-| `mechanical` | Wafer warpage and peeling stress |
-| `ESD` | Electrostatic discharge at tilt/dish conditions |
-| `overall` | Any of the above |
+| Map | Description | Counted in the yield |
+| --- | --- | --- |
+| `overlay` | Random and systematic pad misalignment | Yes |
+| `particle` | Particle contamination defects | Yes |
+| `mechanical` | Wafer warpage and peeling stress | Yes |
+| `ESD` | Electrostatic discharge at tilt/dish conditions | No |
+| `warpage` | Warpage of the finished stack | No |
+| `overall` | Any of the mechanisms that are counted | |
+
+The YAP commit that `tools/YAP` pins leaves ESD and final warpage out of the
+yield for now (`DISABLED_YIELD_MECHANISMS` in its `yield_mechanism_policy.py`).
+It still writes their maps, so the `ESD` and `warpage` CSVs are there and hold
+zero for every pad. Warpage is still sampled as an input to the overlay error.
+The log of `yap_simulate` names the mechanisms that are active.
 
 `view_heatmaps` loads the `overall` maps.
 
@@ -206,9 +221,14 @@ export STACK_CONFIG     = $(DESIGN_DIR)/generated_stack_config.3dbx
 export CHIPLET_DEFS     = $(DESIGN_DIR)/generated_chiplet_definitions.3dbv
 export BMAP_FILES       = $(DESIGN_DIR)/Interface_A_From_B.bmap \
                           $(DESIGN_DIR)/Interface_B_From_A.bmap
+export STACK_EXTRA_FILES = $(DESIGN_DIR)/B_To_Interface_A.bmap \
+                           $(DESIGN_DIR)/A_To_Interface_B.bmap \
+                           $(DESIGN_DIR)/tech.lef
 export THREEDBF_FILES   = $(DESIGN_DIR)/ChipletA.3dbf \
                           $(DESIGN_DIR)/ChipletB.3dbf
 ```
+
+The variables are described in [FlowVariables](./FlowVariables.md).
 
 Every input is named by its full path, so the files can live next to
 `config.mk` (`$(DESIGN_DIR)`, as above and as `designs/3d/design_2` does) or
@@ -217,6 +237,12 @@ inside a YAP checkout (e.g. `$(YAP_HOME)/W2W/input/<design>`).
 Only list the `*_From_*.bmap` files in `BMAP_FILES` that YAP should simulate.
 `generate_criticality` globs for that pattern in its own staging directory,
 so a `*_To_*.bmap` that is not staged is simply not simulated.
+
+`check_3dblox` reads more than the `.3dbx`: OpenROAD opens the `.3dbv` it
+includes and every file the `.3dbv` names, which are the bump maps of both
+sides of each interface and the LEF. It finds them next to the `.3dbv`. List
+the ones that are not in `BMAP_FILES` in `STACK_EXTRA_FILES`, so that a change
+to one of them reruns the step. The `.3dbf` files are read by YAP only.
 
 `<design>.yaml` holds the YAP simulation parameters: wafer geometry, material
 properties, misalignment distributions and so on. Use an existing design's YAML

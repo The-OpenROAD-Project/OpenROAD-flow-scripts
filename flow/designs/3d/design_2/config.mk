@@ -18,6 +18,12 @@ export BMAP_FILES       = $(DESIGN_DIR)/Compute_Large_0_From_Substrate_Organic.b
                           $(DESIGN_DIR)/Compute_Large_2_From_Substrate_Organic.bmap \
                           $(DESIGN_DIR)/Compute_Large_3_From_Substrate_Organic.bmap
 
+export STACK_EXTRA_FILES = $(DESIGN_DIR)/Substrate_Organic_To_Compute_Large_0.bmap \
+                           $(DESIGN_DIR)/Substrate_Organic_To_Compute_Large_1.bmap \
+                           $(DESIGN_DIR)/Substrate_Organic_To_Compute_Large_2.bmap \
+                           $(DESIGN_DIR)/Substrate_Organic_To_Compute_Large_3.bmap \
+                           $(DESIGN_DIR)/lef_file.lef
+
 export THREEDBF_FILES   = $(DESIGN_DIR)/Compute_Large_0.3dbf \
                           $(DESIGN_DIR)/Compute_Large_1.3dbf \
                           $(DESIGN_DIR)/Compute_Large_2.3dbf \

@@ -1,3 +1,15 @@
+# This file is a copy of D2W/configs/GOLDEN.yaml from YAP, the yield modeling
+# and simulation tool of the UCLA NanoCAD Laboratory
+# (https://github.com/nanocad-lab/YAP), taken from the commit that tools/YAP
+# pins. It is here, rather than read from tools/YAP, as an example of the
+# configuration a 3D design provides.
+#
+# Copyright 2025 UCLA NanoCAD Laboratory
+# Licensed under the Apache License, Version 2.0; see LICENSE.YAP in this
+# directory.
+#
+# Changes from the original: this notice.
+
 #### ==================================================================== ####
 #### Simulation parameters for Die-to-Wafer (W2W) hybrid bonding simulation.
 #### ==================================================================== ####

@@ -1,12 +1,15 @@
-# Without this the server still comes up, just with no heat maps, and the error
-# scrolls past above the URL - which reads as "the heatmaps are broken" rather
-# than "this binary does not have the feature".
+# Without this the viewer comes up with no heat maps and an "invalid command
+# name" for every map, which reads as "the heatmaps are broken" rather than
+# "this binary does not have the feature".
 if { [llength [info commands web_load_chiplet_heatmap]] == 0 } {
-  puts stderr "\[ERROR\] This OpenROAD build has no 'web_load_chiplet_heatmap'."
-  puts stderr "        Check the version banner above against the commit you expect."
-  puts stderr "        Note that build_openroad.sh runs 'git submodule update' unless"
-  puts stderr "        given --no_init, which resets tools/OpenROAD to the pinned commit."
-  exit 1
+  # puts goes through the logger, so these lines also reach the log of the web
+  # viewer. The trace of the error below is printed in the terminal only.
+  puts "\[ERROR\] This OpenROAD build has no 'web_load_chiplet_heatmap'."
+  puts "        No heat maps are loaded."
+  puts "        Check the version banner above against the commit you expect."
+  puts "        Note that build_openroad.sh runs 'git submodule update' unless"
+  puts "        given --no_init, which resets tools/OpenROAD to the pinned commit."
+  error "web_load_chiplet_heatmap is not available in this OpenROAD build"
 }
 
 read_db $env(DB_PATH)

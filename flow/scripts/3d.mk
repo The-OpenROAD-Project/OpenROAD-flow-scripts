@@ -8,7 +8,7 @@
 # The flow drives OpenROAD for 3D stack validation and YAP (tools/YAP) for
 # wafer-to-wafer (W2W) or die-to-wafer (D2W) hybrid bonding yield simulation,
 # selected per design with YAP_FLOW, then renders the resulting
-# per-pad risk maps as heatmaps in the OpenROAD GUI.
+# per-pad risk maps as heatmaps in the OpenROAD web viewer.
 #
 # See docs/user/ThreeDFlow.md.
 # ==============================================================================
@@ -58,12 +58,20 @@ SUB_MAKE := $(MAKE) --no-print-directory \
 #
 # HERE BE DRAGONS: bare `export VAR`, never `export VAR := $(VAR)`. See the
 # matching comment in variables.mk for why.
-# Prefer the venv that `build_openroad.sh --3d` installs YAP's requirements into.
-YAP_VENV_PYTHON = $(abspath $(FLOW_HOME)/../tools/install/yap-venv/bin/python)
-PYTHON_EXE ?= $(if $(wildcard $(YAP_VENV_PYTHON)),$(YAP_VENV_PYTHON),$(shell command -v python3))
+ifeq ($(origin PYTHON_EXE), undefined)
+  PYTHON_EXE := $(shell command -v python3)
+endif
 export PYTHON_EXE
 
 RUN_CMD = $(PYTHON_EXE) $(FLOW_HOME)/scripts/run_command.py
+
+# The Python that runs YAP and the scripts that read its output. YAP pins
+# versions of numpy and pandas that differ from the ones ORFS's own Python
+# has, so `build_openroad.sh --3d` installs YAP's requirements into a venv of
+# their own, and that venv is used whenever it exists, whatever PYTHON_EXE is.
+# Without the venv, PYTHON_EXE has to provide YAP's requirements itself.
+YAP_VENV_PYTHON = $(abspath $(FLOW_HOME)/../tools/install/yap-venv/bin/python)
+YAP_PYTHON      = $(if $(wildcard $(YAP_VENV_PYTHON)),$(YAP_VENV_PYTHON),$(PYTHON_EXE))
 
 ifneq (${IN_NIX_SHELL},)
   OPENROAD_EXE ?= $(shell command -v openroad)
@@ -124,6 +132,17 @@ endif
 # When set, it renames the staged copies in place; the design inputs are never
 # modified. Left empty, the .bmap names are used as is.
 YAP_ASSIGN_BUMP_NAMES_ARGS ?=
+
+# The files the .3dbv names that only OpenROAD reads: the bump map of the
+# other side of each interface (the *_To_*.bmap files) and the LEF.
+STACK_EXTRA_FILES ?=
+
+# What check_3dblox reads: the .3dbx, the .3dbv it includes, and every file
+# the .3dbv names. OpenROAD finds those next to the .3dbv, so they are not on
+# its command line; they are listed here so that a change to one reruns the
+# step. The .3dbf files are not among them: only YAP reads those.
+CHECK_3DBLOX_INPUTS = $(STACK_CONFIG) $(CHIPLET_DEFS) $(BMAP_FILES) \
+                      $(STACK_EXTRA_FILES)
 
 # Files staged into PREPARE_DIR for the later steps to consume. YAP writes
 # alongside its inputs, so it gets a private copy instead of the design
@@ -191,11 +210,11 @@ all: check_3dblox generate_risk_map
 .PHONY: check_3dblox
 check_3dblox: $(DB_FILE)
 
-$(DB_FILE): $(STACK_CONFIG) $(CHIPLET_DEFS) $(THREEDBF_FILES) | check-openroad
+$(DB_FILE): $(CHECK_3DBLOX_INPUTS) | check-openroad
 	$(SUB_MAKE) do-check_3dblox
 
 .PHONY: do-check_3dblox
-do-check_3dblox: | check-openroad
+do-check_3dblox: check-openroad
 	@mkdir -p $(RESULTS_DIR) $(LOG_DIR)
 	STACK_CONFIG_PATH=$(abspath $(STACK_CONFIG)) \
 	DB_PATH=$(abspath $(DB_FILE)) \
@@ -223,7 +242,7 @@ do-prepare:
 	cp $(THREE_D_INPUTS) $(PREPARE_DIR)/
 ifneq ($(strip $(YAP_ASSIGN_BUMP_NAMES_ARGS)),)
 	$(RUN_CMD) --log $(abspath $(LOG_DIR)/2_assign_bump_names.log) --tee -- \
-		$(PYTHON_EXE) $(ASSIGN_BUMP_NAMES) \
+		$(YAP_PYTHON) $(ASSIGN_BUMP_NAMES) \
 		--files $(addprefix $(abspath $(PREPARE_DIR))/,$(notdir $(BMAP_FILES))) \
 		$(YAP_ASSIGN_BUMP_NAMES_ARGS)
 endif
@@ -259,7 +278,7 @@ do-generate_criticality:
 		fi; \
 		for bmap in "$${bmaps[@]}"; do \
 			echo "Generating $${bmap%.bmap}$(CRITICALITY_SUFFIX)"; \
-			$(PYTHON_EXE) $(GENERATE_CRITICALITY) "$$bmap" --force $(CRITICALITY_ARGS); \
+			$(YAP_PYTHON) $(GENERATE_CRITICALITY) "$$bmap" --force $(CRITICALITY_ARGS); \
 		done'
 	touch $(CRITICALITY_STAMP)
 
@@ -282,7 +301,7 @@ do-yap_simulate:
 	cp -R $(CRITICALITY_DIR)/. $(YAP_DIR)/
 	cd $(YAP_FLOW_DIR) && \
 	$(RUN_CMD) --log $(abspath $(LOG_DIR)/4_yap_simulate.log) --tee -- \
-		$(PYTHON_EXE) simulator_main.py \
+		$(YAP_PYTHON) simulator_main.py \
 		--config $(abspath $(YAP_CONFIG_SIM)) \
 		--mode $(YAP_MODE) \
 		--ds_name $(DESIGN) \
@@ -307,7 +326,7 @@ do-generate_risk_map:
 	rm -rf $(RISK_MAP_DIR)
 	@mkdir -p $(RISK_MAP_DIR)
 	$(RUN_CMD) --log $(abspath $(LOG_DIR)/5_generate_risk_map.log) --tee -- \
-		$(PYTHON_EXE) $(THREE_D_SCRIPTS_DIR)/generate_risk_map.py \
+		$(YAP_PYTHON) $(THREE_D_SCRIPTS_DIR)/generate_risk_map.py \
 		--results_dir $(abspath $(YAP_RESULTS_DIR)) \
 		--objects_dir $(abspath $(YAP_DIR)) \
 		--output_dir $(abspath $(RISK_MAP_DIR)) \
