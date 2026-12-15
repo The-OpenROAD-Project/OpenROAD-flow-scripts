@@ -13,7 +13,7 @@
       type = "git";
       url = "https://github.com/YosysHQ/yosys";
       submodules = true;
-      ref = "refs/tags/v0.71";
+      ref = "refs/tags/v0.72";
     };
   };
   outputs = { self, nixpkgs, flake-utils, openroad, yosys }: flake-utils.lib.eachDefaultSystem (

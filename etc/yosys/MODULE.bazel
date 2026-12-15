@@ -7,7 +7,7 @@ and its slang plugin into tools/install/yosys. See README.md.
 module(name = "orfs-yosys")
 
 # To bump Yosys, change this version.
-bazel_dep(name = "yosys", version = "0.71")
+bazel_dep(name = "yosys", version = "0.72")
 
 # The slang plugin: sv-elab, the SystemVerilog frontend behind read_slang.
 bazel_dep(name = "sv-elab", version = "2026-11-09")
@@ -18,7 +18,6 @@ single_version_override(
     patch_strip = 1,
     patches = [
         "//patches:0001-tcl-library-in-share.patch",
-        "//patches:0002-dfflibmap-rank-cells-by-area-first.patch",
     ],
 )
 

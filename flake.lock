@@ -149,17 +149,17 @@
         "nixpkgs": "nixpkgs_3"
       },
       "locked": {
-        "lastModified": 1794466660,
-        "narHash": "sha256-cwfkSBUUIw/obNyyeHL9pSngsaymzxJZfKan1nDZsq4=",
-        "ref": "refs/tags/v0.71",
-        "rev": "b4c586fd37d0ec61bb38fc1a85fd6a2fde48fcd1",
-        "revCount": 18490,
+        "lastModified": 1797319027,
+        "narHash": "sha256-1iZ+tAE3idGOoNzRQDa4NF0O0azlbmApQvRp5WRtTFU=",
+        "ref": "refs/tags/v0.72",
+        "rev": "fef57373cb4dd79fa27f5f4d1e8e0fcbf8502026",
+        "revCount": 18802,
         "submodules": true,
         "type": "git",
         "url": "https://github.com/YosysHQ/yosys"
       },
       "original": {
-        "ref": "refs/tags/v0.71",
+        "ref": "refs/tags/v0.72",
         "submodules": true,
         "type": "git",
         "url": "https://github.com/YosysHQ/yosys"

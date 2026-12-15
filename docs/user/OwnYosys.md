@@ -9,7 +9,7 @@ frontend.
 
 - A Yosys install: `bin/yosys`, with `bin/yosys-abc` and `share/yosys`
   next to it, as `cmake --install` lays them out.
-- The Yosys version that `etc/yosys/MODULE.bazel` pins (0.71 or newer).
+- The Yosys version that `etc/yosys/MODULE.bazel` pins (0.72 or newer).
   The flow scripts are tested with that version only.
 - `YOSYS_EXE` is a command line, so a wrapper can come first, as in
   `YOSYS_EXE="valgrind /opt/yosys/bin/yosys"`.
