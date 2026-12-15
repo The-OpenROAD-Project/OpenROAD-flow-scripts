@@ -2,12 +2,12 @@ source $::env(SCRIPTS_DIR)/load.tcl
 erase_non_stage_variables place
 
 if { !$::env(GPL_PLACE_IOS) && ![pins_fixed_in_floorplan] } {
-  load_design 3_1_place_gp_skip_io.odb 2_floorplan.sdc
+  load_design 3_1_place_gp_skip_io.odb
   source_step_tcl PRE IO_PLACEMENT
   log_cmd place_pins \
     -hor_layers $::env(IO_PLACER_H) \
     -ver_layers $::env(IO_PLACER_V) \
-    {*}[env_var_or_empty PLACE_PINS_ARGS]
+    {*}$::env(PLACE_PINS_ARGS)
   report_design_area
 
   orfs_write_db $::env(RESULTS_DIR)/3_2_place_iop.odb

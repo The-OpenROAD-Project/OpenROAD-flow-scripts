@@ -64,6 +64,7 @@ export MACRO_WRAPPERS = $(PLATFORM_DIR)/bp/wrappers/wrappers.tcl
 export PDN_TCL = $(PLATFORM_DIR)/cfg/pdn_grid_strategy_13m_9T.top.tcl
 
 export RTLMP_MIN_CHANNEL_SIZE = 10 10
+export RTLMP_PIN_AWARE_CHANNELS = 0
 
 export OPT_POST_GRT_WNS = 0
 

@@ -32,7 +32,7 @@ proc get_dfflegalize_args { file_path } {
 }
 
 source $::env(SCRIPTS_DIR)/synth_preamble.tcl
-if { [env_var_exists_and_non_empty SYNTH_CHECKPOINT] } {
+if { $::env(SYNTH_CHECKPOINT) ne "" } {
   read_checkpoint $::env(SYNTH_CHECKPOINT)
 } else {
   read_checkpoint $::env(RESULTS_DIR)/1_1_yosys_canonicalize.rtlil
@@ -58,10 +58,23 @@ if { [env_var_exists_and_non_empty SYNTH_CHECKPOINT] } {
 #     the checkpoint.  In synth_preamble.tcl a single design is being
 #     synthesised, so an unknown name is almost certainly a user typo and
 #     should fail loudly — `blackbox $m` without `catch` is intentional.
-if { [env_var_exists_and_non_empty SYNTH_BLACKBOXES] } {
-  foreach m $::env(SYNTH_BLACKBOXES) {
-    catch { blackbox $m }
+#
+# An orchestrator with thousands of kept modules gives the list in a file
+# instead, SYNTH_BLACKBOXES_FILE, one name per line: Linux caps one
+# environment string at 128 KiB, and 2,250 names are 206 KB.
+set synth_blackboxes [env_var_or_empty SYNTH_BLACKBOXES]
+if { $::env(SYNTH_BLACKBOXES_FILE) ne "" } {
+  set fid [open $::env(SYNTH_BLACKBOXES_FILE) r]
+  while { [gets $fid line] >= 0 } {
+    set m [string trim $line]
+    if { $m ne "" } {
+      lappend synth_blackboxes $m
+    }
   }
+  close $fid
+}
+foreach m $synth_blackboxes {
+  catch { blackbox $m }
 }
 
 hierarchy -check -top $::env(DESIGN_NAME)
@@ -88,35 +101,42 @@ if { [env_var_exists_and_non_empty SYNTH_KEEP_MODULES] } {
     # `-module <name>` would error if the module doesn't exist, which
     # is why we use bare patterns instead.
     select "$module" "$module\\\$*"
+    # In a partition (SYNTH_CHECKPOINT set) a kept module of another
+    # partition is not in this partition's checkpoint: the selection is
+    # empty and setattr below marks nothing.
+    if {
+      $::env(SYNTH_CHECKPOINT) eq ""
+      && [string trim [tee -q -s result.string select -list]] eq ""
+    } {
+      error "SYNTH_KEEP_MODULES: no module $module in the design"
+    }
     setattr -mod -set keep_hierarchy 1
     select -clear
   }
 }
 
-if { [env_var_exists_and_non_empty SYNTH_HIER_SEPARATOR] } {
-  scratchpad -set flatten.separator $::env(SYNTH_HIER_SEPARATOR)
-}
+scratchpad -set flatten.separator $::env(SYNTH_HIER_SEPARATOR)
 
-set synth_full_args [env_var_or_empty SYNTH_ARGS]
-if { [env_var_exists_and_non_empty SYNTH_OPERATIONS_ARGS] } {
+set synth_full_args $::env(SYNTH_ARGS)
+if { $::env(SYNTH_OPERATIONS_ARGS) ne "" } {
   set synth_full_args [concat $synth_full_args $::env(SYNTH_OPERATIONS_ARGS)]
 } else {
   set synth_full_args [concat $synth_full_args \
     "-extra-map $::env(FLOW_HOME)/platforms/common/lcu_kogge_stone.v"]
 }
-if { [env_var_equals SYNTH_OPT_HIER 1] } {
+if { $::env(SYNTH_OPT_HIER) } {
   set synth_full_args [concat $synth_full_args -hieropt]
 }
 
 if {
-  [env_var_exists_and_non_empty SYNTH_CHECKPOINT] &&
+  $::env(SYNTH_CHECKPOINT) ne "" &&
   $::env(SYNTH_SKIP_KEEP)
 } {
   # Partition mode where the checkpoint is still canonical RTLIL (the keep
   # decision for this partition is driven externally). Run the full
   # coarse+fine synthesis, flattened.
   synth -flatten -run :fine {*}$synth_full_args
-} elseif { [env_var_exists_and_non_empty SYNTH_CHECKPOINT] } {
+} elseif { $::env(SYNTH_CHECKPOINT) ne "" } {
   # Partition mode where the checkpoint already holds coarse synth +
   # keep_hierarchy output. Just flatten and continue from coarse.
   synth -flatten -run coarse:fine {*}$synth_full_args
@@ -128,72 +148,77 @@ if {
   # defer flattening until we have decided what hierarchy to keep
   synth -run :fine
 
-  if { [env_var_exists_and_non_empty SYNTH_MINIMUM_KEEP_SIZE] } {
-    set ungroup_threshold $::env(SYNTH_MINIMUM_KEEP_SIZE)
-    puts "Keep modules above estimated size of
+  set ungroup_threshold $::env(SYNTH_MINIMUM_KEEP_SIZE)
+  puts "Keep modules above estimated size of
       $ungroup_threshold gate equivalents"
 
-    convert_liberty_areas
-    keep_hierarchy -min_cost $ungroup_threshold
-  } else {
-    keep_hierarchy
-  }
+  convert_liberty_areas
+  keep_hierarchy -min_cost $ungroup_threshold
 
   # Re-run coarse-level script, this time do pass -flatten
   synth -flatten -run coarse:fine {*}$synth_full_args
 }
 
 # Resolve internal tristates left by the slang frontend ---
-if { [env_var_equals SYNTH_HDL_FRONTEND slang] } {
+if { $::env(SYNTH_HDL_FRONTEND) eq "slang" } {
   tribuf -logic
   opt_clean
 }
 
+# Fail early if this synthesis run is doomed
+set mocked [synth_memory_max_bits $::env(SYNTH_MEMORY_MAX_BITS) \
+  $::env(SYNTH_MOCK_LARGE_MEMORIES) $::env(SYNTH_KEEP_MOCKED_MEMORIES)]
 if { $::env(SYNTH_MOCK_LARGE_MEMORIES) } {
-  memory_collect
-  set select [tee -q -s result.string select -list t:\$mem_v2]
   set report_file [open $::env(REPORTS_DIR)/synth_mocked_memories.txt "w"]
-  foreach path [split [string trim $select] "\n"] {
-    set index [string first "/" $path]
-    set module [string range $path 0 [expr { $index - 1 }]]
-    set instance [string range $path [expr { $index + 1 }] end]
-
-    set width [rtlil::get_param -uint $module $instance WIDTH]
-    set size [rtlil::get_param -uint $module $instance SIZE]
-    set nbits [expr $width * $size]
-    puts "Memory $path has dimensions $size x $width = $nbits"
-    if { $nbits > $::env(SYNTH_MEMORY_MAX_BITS) } {
-      rtlil::set_param -uint $module $instance SIZE 1
-      puts "Shrunk memory $path from $size rows to 1"
-      puts -nonewline $report_file "$module:\n  width: $width\n  size: $size\n"
-      if { $::env(SYNTH_KEEP_MOCKED_MEMORIES) } {
-        select -module $module
-        setattr -mod -set keep_hierarchy 1
-        select -clear
-      }
-    }
+  foreach memory $mocked {
+    lassign $memory module width size
+    puts -nonewline $report_file "$module:\n  width: $width\n  size: $size\n"
   }
   close $report_file
 }
 
-json -o $::env(RESULTS_DIR)/mem.json
-# Run report and check here so as to fail early if this synthesis run is doomed
-exec -- $::env(PYTHON_EXE) $::env(SCRIPTS_DIR)/mem_dump.py \
-  --max-bits $::env(SYNTH_MEMORY_MAX_BITS) $::env(RESULTS_DIR)/mem.json
+# A yosys backend sorts the design by name before it writes, and the passes
+# below depend on that order; json -o mem.json did it here. The sort stays,
+# the file goes: dropping the sort changes results and is its own change.
+write_json /dev/null
 
-if { [env_var_exists_and_non_empty SYNTH_RETIME_MODULES] } {
-  select {*}$::env(SYNTH_RETIME_MODULES)
-  opt -fast -full
-  memory_map
-  opt -full
-  techmap
-  abc -dff -script $::env(SCRIPTS_DIR)/abc_retime.script
-  select -clear
+if { $::env(SYNTH_RETIME_MODULES) ne "" } {
+  # Each entry is a glob over the modules flattening left: the top and the
+  # kept modules. In a partition (SYNTH_CHECKPOINT set) a module of another
+  # partition is not in this partition's checkpoint, so there an entry
+  # that matches nothing is skipped, as for SYNTH_KEEP_MODULES above.
+  set modules [split [string trim [tee -q -s result.string select -list-mod *]] "\n"]
+  set retime [list]
+  set unmatched [list]
+  foreach pattern $::env(SYNTH_RETIME_MODULES) {
+    if { [lsearch -glob $modules $pattern] >= 0 } {
+      lappend retime $pattern
+    } else {
+      lappend unmatched $pattern
+    }
+  }
+  if {
+    [llength $unmatched] > 0
+    && $::env(SYNTH_CHECKPOINT) eq ""
+  } {
+    error "SYNTH_RETIME_MODULES: no module left after flattening (the top\
+      and the kept modules) matches [join $unmatched {, }]; the slang\
+      frontend names a kept module Name\$<path>, matched by Name*"
+  }
+  if { [llength $retime] > 0 } {
+    select {*}$retime
+    opt -fast -full
+    memory_map
+    opt -full
+    techmap
+    abc -dff -script $::env(SCRIPTS_DIR)/abc_retime.script
+    select -clear
+  }
 }
 
 if {
-  [env_var_equals SYNTH_WRAPPED_OPERATORS 1] ||
-  [env_var_equals SWAP_ARITH_OPERATORS 1]
+  $::env(SYNTH_WRAPPED_OPERATORS) ||
+  $::env(SWAP_ARITH_OPERATORS)
 } {
   log_cmd source $::env(SCRIPTS_DIR)/synth_wrap_operators.tcl
 } else {
@@ -214,12 +239,12 @@ opt -purge
 
 # Technology mapping of adders
 if {
-  [env_var_exists_and_non_empty ADDER_MAP_FILE] &&
+  $::env(ADDER_MAP_FILE) ne "" &&
   (
-    (![env_var_equals SYNTH_WRAPPED_OPERATORS 1] &&
-      ![env_var_equals SWAP_ARITH_OPERATORS 1]) ||
-    (([env_var_equals SYNTH_WRAPPED_OPERATORS 1] ||
-        [env_var_equals SWAP_ARITH_OPERATORS 1]) &&
+    (!$::env(SYNTH_WRAPPED_OPERATORS) &&
+      !$::env(SWAP_ARITH_OPERATORS)) ||
+    (($::env(SYNTH_WRAPPED_OPERATORS) ||
+        $::env(SWAP_ARITH_OPERATORS)) &&
       ![design_has_extracted_operators])
   )
 } {
@@ -233,7 +258,7 @@ if {
 }
 
 # Technology mapping of latches
-if { [env_var_exists_and_non_empty LATCH_MAP_FILE] } {
+if { $::env(LATCH_MAP_FILE) ne "" } {
   # Legalize async set/reset latches into the latches this map file provides
   # (soft-logic emulation); the trailing selection keeps dfflegalize off FFs.
   dfflegalize {*}[get_dfflegalize_args $::env(LATCH_MAP_FILE)] {t:$_DLATCH_*}
@@ -241,17 +266,17 @@ if { [env_var_exists_and_non_empty LATCH_MAP_FILE] } {
 }
 
 # Clock gate inference.
-if { [env_var_equals INFER_CLKGATES 1] } {
+if { $::env(INFER_CLKGATES) } {
   set clkgate_args {}
   if {
-    [env_var_exists_and_non_empty POS_CLKGATE_AND_PORTS] ||
-    [env_var_exists_and_non_empty NEG_CLKGATE_AND_PORTS]
+    $::env(POS_CLKGATE_AND_PORTS) ne "" ||
+    $::env(NEG_CLKGATE_AND_PORTS) ne ""
   } {
-    if { [env_var_exists_and_non_empty POS_CLKGATE_AND_PORTS] } {
+    if { $::env(POS_CLKGATE_AND_PORTS) ne "" } {
       lappend clkgate_args "-pos"
       lappend clkgate_args {*}$::env(POS_CLKGATE_AND_PORTS)
     }
-    if { [env_var_exists_and_non_empty NEG_CLKGATE_AND_PORTS] } {
+    if { $::env(NEG_CLKGATE_AND_PORTS) ne "" } {
       lappend clkgate_args "-neg"
       lappend clkgate_args {*}$::env(NEG_CLKGATE_AND_PORTS)
     }
@@ -259,14 +284,23 @@ if { [env_var_equals INFER_CLKGATES 1] } {
     # Let yosys decide on which clock gating cell to use
     lappend clkgate_args {*}$lib_args
   }
+  if { $::env(INFER_CLKGATES_MIN_NET_SIZE) ne "" } {
+    lappend clkgate_args -min_net_size $::env(INFER_CLKGATES_MIN_NET_SIZE)
+  }
+  if { $::env(INFER_CLKGATES_EXCLUDE) ne "" } {
+    lappend clkgate_args *
+    foreach pattern $::env(INFER_CLKGATES_EXCLUDE) {
+      lappend clkgate_args $pattern %d
+    }
+  }
   log_cmd clockgate {*}$clkgate_args
 }
 
 # Technology mapping of flip-flops
 # dfflibmap only supports one liberty file
-if { [env_var_exists_and_non_empty DFF_LIB_FILE] } {
+if { $::env(DFF_LIB_FILE) ne "" } {
   dfflibmap -liberty $::env(DFF_LIB_FILE) {*}$lib_dont_use_args
-} elseif { [env_var_exists_and_non_empty DFF_MAP_FILE] } {
+} elseif { $::env(DFF_MAP_FILE) ne "" } {
   set legalize_args [get_dfflegalize_args $::env(DFF_MAP_FILE)]
   dfflegalize {*}$legalize_args
   techmap -map $::env(DFF_MAP_FILE)
@@ -279,8 +313,8 @@ opt
 setundef -zero
 
 if {
-  ![env_var_equals SYNTH_WRAPPED_OPERATORS 1] &&
-  ![env_var_equals SWAP_ARITH_OPERATORS 1]
+  !$::env(SYNTH_WRAPPED_OPERATORS) &&
+  !$::env(SWAP_ARITH_OPERATORS)
 } {
   log_cmd abc {*}$abc_args
 } else {
@@ -321,8 +355,8 @@ tee -o $::env(REPORTS_DIR)/synth_stat.txt stat -hierarchy {*}$lib_args
 # check the design is composed exclusively of target cells, and
 # check for other problems
 if {
-  ![env_var_equals SYNTH_WRAPPED_OPERATORS 1] &&
-  ![env_var_equals SWAP_ARITH_OPERATORS 1]
+  !$::env(SYNTH_WRAPPED_OPERATORS) &&
+  !$::env(SWAP_ARITH_OPERATORS)
 } {
   check -assert -mapped
 } else {

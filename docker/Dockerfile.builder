@@ -5,7 +5,7 @@
 # NOTE: don't use this file directly unless you know what you are doing,
 # instead use etc/DockerHelper.sh
 
-ARG fromImage=openroad/flow-ubuntu22.04-dev:latest
+ARG fromImage=openroad/flow-ubuntu26.04-dev:latest
 # Image holding the prebuilt tools/install of every tool except OpenROAD
 # (a build of the orfs-tools target). By default they are built here.
 ARG toolsImage=orfs-tools
@@ -30,12 +30,20 @@ FROM orfs-builder-base AS orfs-tools-builder
 # Exclude install so a local build's output (e.g. tools/install/OpenROAD)
 # cannot leak into the image; the build below starts from an empty install.
 COPY --link --exclude=OpenROAD --exclude=AutoTuner --exclude=install tools tools
+COPY --link etc/kepler-formal etc/kepler-formal
 ARG numThreads=$(nproc)
 ARG verificPath=""
+# Pass the Yosys commit when the copied sources have no usable Git checkout.
+ARG yosysCommit=""
 
 RUN <<EOF
 set -e
 echo "" > tools/yosys/abc/.gitcommit
+if [ -n "${yosysCommit}" ]; then
+    echo "${yosysCommit}" > tools/yosys/.gitcommit
+    # Override the commit even when Yosys can read Git metadata.
+    set -- --yosys-args '-DYOSYS_CHECKOUT_INFO="${yosysCommit}"'
+fi
 if [ -n "${verificPath}" ]; then
     verificArgs="--with-verific ${verificPath}"
 else
@@ -45,7 +53,7 @@ fi
                     --local \
                     --skip_openroad \
                     --threads ${numThreads} \
-                    ${verificArgs}
+                    ${verificArgs} "$@"
 if [ -n "${verificPath}" ]; then
     rm -rf "${verificPath}"
 fi
@@ -73,9 +81,13 @@ FROM orfs-builder-base AS orfs-openroad-builder
 COPY --link --from=tools /OpenROAD-flow-scripts/tools/install tools/install
 COPY --link tools/OpenROAD tools/OpenROAD
 ARG numThreads=$(nproc)
+# The OpenROAD version, e.g. 26Q4-1798-g6932b6296c. Without git metadata,
+# OpenROAD reports "unknown" unless this is set.
+ARG openroadVersion=""
 
 RUN <<EOF
 set -e
+OPENROAD_VERSION="${openroadVersion}" \
 ./build_openroad.sh --no_init \
                     --local \
                     --openroad_only \
@@ -86,10 +98,10 @@ if [ ! -x tools/install/OpenROAD/bin/openroad ]; then
 fi
 EOF
 
-# tools/OpenROAD/src/sta is excluded because it is covered by a separate
+# tools/OpenROAD/openroad/sta is excluded because it is covered by a separate
 # commercial license agreement.
 RUN find /OpenROAD-flow-scripts/tools/OpenROAD \( -name "*LICENSE*" -o -name "*LICENSES*" \) \
-    | grep -v '/OpenROAD/src/sta/' \
+    | grep -v '/OpenROAD/openroad/sta/' \
     | while IFS= read -r f; do \
         rel="${f#/OpenROAD-flow-scripts/tools/}"; \
         mkdir -p "/OpenROAD-flow-scripts/tools/install/licenses/$(dirname "$rel")"; \
@@ -109,6 +121,7 @@ COPY --link flow/util flow/util
 COPY --link flow/scripts flow/scripts
 COPY --link flow/designs flow/designs
 COPY --link tools/AutoTuner tools/AutoTuner
+COPY --link tools/FakeRAM2.0 tools/FakeRAM2.0
 
 COPY --link --from=orfs-openroad-builder /OpenROAD-flow-scripts/tools/install tools/install
 COPY --link \
