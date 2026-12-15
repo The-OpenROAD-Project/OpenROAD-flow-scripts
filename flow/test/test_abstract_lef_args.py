@@ -71,6 +71,8 @@ proc load_design {{ design_file }} {{
 }}
 """
 
+# On top of the defaults in variables.yaml, which the Makefile exports and
+# generate_abstract.tcl reads without guards (CORNERS, CDL_FILES, ...).
 ENV = {
     "KEEP_VARS": "1",
     "DESIGN_NAME": "top",
@@ -103,9 +105,19 @@ def run(script, cwd, env):
     return result.stdout
 
 
-def default_args():
+def defaults():
+    """The defaults the Makefile exports from variables.yaml (defaults.py)."""
     with open(os.path.join(SCRIPTS, "variables.yaml")) as f:
-        return yaml.safe_load(f)["ABSTRACT_LEF_ARGS"]["default"]
+        variables = yaml.safe_load(f)
+    return {
+        name: str(value["default"])
+        for name, value in variables.items()
+        if value.get("default") is not None
+    }
+
+
+def default_args():
+    return defaults()["ABSTRACT_LEF_ARGS"]
 
 
 def obstructions(lef):
@@ -143,14 +155,17 @@ class AbstractLefArgsTest(unittest.TestCase):
         for name, args in [("default", default_args()), ("exact", "-bloat_factor 0")]:
             results = os.path.join(cwd, name)
             os.mkdir(results)
-            env = dict(
-                os.environ,
-                SCRIPTS_DIR=stub,
-                RESULTS_DIR=results,
-                REPORTS_DIR=results,
-                ABSTRACT_LEF_ARGS=args,
+            # The environment wins over the defaults, as with the
+            # Makefile's ?=.
+            env = {
+                **defaults(),
+                **os.environ,
                 **ENV,
-            )
+                "SCRIPTS_DIR": stub,
+                "RESULTS_DIR": results,
+                "REPORTS_DIR": results,
+                "ABSTRACT_LEF_ARGS": args,
+            }
             cls.log[name] = run(
                 os.path.join(SCRIPTS, "generate_abstract.tcl"), cwd, env
             )
