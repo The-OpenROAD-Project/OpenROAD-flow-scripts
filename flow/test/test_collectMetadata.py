@@ -321,6 +321,55 @@ class TestCollectMetadata(unittest.TestCase):
         self.assertEqual(design["logs"]["last_stage"], "finish")
         self.assertTrue(design["logs"]["crashed"])
 
+    def test_formal_check_logs_run_inside_their_step(self):
+        cases = {
+            "cts": [
+                "3_5_place_dp.log",
+                "4_rsz_lec_check.log",
+                "4_rsz_lec.log",
+                "4_1_cts.log",
+            ],
+            "finish": [
+                "6_1_fill.log",
+                "6_final_lec_check.log",
+                "6_final_lec.log",
+                "6_final_sec_check.log",
+                "6_final_sec.log",
+                "6_report.log",
+                "6_merge_macro_mod.log",
+                "6_1_merge.log",
+            ],
+        }
+        for stage, names in cases.items():
+            with self.subTest(stage=stage):
+                log_dir = os.path.join(self.flow, stage)
+                os.makedirs(log_dir)
+                for name in names:
+                    open(os.path.join(log_dir, name), "w").close()
+                self.assertEqual(collectMetadata.stage_logs(log_dir)[0], names[-1])
+                for name in names[:-1]:
+                    self.assertLess(
+                        collectMetadata.log_rank(name),
+                        collectMetadata.log_rank(names[-1]),
+                    )
+
+    def test_crash_after_a_formal_check_is_found(self):
+        cases = [
+            ("4_rsz", "4_1_cts.log"),
+            ("6_final", "6_report.log"),
+        ]
+        for step, enclosing in cases:
+            with self.subTest(enclosing=enclosing):
+                run = Run("asap7", "gcd", step)
+                self.report(run=run)
+                self.log(step + "_lec_check.log", "fine\n", run=run)
+                self.log(step + "_lec.log", "fine\n", run=run)
+                self.log(enclosing, "Signal 11 received\n", run=run)
+                (design,) = [
+                    d for d in self.collect()["designs"] if d["variant"] == step
+                ]
+                self.assertTrue(design["logs"]["crashed"])
+
     def test_unknown_stage_log_follows_the_known_logs_of_its_step(self):
         log_dir = os.path.join(self.flow, "logs")
         os.makedirs(log_dir)

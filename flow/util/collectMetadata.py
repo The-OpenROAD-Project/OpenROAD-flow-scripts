@@ -110,6 +110,14 @@ LOG_RANK = {name + ".log": rank for rank, name in enumerate(LOG_ORDER)}
 # merges after 6_report and before 6_1_merge.
 MACRO_MERGE_LOG = "6_merge_"
 MACRO_MERGE_RANK = LOG_RANK["6_report.log"] + 0.5
+# formal_check.tcl runs kepler-formal inside another step, which goes on
+# running after it: <step>_{lec,sec}.log and kepler-formal's own
+# <step>_{lec,sec}_check.log rank just before the enclosing step's log.
+FORMAL_CHECK_LOG = re.compile(r"^(.*)_(?:lec|sec)(?:_check)?\.log$")
+FORMAL_CHECK_RANK = {
+    "4_rsz": LOG_RANK["4_1_cts.log"] - 0.5,
+    "6_final": LOG_RANK["6_report.log"] - 0.5,
+}
 
 
 def log_rank(name):
@@ -118,6 +126,9 @@ def log_rank(name):
         return LOG_RANK[name]
     if name.startswith(MACRO_MERGE_LOG):
         return MACRO_MERGE_RANK
+    formal = FORMAL_CHECK_LOG.match(name)
+    if formal and formal.group(1) in FORMAL_CHECK_RANK:
+        return FORMAL_CHECK_RANK[formal.group(1)]
     sub = STAGE_LOG.match(name).group(2)
     return len(LOG_RANK) + int(sub or 0)
 
@@ -149,8 +160,9 @@ def stage_logs(log_dir):
     """The run's stage logs, last run first; none when it has no log dir.
 
     Logs flow/Makefile writes follow LOG_ORDER, with the wrapped-macro merge
-    logs between 6_report and 6_1_merge; any other stage log follows the known
-    logs of its step, in sub-step order.
+    logs between 6_report and 6_1_merge and the formal-check logs just before
+    the step that runs them; any other stage log follows the known logs of its
+    step, in sub-step order.
     """
     try:
         file_names = os.listdir(log_dir)
