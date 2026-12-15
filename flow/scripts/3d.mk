@@ -13,14 +13,14 @@
 # See docs/user/ThreeDFlow.md.
 # ==============================================================================
 
-ifeq ($(origin DESIGN),undefined)
-  $(error DESIGN variable not set.)
+ifeq ($(origin DESIGN_NAME),undefined)
+  $(error DESIGN_NAME variable not set.)
 endif
 ifeq ($(origin YAP_CONFIG),undefined)
   $(error YAP_CONFIG variable not set.)
 endif
 
-export DESIGN_NICKNAME ?= $(DESIGN)
+export DESIGN_NICKNAME ?= $(DESIGN_NAME)
 
 export UTILS_DIR       ?= $(FLOW_HOME)/util
 export SCRIPTS_DIR     ?= $(FLOW_HOME)/scripts
@@ -30,9 +30,9 @@ THREE_D_SCRIPTS_DIR     = $(SCRIPTS_DIR)/3d
 # 3D run never collides with a hardened design of the same name. FLOW_VARIANT
 # has no meaning here - there is no per-variant tuning to explore.
 RESULTS_ROOT            = $(WORK_HOME)/results/3d
-export RESULTS_DIR      = $(RESULTS_ROOT)/$(DESIGN)
-export LOG_DIR          = $(WORK_HOME)/logs/3d/$(DESIGN)
-export OBJECTS_DIR      = $(WORK_HOME)/objects/3d/$(DESIGN)
+export RESULTS_DIR      = $(RESULTS_ROOT)/$(DESIGN_NAME)
+export LOG_DIR          = $(WORK_HOME)/logs/3d/$(DESIGN_NAME)
+export OBJECTS_DIR      = $(WORK_HOME)/objects/3d/$(DESIGN_NAME)
 
 # One staging directory per step, each a copy of the previous step's plus that
 # step's own output. Directories rather than the 2_floorplan.odb ->
@@ -157,7 +157,7 @@ DB_FILE = $(RESULTS_DIR)/1_check_3dblox.odb
 # Results directory per step, for the two steps that write results.
 # YAP always appends its ds_name to OUTPUT_DIR, so pointing OUTPUT_DIR
 # straight at YAP_RESULTS_DIR would bury everything one level deeper under a
-# second $(DESIGN). It writes into YAP_OUTPUT_STAGING instead and the step
+# second $(DESIGN_NAME). It writes into YAP_OUTPUT_STAGING instead and the step
 # moves the result into place.
 YAP_RESULTS_DIR     = $(RESULTS_DIR)/4_yap_simulate
 YAP_OUTPUT_STAGING  = $(RESULTS_DIR)/.4_yap_simulate_staging
@@ -304,11 +304,11 @@ do-yap_simulate:
 		$(YAP_PYTHON) simulator_main.py \
 		--config $(abspath $(YAP_CONFIG_SIM)) \
 		--mode $(YAP_MODE) \
-		--ds_name $(DESIGN) \
+		--ds_name $(DESIGN_NAME) \
 		--ds_dir $(abspath $(YAP_DIR)) \
 		--verbose $(YAP_SIMULATE_ARGS)
 	rm -rf $(YAP_RESULTS_DIR)
-	mv $(YAP_OUTPUT_STAGING)/$(DESIGN) $(YAP_RESULTS_DIR)
+	mv $(YAP_OUTPUT_STAGING)/$(DESIGN_NAME) $(YAP_RESULTS_DIR)
 	rmdir $(YAP_OUTPUT_STAGING)
 	@test -f $(YAP_FAIL_MAP) || { echo "Error: YAP did not write $(YAP_FAIL_MAP)"; exit 1; }
 

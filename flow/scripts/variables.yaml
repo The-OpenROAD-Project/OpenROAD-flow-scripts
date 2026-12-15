@@ -1195,7 +1195,9 @@ PLATFORM:
 DESIGN_NAME:
   required: true
   description: |
-    The name of the top-level module of the design.
+    The name of the top-level module of the design. In the 3D flow, where
+    there is no top-level module, the name of the design: it names the
+    directories the flow writes to and the data set YAP simulates.
 VERILOG_FILES:
   required: true
   description: >

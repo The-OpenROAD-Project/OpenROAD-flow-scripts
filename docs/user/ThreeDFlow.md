@@ -211,7 +211,7 @@ Create `flow/designs/3d/<design>/config.mk`:
 ```makefile
 export FLOW_TYPE        = 3d
 
-export DESIGN           = <design>
+export DESIGN_NAME      = <design>
 export YAP_FLOW         = W2W               # or D2W, see "Choosing W2W or D2W"
 export YAP_MODE         = w2w_simulation    # or w2w_modeling
 export NUM_WAFERS       = 1                 # NUM_DIE_STACKS for D2W

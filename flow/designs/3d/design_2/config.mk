@@ -1,6 +1,6 @@
 export FLOW_TYPE        = 3d
 
-export DESIGN           = design_2
+export DESIGN_NAME      = design_2
 
 export YAP_FLOW         = D2W
 export NUM_DIE_STACKS   = 1000
