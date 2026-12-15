@@ -29,16 +29,16 @@ class TestCollectMetadata(unittest.TestCase):
         path = run.path(os.path.join(self.flow, "reports"))
         os.makedirs(path, exist_ok=True)
         if metadata is not None:
-            raw = json.dumps(metadata)
+            raw = json.dumps(metadata, ensure_ascii=False)
         if raw is not None:
-            with open(os.path.join(path, "metadata.json"), "w") as f:
+            with open(os.path.join(path, "metadata.json"), "w", encoding="utf-8") as f:
                 f.write(raw)
         return path
 
     def log(self, name, text="", run=GCD):
         path = run.path(os.path.join(self.flow, "logs"))
         os.makedirs(path, exist_ok=True)
-        with open(os.path.join(path, name), "w") as f:
+        with open(os.path.join(path, name), "w", encoding="utf-8") as f:
             f.write(text)
 
     def collect(self):
