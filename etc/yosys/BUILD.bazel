@@ -1,0 +1,16 @@
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+
+# bazelisk run //:install -- <prefix>
+sh_binary(
+    name = "install",
+    srcs = ["install.sh"],
+    data = [
+        "@sv-elab//src/yosys_plugin:slang.so",
+        "@yosys",
+    ],
+    env = {
+        "SLANG_RLOCATION": "$(rlocationpath @sv-elab//src/yosys_plugin:slang.so)",
+        "YOSYS_RLOCATION": "$(rlocationpath @yosys)",
+    },
+    deps = ["@bazel_tools//tools/bash/runfiles"],
+)

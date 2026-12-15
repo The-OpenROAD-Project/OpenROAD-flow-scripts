@@ -29,8 +29,8 @@ Test that the ORFS flow works by running the following commands:
 ```
 cd /OpenROAD-flow-scripts/flow
 source ../env.sh
-make
-make gui_final
+./make
+./make gui_final
 ```
 
 ### VSCode

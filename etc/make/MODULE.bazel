@@ -1,0 +1,36 @@
+"""Pins the GNU make that build_openroad.sh installs.
+
+ORFS is not a Bazel project: this module exists only to install make
+into tools/install/make. See README.md.
+"""
+
+module(name = "orfs-make")
+
+# To bump make, change this version.
+bazel_dep(name = "make", version = "4.4.1.bcr.3")
+bazel_dep(name = "rules_shell", version = "0.6.1")
+
+# A downloaded clang builds make, with a hermetic sysroot, so the build
+# needs no compiler on the host.
+bazel_dep(name = "llvm", version = "0.8.26")
+
+llvm_toolchains = use_extension("@llvm//extensions:toolchain.bzl", "toolchain")
+llvm_toolchains.exec(
+    arch = "x86_64",
+    os = "linux",
+)
+llvm_toolchains.target(
+    arch = "x86_64",
+    os = "linux",
+)
+llvm_toolchains.exec(
+    arch = "aarch64",
+    os = "linux",
+)
+llvm_toolchains.target(
+    arch = "aarch64",
+    os = "linux",
+)
+use_repo(llvm_toolchains, "llvm_toolchains")
+
+register_toolchains("@llvm_toolchains//:all")

@@ -122,7 +122,7 @@ path or a smaller repeater and wire share. Look at the worst path after
 global route:
 
 ```sh
-make DESIGN_CONFIG=./designs/asap7/tage_update/config.mk FLOW_VARIANT=large gui_grt
+./make DESIGN_CONFIG=./designs/asap7/tage_update/config.mk FLOW_VARIANT=large gui_grt
 ```
 
 XiangShan's Frontend has the same structure on a die 2.4 times wider,
@@ -138,14 +138,14 @@ with `set_max_delay`, and only register-to-register paths can fail.
 ## Try this
 
 ```sh
-make DESIGN_CONFIG=./designs/asap7/tage_update/config.mk
-make DESIGN_CONFIG=./designs/asap7/tage_update/config.mk FLOW_VARIANT=small
-make DESIGN_CONFIG=./designs/asap7/tage_update/config.mk FLOW_VARIANT=large
+./make DESIGN_CONFIG=./designs/asap7/tage_update/config.mk
+./make DESIGN_CONFIG=./designs/asap7/tage_update/config.mk FLOW_VARIANT=small
+./make DESIGN_CONFIG=./designs/asap7/tage_update/config.mk FLOW_VARIANT=large
 ```
 
 Then look at the worst register-to-register path and where its cells
 are:
 
 ```sh
-make DESIGN_CONFIG=./designs/asap7/tage_update/config.mk gui_grt
+./make DESIGN_CONFIG=./designs/asap7/tage_update/config.mk gui_grt
 ```

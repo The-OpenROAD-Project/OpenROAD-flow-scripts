@@ -56,3 +56,11 @@ else
   sudo -u $SUDO_USER env VIRTUAL_ENV="$DIR/.venv" \
     "$DIR/etc/DependencyInstaller.sh" -common -prefix="$DIR/dependencies"
 fi
+
+# GNU make for flow/make, with bazelisk from -common; see etc/make.
+install_make='cd "$1/etc/make" && PATH="$1/dependencies/bin:$PATH" bazelisk run //:install -- "$1/tools/install/make" && ./install_licenses.sh "$1/tools/install/make"'
+if [[ "$OSTYPE" == "darwin"* ]]; then
+  bash -c "$install_make" _ "$DIR"
+else
+  sudo -u $SUDO_USER bash -c "$install_make" _ "$DIR"
+fi

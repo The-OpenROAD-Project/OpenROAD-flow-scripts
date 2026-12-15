@@ -30,7 +30,7 @@ and compare them against the baseline. To perform the check, run:
 ``` shell
 cd OpenROAD-flow-scripts/flow
 # clean_metadata is only required if you need to re-run the check
-make [clean_metadata] metadata
+./make [clean_metadata] metadata
 ```
 
 `make metadata` runs three steps in order: `finish` (the full flow),
@@ -107,7 +107,7 @@ running the rest of the flow. Only the `synth__` and `constraints__` metrics
 are sent, so only their rules are evaluated:
 
 ``` shell
-make metadata-synth
+./make metadata-synth
 ```
 
 To check every run under `reports/` at once, call the script directly:

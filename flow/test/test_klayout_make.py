@@ -70,7 +70,7 @@ class TestKlayoutMake(unittest.TestCase):
 
     def print_var(self, name):
         result = subprocess.run(
-            ["make", "--no-print-directory", *self.args, f"print-{name}"],
+            ["./make", "--no-print-directory", *self.args, f"print-{name}"],
             cwd=FLOW_DIR,
             env=self.env,
             capture_output=True,
@@ -84,7 +84,7 @@ class TestKlayoutMake(unittest.TestCase):
             os.remove(self.log)
         result = subprocess.run(
             [
-                "make",
+                "./make",
                 "--no-print-directory",
                 *self.args,
                 f"KLAYOUT_CMD={klayout_cmd}",

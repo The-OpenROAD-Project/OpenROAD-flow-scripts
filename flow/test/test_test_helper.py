@@ -17,6 +17,13 @@ class TestHelper(unittest.TestCase):
             (flow / "test").mkdir()
             helper = flow / "test/test_helper.sh"
             shutil.copyfile(HELPER, helper)
+            # test_helper.sh runs ./make: the flow's, in this directory.
+            (flow / "make").write_text(
+                '#!/usr/bin/env bash\nexec "{}" "$@"\n'.format(
+                    HELPER.parent.parent / "make"
+                )
+            )
+            (flow / "make").chmod(0o755)
             (flow / "Makefile").write_text(
                 ".PHONY: clean_all clean_metadata finish metadata metadata-generate "
                 "metadata-check final_report_issue simulate power\n"

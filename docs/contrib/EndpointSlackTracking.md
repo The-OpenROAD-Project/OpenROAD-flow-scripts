@@ -14,7 +14,7 @@ Set `REPORT_ENDPOINT_SLACK=1`:
 
 ``` shell
 cd flow
-make DESIGN_CONFIG=designs/nangate45/gcd/config.mk REPORT_ENDPOINT_SLACK=1
+./make DESIGN_CONFIG=designs/nangate45/gcd/config.mk REPORT_ENDPOINT_SLACK=1
 ```
 
 Every step then writes `$(REPORTS_DIR)/<step>_endpoint_slack.json`, e.g.

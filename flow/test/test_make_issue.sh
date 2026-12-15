@@ -9,8 +9,8 @@ set -ue -o pipefail
 TARGET=3_2_place_iop
 ISSUE_TARGET=io_placement
 
-make DESIGN_CONFIG=designs/asap7/gcd/config.mk $TARGET
-make ISSUE_TAG=tag DESIGN_CONFIG=designs/asap7/gcd/config.mk ${ISSUE_TARGET}_issue
+./make DESIGN_CONFIG=designs/asap7/gcd/config.mk $TARGET
+./make ISSUE_TAG=tag DESIGN_CONFIG=designs/asap7/gcd/config.mk ${ISSUE_TARGET}_issue
 # io placement needs ADDITIONAL_FILES to work, so not a random test
 test_archive=${ISSUE_TARGET}_tag.tar.gz
 ls -l $test_archive

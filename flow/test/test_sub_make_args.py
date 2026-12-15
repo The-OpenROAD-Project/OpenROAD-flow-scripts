@@ -60,7 +60,7 @@ class TestSubMakeArgs(unittest.TestCase):
             os.remove(self.log)
         result = subprocess.run(
             [
-                "make",
+                "./make",
                 "--no-print-directory",
                 f"DESIGN_CONFIG={DESIGN_CONFIG}",
                 f"WORK_HOME={os.path.join(self.tmp_dir.name, 'work')}",

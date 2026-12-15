@@ -11,6 +11,8 @@ on:
       - 'env.sh'
       - 'setup.sh'
       - 'flow/Makefile'
+      - 'flow/make'
+      - 'etc/make/**'
   pull_request:
     paths:
       - 'etc/DependencyInstaller.sh'
@@ -20,6 +22,8 @@ on:
       - 'env.sh'
       - 'setup.sh'
       - 'flow/Makefile'
+      - 'flow/make'
+      - 'etc/make/**'
   # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
@@ -50,7 +54,7 @@ jobs:
           ./etc/DockerHelper.sh create -target=builder -os=${{ matrix.os }} -tag="$INSTALLER_TAG"
       - name: Test build
         run: |
-          cmd="source ./env.sh ; yosys -help ; openroad -help ; make -C flow ;"
+          cmd="source ./env.sh ; yosys -help ; openroad -help ; flow/make -C flow ;"
           docker run --rm --name "$INSTALLER_CONTAINER" "openroad/flow-${{ matrix.os }}-builder:$INSTALLER_TAG" /bin/bash -c "${cmd}"
       - name: Clean up this installer run
         if: always()
@@ -88,7 +92,7 @@ jobs:
           sudo -u orfs bash -ex <<'USER'
           test -z "${VIRTUAL_ENV:-}"
           source ./env.sh
-          python_exe=$(make -s -C flow print-PYTHON_EXE | sed -n 's/^PYTHON_EXE: //p')
+          python_exe=$(flow/make -s -C flow print-PYTHON_EXE | sed -n 's/^PYTHON_EXE: //p')
           test "$python_exe" = /home/orfs/orfs/.venv/bin/python3
           "$python_exe" -c "import klayout.db"
           USER

@@ -6,7 +6,8 @@ variable (reg), not a net (IEEE 1364-2005 6.1.2, IEEE 1800-2023 6.5).
 The SRAM macro comes from its liberty file in the flow; here a black-box
 module with the same ports stands in for it. Skipped when no yosys with
 read_slang is available: YOSYS_EXE or yosys on PATH, with the plugin from
-SLANG_PLUGIN_PATH when read_slang is not built in.
+SLANG_PLUGIN_PATH, or else the slang plugin installed with yosys, when
+read_slang is not built in.
 """
 
 import glob
@@ -38,12 +39,16 @@ def yosys_command():
     yosys = os.environ.get("YOSYS_EXE") or shutil.which("yosys")
     if not yosys:
         return None
-    cmd = [yosys, "-q"]
     plugin = os.environ.get("SLANG_PLUGIN_PATH")
-    if plugin:
-        cmd += ["-m", plugin]
-    probe = subprocess.run(cmd + ["-p", "help read_slang"], capture_output=True)
-    return cmd if probe.returncode == 0 else None
+    for plugin in [plugin] if plugin else [None, "slang"]:
+        cmd = [yosys] + (["-m", plugin] if plugin else [])
+        probe = subprocess.run(
+            cmd + ["-p", "help read_slang"], capture_output=True, text=True
+        )
+        # yosys exits 0 from `help` on an unknown command.
+        if probe.returncode == 0 and "No such command" not in probe.stdout:
+            return cmd + ["-q"]
+    return None
 
 
 class TestRiscv32iSlang(unittest.TestCase):

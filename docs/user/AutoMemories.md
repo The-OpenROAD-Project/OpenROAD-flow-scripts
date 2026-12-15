@@ -313,7 +313,7 @@ Another PDK would need its own backend there.
 ## Trying it
 
 ```shell
-make DESIGN_CONFIG=designs/asap7/tinyRocket/config.mk synth floorplan
+./make DESIGN_CONFIG=designs/asap7/tinyRocket/config.mk synth floorplan
 ```
 
 The generator can also be run standalone, on the

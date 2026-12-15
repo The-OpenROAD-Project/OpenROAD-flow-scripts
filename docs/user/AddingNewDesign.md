@@ -96,14 +96,14 @@ Add the following lines to `Makefile` and save the changes.
 DESIGN_CONFIG=./designs/gf180/spm/config.mk
 ```
 
-Run `make` command to run the flow from RTL to GDSII generation.
+Run `./make` to run the flow from RTL to GDSII generation.
 
 ``` shell
-make
+./make
 ```
 
 If you do not want to change `Makefile`, you can simply run,
 
 ``` shell
-make DESIGN_CONFIG=./designs/gf180/spm/config.mk
+./make DESIGN_CONFIG=./designs/gf180/spm/config.mk
 ```

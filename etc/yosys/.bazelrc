@@ -1,0 +1,17 @@
+common --registry=https://bcr.bazel.build/
+
+build -c opt
+# Yosys builds with -ggdb; leave the debug information out of the install.
+build --strip=always
+
+# As Yosys's own build of yosys-abc: no abc.history written to the working
+# directory. Retires when the registry's abc sets it.
+build --per_file_copt=external/abc[+]/.*@-DABC_NO_HISTORY=1
+
+# Link statically on Linux, so that the installed binaries need no
+# libraries from the Bazel output tree, and never fall back to a compiler
+# on the host there. The clang toolchain is chosen by register_toolchains
+# in MODULE.bazel.
+common --enable_platform_specific_config
+common:linux --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
+build:linux --dynamic_mode=off
