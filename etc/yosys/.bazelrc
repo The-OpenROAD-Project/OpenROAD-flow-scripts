@@ -1,6 +1,3 @@
-# Temporary, until yosys@0.72 and abc@0.72-yosyshq merge in the BCR (bazel-central-registry#12382).
-common --registry=https://raw.githubusercontent.com/oharboe/bazel-central-registry/74386d98c8fd5584bc16d1658a77548d385ee4da/
-common --registry=https://bcr.bazel.build/
 
 build -c opt
 # Yosys builds with -ggdb; leave the debug information out of the install.
