@@ -26,16 +26,18 @@ repos="$(bazelisk cquery --consistent_labels "deps(${binary})" \
     | awk -v c="${config}" '$NF == c' \
     | sed -n 's|^@@\([^/]*\)//.*|\1|p' | sort -u)"
 
-rm -rf "${dest}"
+if [[ -e "${dest}" ]]; then
+    chmod -R u+w "${dest}"
+    rm -rf "${dest}"
+fi
 count=0
 for repo in ${repos}; do
     [[ -n "${repo}" ]] || continue
     # Some modules unpack into a subdirectory (zlib-1.3.2/, slang-12.0/),
     # and the llvm-project one keeps libc++'s notice in libcxx/.
-    files="$(cd "${external}/${repo}" && find . -maxdepth 3 \
-        \( \( -iname 'LICENSE*' -o -iname 'LICENCE*' -o -iname 'COPYING*' \
-              -o -iname 'NOTICE*' -o -iname 'COPYRIGHT*' \) \
-           ! -path './*/*/*' \) \
+    files="$(cd "${external}/${repo}" && find . -maxdepth 2 \
+        \( -iname 'LICENSE*' -o -iname 'LICENCE*' -o -iname 'COPYING*' \
+           -o -iname 'NOTICE*' -o -iname 'COPYRIGHT*' \) \
         -print -prune)"
     [[ -n "${files}" ]] || continue
     # Keep each notice's path under the repository. cp --parents is GNU
@@ -51,4 +53,5 @@ if [[ ${count} -eq 0 ]]; then
     echo "[ERROR] no license notices found for ${binary} in ${external}" >&2
     exit 1
 fi
+chmod -R u+w "${dest}"
 echo "Installed the license notices of ${count} modules in ${dest}"

@@ -1,3 +1,4 @@
+common --registry=https://bcr.bazel.build/
 
 build -c opt
 # Yosys builds with -ggdb; leave the debug information out of the install.
