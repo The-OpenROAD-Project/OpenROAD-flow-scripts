@@ -176,14 +176,13 @@ Usage: $0 [-all|-base|-common] [-<ARGS>]
                                 #     privileged access.
                                 #
        $0 -base
-                                # Installs OpenROAD's dependencies using
-                                #     package managers, including Bazel
-                                #     (bazelisk). -common must be executed
-                                #     in another command.
+                                # Installs OpenROAD's base dependencies using
+                                #     package managers. -common must be
+                                #     executed in another command.
        $0 -common
-                                # Installs OpenROAD's common dependencies
-                                #     (-base must be executed in another
-                                #     command).
+                                # Installs OpenROAD's common dependencies,
+                                #     including Bazel (bazelisk) (-base must
+                                #     be executed in another command).
        $0 -prefix=DIR
                                 # Installs common dependencies in an existing
                                 #     user-specified directory. Only used
@@ -205,13 +204,8 @@ EOF
 
 # default args
 OR_INSTALLER_ARGS=""
-# default prefix
-PREFIX=""
 # default option
 option="none"
-# default isLocal
-isLocal="false"
-constantBuildDir="false"
 CI="no"
 
 # default values, can be overwritten by cmdline args
@@ -240,18 +234,15 @@ while [ "$#" -gt 0 ]; do
             ;;
         -local)
             OR_INSTALLER_ARGS="${OR_INSTALLER_ARGS} -local"
-            PREFIX="${HOME}/.local"
             ;;
         -ci)
             CI="yes"
             ;;
         -prefix=*)
             OR_INSTALLER_ARGS="${OR_INSTALLER_ARGS} $1"
-            PREFIX=${1#*=}
             ;;
         -constant-build-dir)
             OR_INSTALLER_ARGS="${OR_INSTALLER_ARGS} $1"
-            constantBuildDir="true"
             ;;
         -yosys-ver=*)
             # The CI pipeline still passes it; etc/yosys pins Yosys.
