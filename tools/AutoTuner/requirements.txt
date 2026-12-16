@@ -1,4 +1,4 @@
-ray[default,tune]==2.60.0
+ray[default,tune]==2.60.1
 ax-platform<=1.2.1,>=1.2.1
 hyperopt==0.3.0
 optuna==5.1.0
@@ -10,4 +10,4 @@ protobuf>=7.36.2
 SQLAlchemy==2.0.58
 urllib3>=2.8.0
 matplotlib==3.10.9
-pyyaml==6.0.3
+pyyaml==6.0.4

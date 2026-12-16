@@ -22,6 +22,7 @@ export CORE_ASPECT_RATIO      = 1
 export CORE_MARGIN            = 2
 export PLACE_DENSITY          = 0.75
 export SETUP_REPAIR_PHASES = PARALLEL_EVAL
+export REBUFFER_SIZE_DRIVER = 1
 
 # Retiming moves registers, so the final netlist is not combinationally
 # equivalent to the synthesis netlist.
