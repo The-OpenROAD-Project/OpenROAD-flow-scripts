@@ -76,23 +76,14 @@ set_placement_padding -global \
   -right $::env(CELL_PAD_IN_SITES_DETAIL_PLACEMENT)
 
 set_propagated_clock [all_clocks]
-# Whether the parasitics are estimated and current: a repair or power
-# recovery below reads them, report_metrics alone does not need them here.
-set estimated [expr {
-  !$::env(SKIP_INCREMENTAL_REPAIR)
-  || (!$::env(OPT_POST_GRT_WNS) && $::env(RECOVER_POWER) != 0)
-}]
-if { $estimated } {
-  log_cmd estimate_parasitics
-}
-
 set_dont_use $::env(DONT_USE_CELLS)
 
-# Whether a step below changed the design or its routes since the
-# parasitics were estimated above.
-set design_changed 0
+# Track whether parasitics were estimated for a post-route repair step so
+# CUGR antenna repair below does not re-estimate unnecessarily.
+set parasitics_estimated 0
 
 if { !$::env(SKIP_INCREMENTAL_REPAIR) } {
+  log_cmd estimate_parasitics
   if { $::env(DETAILED_METRICS) } {
     report_metrics 5 "global route pre repair design"
   }
@@ -134,13 +125,9 @@ if { !$::env(SKIP_INCREMENTAL_REPAIR) } {
     -congestion_report_file $::env(REPORTS_DIR)/congestion_post_repair_timing.rpt
   utl::pop_metrics_stage
 
-  set estimated [expr { $::env(OPT_POST_GRT_WNS) || $::env(RECOVER_POWER) != 0 }]
-  if { $estimated } {
-    log_cmd estimate_parasitics
-  }
-
   if { $::env(OPT_POST_GRT_WNS) } {
-    set design_changed 1
+    log_cmd estimate_parasitics
+    set parasitics_estimated 1
     set repair_timing_args \
       [list -setup -sequence "vt_swap reroute" -skip_last_gasp -repair_tns 0 -verbose]
     if { $::env(MATCH_CELL_FOOTPRINT) } {
@@ -158,7 +145,8 @@ if { !$::env(SKIP_INCREMENTAL_REPAIR) } {
 }
 
 if { !$::env(OPT_POST_GRT_WNS) && $::env(RECOVER_POWER) != 0 } {
-  set design_changed 1
+  log_cmd estimate_parasitics
+  set parasitics_estimated 1
   utl::push_metrics_stage "globalroute__recover_power__{}"
   log_cmd global_route -start_incremental {*}$allow_congestion
   recover_power_helper
@@ -170,7 +158,11 @@ if { !$::env(OPT_POST_GRT_WNS) && $::env(RECOVER_POWER) != 0 } {
 }
 
 if { !$::env(SKIP_ANTENNA_REPAIR) } {
-  set design_changed 1
+  # CUGR incremental rerouting during antenna repair reads STA slacks
+  # without re-estimating parasitics.
+  if { $::env(GLOBAL_ROUTE_USE_CUGR) && !$parasitics_estimated } {
+    log_cmd estimate_parasitics
+  }
   puts "Repair antennas..."
   repair_antennas -iterations $::env(MAX_REPAIR_ANTENNAS_ITER_GRT) \
     {*}$allow_congestion
@@ -185,11 +177,7 @@ if { $::env(GLOBAL_ROUTE_USE_CUGR) && [has_congestion] } {
   log_cmd report_congestion
 }
 
-# The parasitics for report_metrics: those estimated above are still
-# current when nothing has changed since.
-if { $design_changed || !$estimated } {
-  estimate_parasitics_for_report
-}
+estimate_parasitics_for_report
 
 report_metrics 5 "global route"
 

@@ -54,7 +54,9 @@ if { [final_extracts_parasitics] } {
   }
 } else {
   puts "OpenRCX is not enabled for this platform or detailed route was skipped."
-  if { $::env(REPORT_ENDPOINT_SLACK) } {
+  # write_endpoint_slack and save_images.tcl (when GUI is compiled) read timing
+  # even when SKIP_REPORT_METRICS is set.
+  if { $::env(REPORT_ENDPOINT_SLACK) || [ord::openroad_gui_compiled] } {
     log_cmd estimate_parasitics
   } else {
     estimate_parasitics_for_report
