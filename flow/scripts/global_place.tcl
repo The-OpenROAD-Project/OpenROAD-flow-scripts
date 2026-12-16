@@ -74,6 +74,7 @@ if { $place_ios } {
 }
 
 if { $::env(CLUSTER_FLOPS) } {
+  # cluster_flops reads timing, so this estimate is never skipped
   log_cmd estimate_parasitics
   log_cmd cluster_flops {*}$::env(CLUSTER_FLOPS_ARGS)
 }
