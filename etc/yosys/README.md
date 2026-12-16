@@ -1,6 +1,8 @@
 # Yosys
 
-To bump Yosys, change the version in `MODULE.bazel`.
+To bump Yosys, change the version in `MODULE.bazel`, update the Yosys
+tag in `flake.nix` (and `flake.lock`), and update the version note in
+`docs/user/OwnYosys.md`.
 
 `build_openroad.sh --local` installs Yosys into `tools/install/yosys`
 from this folder:

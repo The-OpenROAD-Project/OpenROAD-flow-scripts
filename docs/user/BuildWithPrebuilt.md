@@ -8,7 +8,7 @@ deprecated Ruby DRC/LVS deck (see [KLayoutPythonDecks.md](KLayoutPythonDecks.md)
 the gallery and the viewers:
 [KLayout](https://www.klayout.de/build.html).
 
-- [Yosys>=0.58](https://github.com/YosysHQ/oss-cad-suite-build/blob/master/README.md#installation)
+- [Yosys>=0.72](https://github.com/YosysHQ/oss-cad-suite-build/blob/master/README.md#installation) (see also [Run the Flow with Your Own Yosys](OwnYosys.md))
 
 ## Install OpenROAD
 Download pre-built binaries with self-contained dependencies

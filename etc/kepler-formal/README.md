@@ -31,9 +31,9 @@ reports and pull requests are welcome.
 
 ## How this maps to `DependencyInstaller.sh`
 
-`DependencyInstaller.sh` downloads a pinned CMake from Kitware when the
-one the OS ships is too old, and checks it against a checksum. Bazel
-does the same for kepler-formal and every library it needs, from the
+`DependencyInstaller.sh` previously downloaded pinned tools and checked
+them against checksums. Bazel does the same for kepler-formal and every
+library it needs, from the
 [Bazel Central Registry](https://registry.bazel.build/), which keeps the
 URL, the checksum and the build file of each version:
 

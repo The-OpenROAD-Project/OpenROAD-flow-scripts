@@ -71,11 +71,10 @@ proc read_design_sources { } {
   set vIdirsArgs [join $vIdirsArgs]
 
   if { $::env(SYNTH_HDL_FRONTEND) eq "slang" } {
-    # read_slang is built into Yosys >= 0.67, which vendors the frontend
-    # under frontends/slang. Older Yosys needs the same code loaded as an
-    # out-of-tree plugin; `plugin -i` finds it on YOSYS_PLUGIN_PATH. The
-    # guard makes this a no-op on a Yosys that has the frontend built in,
-    # so a build system is free to supply either one.
+    # Yosys >= 0.67 can build read_slang in (frontends/slang), while the
+    # Bazel Central Registry Yosys installed by etc/yosys ships it as a
+    # plugin in share/yosys/plugins/slang.so. `plugin -i` loads it when
+    # read_slang is not built in, so a build system can supply either one.
     if { [info commands read_slang] eq "" } {
       plugin -i slang
     }

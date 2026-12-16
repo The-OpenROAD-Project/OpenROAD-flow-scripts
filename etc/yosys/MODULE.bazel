@@ -21,6 +21,7 @@ single_version_override(
     ],
 )
 
+# flake.nix selects patches for abc/ by matching "-abc-" in the filename.
 single_version_override(
     module_name = "abc",
     patch_strip = 1,
