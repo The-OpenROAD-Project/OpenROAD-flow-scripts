@@ -12,6 +12,7 @@ read_slang is not built in.
 
 import glob
 import os
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -36,15 +37,25 @@ endmodule
 
 
 def yosys_command():
-    yosys = os.environ.get("YOSYS_EXE") or shutil.which("yosys")
-    if not yosys:
-        return None
-    plugin = os.environ.get("SLANG_PLUGIN_PATH")
-    for plugin in [plugin] if plugin else [None, "slang"]:
-        cmd = [yosys] + (["-m", plugin] if plugin else [])
-        probe = subprocess.run(
-            cmd + ["-p", "help read_slang"], capture_output=True, text=True
-        )
+    yosys = os.environ.get("YOSYS_EXE")
+    if yosys:
+        base = shlex.split(yosys)
+        if not base:
+            return None
+    else:
+        which = shutil.which("yosys")
+        if not which:
+            return None
+        base = [which]
+    plugin_path = os.environ.get("SLANG_PLUGIN_PATH")
+    for plugin in [plugin_path] if plugin_path else [None, "slang"]:
+        cmd = base + (["-m", plugin] if plugin else [])
+        try:
+            probe = subprocess.run(
+                cmd + ["-p", "help read_slang"], capture_output=True, text=True
+            )
+        except FileNotFoundError:
+            return None
         # yosys exits 0 from `help` on an unknown command.
         if probe.returncode == 0 and "No such command" not in probe.stdout:
             return cmd + ["-q"]
