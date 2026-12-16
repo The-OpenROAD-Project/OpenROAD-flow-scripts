@@ -79,8 +79,9 @@ set_propagated_clock [all_clocks]
 set_dont_use $::env(DONT_USE_CELLS)
 
 # Track whether parasitics were estimated for a post-route repair step so
-# CUGR antenna repair below does not re-estimate unnecessarily.
-set parasitics_estimated 0
+# antenna repair below does not re-estimate unnecessarily. Starts at 0 even
+# after earlier incremental routes, which invalidate prior estimates.
+set post_route_estimated 0
 
 if { !$::env(SKIP_INCREMENTAL_REPAIR) } {
   log_cmd estimate_parasitics
@@ -127,7 +128,7 @@ if { !$::env(SKIP_INCREMENTAL_REPAIR) } {
 
   if { $::env(OPT_POST_GRT_WNS) } {
     log_cmd estimate_parasitics
-    set parasitics_estimated 1
+    set post_route_estimated 1
     set repair_timing_args \
       [list -setup -sequence "vt_swap reroute" -skip_last_gasp -repair_tns 0 -verbose]
     if { $::env(MATCH_CELL_FOOTPRINT) } {
@@ -146,7 +147,7 @@ if { !$::env(SKIP_INCREMENTAL_REPAIR) } {
 
 if { !$::env(OPT_POST_GRT_WNS) && $::env(RECOVER_POWER) != 0 } {
   log_cmd estimate_parasitics
-  set parasitics_estimated 1
+  set post_route_estimated 1
   utl::push_metrics_stage "globalroute__recover_power__{}"
   log_cmd global_route -start_incremental {*}$allow_congestion
   recover_power_helper
@@ -158,9 +159,9 @@ if { !$::env(OPT_POST_GRT_WNS) && $::env(RECOVER_POWER) != 0 } {
 }
 
 if { !$::env(SKIP_ANTENNA_REPAIR) } {
-  # CUGR incremental rerouting during antenna repair reads STA slacks
-  # without re-estimating parasitics.
-  if { $::env(GLOBAL_ROUTE_USE_CUGR) && !$parasitics_estimated } {
+  # Incremental rerouting during antenna repair reads STA slacks without
+  # re-estimating parasitics (CUGR and resistance-aware FastRoute).
+  if { !$post_route_estimated } {
     log_cmd estimate_parasitics
   }
   puts "Repair antennas..."
