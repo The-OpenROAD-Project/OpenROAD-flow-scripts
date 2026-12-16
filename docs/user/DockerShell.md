@@ -47,6 +47,9 @@ you might want to source custom paths for your modules as follows.
 OR_IMAGE=openroad_prebuilt_image YOSYS_EXE=/oss-cad-suite/bin/yosys util/docker_shell make
 ```
 
+To build and mount your own Yosys installation (for example with a
+commercial frontend), see [Run the Flow with Your Own Yosys](OwnYosys.md).
+
 Using `docker_shell` from outside of `OpenROAD-flow-scripts/flow` folder
 ------------------------------------------------------------------------
 
