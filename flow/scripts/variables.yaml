@@ -383,6 +383,21 @@ SYNTH_BLACKBOXES_FILE:
   stages:
     - synth
   default: ""
+SYNTH_MACRO_LIBS:
+  description: >
+    Liberty files of hardened macros, each also in LIB_FILES (for instance
+    through ADDITIONAL_LIBS), that technology mapping does not read. Synthesis
+    still reads them to blackbox the macros and for stat, but abc, abc_new and
+    dfflibmap (when DFF_LIB_FILE is not set) get only the other files in
+    LIB_FILES: a macro is never a mapping target, and ABC parses every liberty
+    file it is given whole, once per module under SYNTH_HIERARCHICAL, which
+    costs memory and time that grow with the size of the macro models. A file
+    that holds cells mapping may use stays out of this list. The Makefile adds
+    the timing model of each block in BLOCKS; a flow that brings its own macro
+    models lists them here.
+  stages:
+    - synth
+  default: ""
 SYNTH_CHECKPOINT:
   description: >
     Path to a Yosys RTLIL checkpoint to read in place of the default
