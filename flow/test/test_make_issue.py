@@ -42,6 +42,7 @@ FAKE_OPENROAD = textwrap.dedent("""\
     {
       echo "args=$*"
       echo "script=$script"
+      echo "run_cmd=${RUN_CMD-unset}"
       [ -r "$script" ] && echo "script_readable=1" || echo "script_readable=0"
       [ -r "$RESULTS_DIR/3_place.odb" ] && echo "input_readable=1" \\
         || echo "input_readable=0"
@@ -165,6 +166,8 @@ class StubFlow:
             OPENROAD_REPORT=report,
         )
         env.pop("FLOW_HOME", None)
+        env.pop("PYTHON_EXE", None)
+        env.pop("RUN_CMD", None)
         result = subprocess.run(
             [self.find(root, f"run-me-{FLOW_NAME}.sh")],
             cwd=self.tmp,
@@ -620,6 +623,24 @@ class TestVarsFiles(StubFlowTestCase):
             "export PYTHON_EXE=${PYTHON_EXE:-python3}", self.vars_text(".", "sh")
         )
         self.assertIn("set env(PYTHON_EXE) python3", self.vars_text(".", "tcl"))
+
+    def test_run_cmd_default(self):
+        sh_text = self.vars_text(".", "sh", RUN_CMD="/host/run_cmd")
+        tcl_text = self.vars_text(".", "tcl", RUN_CMD="/host/run_cmd")
+        self.assertNotIn("/host/run_cmd", sh_text)
+        self.assertNotIn("/host/run_cmd", tcl_text)
+        self.assertIn(
+            'export RUN_CMD="${RUN_CMD:-$PYTHON_EXE '
+            '${SCRIPTS_DIR:-${FLOW_HOME}/scripts}/run_command.py}"',
+            sh_text,
+        )
+        self.assertIn(
+            "set env(RUN_CMD) [list $env(PYTHON_EXE) $env(SCRIPTS_DIR)/run_command.py]",
+            tcl_text,
+        )
+        archive = self.stub.make_issue(".", RUN_CMD="/host/run_cmd")
+        recorded = self.stub.run_me(self.stub.unpack(archive))
+        self.assertEqual(recorded["run_cmd"], "python3 ./scripts/run_command.py")
 
     def test_work_home_paths_are_relative(self):
         work = os.path.join(self.stub.tmp, "work")
