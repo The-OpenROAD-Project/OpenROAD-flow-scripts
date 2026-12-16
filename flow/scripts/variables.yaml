@@ -859,6 +859,13 @@ GPL_TIMING_DRIVEN:
   stages:
     - place
   default: 1
+REBUFFER_SIZE_DRIVER:
+  description: >
+    Size the driver together with the buffer tree during timing-driven global
+    placement. Only used when GPL_TIMING_DRIVEN is enabled.
+  stages:
+    - place
+  default: 0
 GPL_ROUTABILITY_DRIVEN:
   description: |
     Specifies whether the placer should use routability driven placement.
@@ -1644,6 +1651,16 @@ ABSTRACT_SOURCE:
   default: 6_final
   stages:
     - generate_abstract
+ABSTRACT_LEF_ARGS:
+  description: >
+    Replaces the arguments write_abstract_lef writes the abstract LEF with.
+    The default covers every layer the design has shapes on with one
+    obstruction; `-bloat_factor 0` writes the shapes themselves as
+    obstructions, for a macro whose neighbours abut it or route over its
+    free tracks.
+  stages:
+    - generate_abstract
+  default: -bloat_occupied_layers
 PRE_GLOBAL_ROUTE_TCL:
   description: |
     Specifies a Tcl script with commands to run before global route.
@@ -1831,6 +1848,15 @@ RTLMP_KEEP_CLUSTERING:
   default: 0
   stages:
     - floorplan
+RTLMP_SNAP_TO_SITE_GRID:
+  description: >
+    Set to 1 to snap macros to the site/row grid instead of the routing
+    track grid of their lowest signal pin layer, so that hardened blocks
+    land on the fin/gate grid while their pins stay on track. Only single-height
+    rows are supported; the placer falls back to track snapping otherwise.
+  default: 0
+  stages:
+    - floorplan
 GDS_ALLOW_EMPTY:
   description: >
     Single regular expression of module names of macros that have no .gds file
@@ -1992,6 +2018,22 @@ SEC_CHECK:
   default: 0
   stages:
     - synth
+    - final
+REMOVE_LIBS_FOR_LEC:
+  description: >
+    Liberty files, as named in LIB_FILES, that are not passed to
+    kepler-formal for lec checks.
+  stages:
+    - cts
+    - final
+  default: ""
+KEPLER_FORMAL_EXE:
+  description: >
+    The kepler-formal executable that runs the LEC_CHECK and SEC_CHECK
+    equivalence checks. Defaults to the one built into tools/install.
+  stages:
+    - synth
+    - cts
     - final
 LEC_AUX_VERILOG_FILES:
   description: >

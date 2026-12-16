@@ -47,7 +47,7 @@ up the environment. The `make` command runs from RTL-GDSII generation for defaul
 ``` shell
 source ./env.sh
 yosys -help
-yosys -p "plugin -i slang; slang_version"
+yosys -p "slang_version"
 openroad -help
 cd flow
 make
@@ -63,7 +63,7 @@ make gui_final
 
 ## Compiling and debugging in Visual Studio Code
 
-Set up environment variables using `dev_env.sh`, then start Visual Studio Code.
+Set up environment variables using `dev_env.sh`, then start Visual Studio Code. Please ensure [CMake plugins](https://code.visualstudio.com/docs/cpp/cmake-linux) are installed.
 
 ``` shell
 . ./dev_env.sh
