@@ -6,6 +6,8 @@ on:
     paths:
       - etc/DependencyInstaller.sh
       - etc/DockerHelper.sh
+      - etc/kepler-formal/**
+      - etc/yosys/**
       - .github/workflows/github-actions-publish-docker-images.yml
       - build_openroad.sh
       - env.sh
