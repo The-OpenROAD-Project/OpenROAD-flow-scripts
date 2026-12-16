@@ -142,7 +142,15 @@ proc read_design_sources { } {
     if { $::env(VERILOG_DEFINES) ne "" } {
       verific -vlog-define {*}$::env(VERILOG_DEFINES)
     }
-    verific -sv2012 {*}[synth_verilog_files]
+    # VERILOG_FILES may hold VHDL, read by its extension.
+    set vhdl_files [lsearch -all -inline -regexp [synth_verilog_files] {\.vhdl?$}]
+    set sv_files [lsearch -all -inline -not -regexp [synth_verilog_files] {\.vhdl?$}]
+    if { [llength $vhdl_files] > 0 } {
+      verific -vhdl {*}$vhdl_files
+    }
+    if { [llength $sv_files] > 0 } {
+      verific -sv2012 {*}$sv_files
+    }
     verific -import -no-split-complex-ports $::env(DESIGN_NAME)
 
     dict for {key value} [env_var_or_empty VERILOG_TOP_PARAMS] {

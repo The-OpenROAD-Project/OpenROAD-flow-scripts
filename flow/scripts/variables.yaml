@@ -355,7 +355,8 @@ SYNTH_HDL_FRONTEND:
   description: >
     Select an alternative language frontend to ingest the design. Available option
     is "slang". If the variable is empty, design is read with the Yosys read_verilog
-    command.
+    command. "verific" needs a Yosys built with the Verific frontend; it also
+    reads the VHDL files (.vhd, .vhdl) in VERILOG_FILES.
   stages:
     - synth
   tunable: 1
