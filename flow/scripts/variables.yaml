@@ -1217,7 +1217,9 @@ PLATFORM:
 DESIGN_NAME:
   required: true
   description: |
-    The name of the top-level module of the design.
+    The name of the top-level module of the design. In the 3D flow, where
+    there is no top-level module, the name of the design: it names the
+    directories the flow writes to and the data set YAP simulates.
 VERILOG_FILES:
   required: true
   description: >
@@ -2121,3 +2123,124 @@ VCD_FILE:
     cycles for use in power calculation.
   type: string
   default: ""
+FLOW_TYPE:
+  description: >
+    Selects the flow a design runs. Unset, the design gets the RTL-to-GDS flow.
+    Set to `3d`, it gets the 3D hybrid bonding yield flow of
+    `flow/scripts/3d.mk` instead, which has steps of its own and reads only
+    the variables listed for those steps. See docs/user/ThreeDFlow.md.
+STACK_CONFIG:
+  description: >
+    3D flow: the `.3dbx` file that describes the chiplet stack. OpenROAD reads
+    it in `check_3dblox` and `prepare` stages it for YAP.
+  stages:
+    - check_3dblox
+    - prepare
+  type: file
+CHIPLET_DEFS:
+  description: >
+    3D flow: the `.3dbv` file with the chiplet definitions that STACK_CONFIG
+    includes. OpenROAD reads it in `check_3dblox` and `prepare` stages it for
+    YAP.
+  stages:
+    - check_3dblox
+    - prepare
+  type: file
+BMAP_FILES:
+  description: >
+    3D flow: the `*_From_*.bmap` bump maps, one for each bonding interface that
+    YAP simulates. OpenROAD reads them in `check_3dblox` and `prepare` stages
+    them for YAP. An interface whose bump map is not listed is not simulated.
+  stages:
+    - check_3dblox
+    - prepare
+  type: file
+STACK_EXTRA_FILES:
+  description: >
+    3D flow: the files CHIPLET_DEFS names that only OpenROAD reads: the bump
+    map of the other side of each interface (the `*_To_*.bmap` files) and the
+    LEF. OpenROAD finds them next to CHIPLET_DEFS; they are listed here so that
+    a change to one of them reruns `check_3dblox`.
+  default: ""
+  stages:
+    - check_3dblox
+  type: file
+THREEDBF_FILES:
+  description: >
+    3D flow: the `.3dbf` files of the chiplets. `prepare` stages them for YAP,
+    the only tool that reads them.
+  stages:
+    - prepare
+  type: file
+YAP_CONFIG:
+  description: >
+    3D flow: the YAP `.yaml` file with the simulation parameters. `prepare`
+    copies it and sets the output directory and the sample count in the copy;
+    the original is never modified. With YAP_FLOW set to `D2W`, its file name
+    is part of the names of the files YAP writes.
+  stages:
+    - prepare
+    - yap_simulate
+    - generate_risk_map
+  type: file
+YAP_FLOW:
+  description: >
+    3D flow: the YAP simulator a design runs through. `W2W` is wafer-to-wafer,
+    whole wafers bonded to each other. `D2W` is die-to-wafer, individual dies
+    placed onto a base wafer or substrate.
+  default: W2W
+  stages:
+    - prepare
+    - generate_criticality
+    - yap_simulate
+    - generate_risk_map
+  type: string
+YAP_MODE:
+  description: >
+    3D flow: the section of YAP_CONFIG that `yap_simulate` runs. Unset, it is
+    `w2w_simulation` when YAP_FLOW is `W2W` and `d2w_simulation` when it is
+    `D2W`.
+  stages:
+    - yap_simulate
+  type: string
+NUM_WAFERS:
+  description: >
+    3D flow, YAP_FLOW `W2W`: the number of wafer stacks the Monte Carlo
+    simulation samples. `prepare` writes it to `NUM_WAFER_STACKS` in its copy
+    of YAP_CONFIG.
+  default: 1
+  stages:
+    - prepare
+  type: int
+NUM_DIE_STACKS:
+  description: >
+    3D flow, YAP_FLOW `D2W`: the number of die stacks the Monte Carlo
+    simulation samples. `prepare` writes it to `NUM_DIE_STACKS` in its copy of
+    YAP_CONFIG.
+  default: 1000
+  stages:
+    - prepare
+  type: int
+YAP_CRITICALITY_PROFILE:
+  description: >
+    3D flow, YAP_FLOW `D2W`: the criticality profile. With `default`, a
+    replicated net tolerates all but one of its bumps failing from ESD or
+    mechanical stress. With `esd_strict`, a replicated signal net tolerates no
+    ESD failure. See `D2W/utils/generate_criticality.py` in YAP.
+  default: default
+  stages:
+    - generate_criticality
+    - yap_simulate
+    - generate_risk_map
+  type: string
+YAP_ASSIGN_BUMP_NAMES_ARGS:
+  description: >
+    3D flow: arguments to YAP's `D2W/utils/assign_bump_names.py`, for `.bmap`
+    files that have `-` in place of every port and net name. When set,
+    `prepare` names the bumps in its copies of BMAP_FILES by these ratios, for
+    example `--critical-ratio 0.30 --redundant-ratio 0 --pg-ratio 0.50
+    --dummy-ratio 0.20`. Empty, the names in the `.bmap` files are used as
+    they are.
+  default: ""
+  stages:
+    - prepare
