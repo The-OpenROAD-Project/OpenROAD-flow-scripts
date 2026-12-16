@@ -56,7 +56,7 @@ YOSYS_EXE=/work/<install>/bin/yosys util/docker_shell make FLOW_VARIANT=own-yosy
 `util/docker_shell` forwards `YOSYS_EXE` from the host environment, not
 flow variables such as `SYNTH_HDL_FRONTEND`. Pass flow variables as
 `make` arguments (for example
-`util/docker_shell make SYNTH_HDL_FRONTEND=verific`) or set them in
+`util/docker_shell make SYNTH_HDL_FRONTEND=slang`) or set them in
 `config.mk`.
 
 Build that Yosys for the image's operating system (`ubuntu:26.04`), so
@@ -79,15 +79,15 @@ cmake --install build
 ```
 
 Add the frontend's CMake options to the first `cmake` command, then set
-`YOSYS_EXE=<prefix>/bin/yosys` and `SYNTH_HDL_FRONTEND=verific` to select
-it.
+`YOSYS_EXE=<prefix>/bin/yosys` and `SYNTH_HDL_FRONTEND` (see
+`flow/scripts/synth_preamble.tcl` for supported values) to select it.
 
 ### Migrating from the ORFS build options
 
 | Old option | Replacement |
 | --- | --- |
-| `build_openroad.sh --with-verific PATH` (built Yosys with the commercial frontend from its source folder) | Build that Yosys as above and set `YOSYS_EXE` |
-| `Dockerfile.builder` `--build-arg verificPath=PATH` (passed the frontend's source folder) | Build that Yosys for the image's operating system (`ubuntu:26.04`), mount it with `util/docker_shell`, and set `YOSYS_EXE` |
+| The `build_openroad.sh` option that built Yosys with the commercial frontend from its source folder | Build that Yosys as above and set `YOSYS_EXE` |
+| The `Dockerfile.builder` build argument that passed the frontend's source folder | Build that Yosys for the image's operating system (`ubuntu:26.04`), mount it with `util/docker_shell`, and set `YOSYS_EXE` |
 
 ## VHDL
 
