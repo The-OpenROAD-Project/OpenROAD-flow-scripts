@@ -38,16 +38,65 @@ Each says what it fixes and when it can be deleted.
 | Patch | Retires when |
 | --- | --- |
 | `0001-tcl-library-in-share.patch`: `Tcl_Init()` finds Tcl's script library in `share/yosys/tcl` | The registry's Yosys ships Tcl's script library |
+| `0003-bazel-verific-option.patch`: `--@yosys//:enable_verific` and `--@yosys//:verific_library`, for `--config=verific` | The registry's Yosys has the same options |
 | `0002-abc-reverse-levels-exact.patch`: berkeley-abc/abc#630 as merged, applied to abc, reverse levels stay exact across `Aig_ObjReplace` | The registry's abc includes berkeley-abc/abc@564d3abc |
 
 `.bazelrc` also builds abc with `ABC_NO_HISTORY`, as Yosys's own build
 does, so that `yosys-abc` writes no `abc.history` into the working
 directory. That line goes when the registry's abc sets it.
 
+## Verific
+
+`build_openroad.sh --with-verific <path>`, or Docker's `verificPath`
+build argument, builds Yosys with the Verific frontend from a Verific
+folder, as Yosys's CMake build does with `YOSYS_VERIFIC_DIR`:
+
+```shell
+cd etc/yosys
+VERIFIC_DIR=<path> bazelisk --output_base="$(bazelisk info output_base)-verific" \
+    run --config=verific //:install -- <prefix>
+```
+
+A Verific build has an output base of its own: a build option does not
+change Bazel's output paths, so in a shared output base the next build
+without Verific would find the Verific objects and fail.
+
+`verific.bzl` makes the folder a Bazel repository. Every subfolder
+`<component>` with `<component>/<component>-linux.a` is a component: its
+headers go on the include path, its library is linked whole, and the
+components present select the frontend's features (`verilog`,
+`vhdl`, `hier_tree`, ...). Its `vhdl_packages/vdbs_<standard>` are
+installed into `share/yosys/verific/vhdl_vdbs_<standard>`. The
+downloaded clang compiles Yosys's side; nothing is needed on the host.
+`patches/0003-bazel-verific-option.patch` adds the build options to the
+registry's Yosys.
+
+The flow reads Verilog and VHDL with it when `SYNTH_HDL_FRONTEND` is
+`verific`: the `.vhd` and `.vhdl` files in `VERILOG_FILES` with
+`verific -vhdl`, the others with `verific -sv2012`.
+
+### The mock, and what public CI tests
+
+Public CI has no Verific. `test/mock_verific` is a mock of the parts of
+its interface that Yosys's frontend uses, written from Yosys's
+`frontends/verific` sources only. It reads one design,
+`flow/designs/src/hello-vhdl` (`y <= a xor b`), and stops with
+`mock Verific: <function> is not mocked` on anything else. CI builds
+Yosys with it and runs:
+
+```shell
+cd etc/yosys
+bazelisk --output_base="$(bazelisk info output_base)-mock-verific" \
+    test --config=mock_verific //test:all
+```
+
+and synthesises `flow/designs/asap7/hello-vhdl` with that Yosys. This
+tests the build option, the install and the flow's `verific` branch,
+not Verific: never install a Yosys built with the mock.
+
 ## Other Yosys builds
 
-The registry's Yosys has no commercial frontend. To run the flow with a
-Yosys that has one, or any other Yosys build, see
+To run the flow with any other Yosys build, see
 [Run the Flow with Your Own Yosys](../../docs/user/OwnYosys.md).
 
 ## macOS

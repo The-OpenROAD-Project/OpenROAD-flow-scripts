@@ -1,0 +1,39 @@
+# Tests of the Verific option of the Bazel-built Yosys against the mock in
+# mock_verific, which public CI can run without a Verific license:
+#
+#   bazelisk test --config=mock_verific //test:all
+#
+# Without --config=mock_verific the Yosys under test has no Verific and
+# both tests fail.
+
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+# hello_vhdl.vhd imports as y = a xor b: one $xor cell, proven on all four
+# input pairs.
+sh_test(
+    name = "mock_verific_vhdl_test",
+    srcs = ["mock_verific_vhdl_test.sh"],
+    args = [
+        "$(rootpath @yosys)",
+        "$(rootpath hello_vhdl.vhd)",
+    ],
+    data = [
+        "hello_vhdl.vhd",
+        "@yosys",
+    ],
+)
+
+# Negative control: a construct the mock does not have stops Yosys with
+# "mock Verific: ... is not mocked".
+sh_test(
+    name = "mock_verific_not_mocked_test",
+    srcs = ["mock_verific_not_mocked_test.sh"],
+    args = [
+        "$(rootpath @yosys)",
+        "$(rootpath hello_vhdl.vhd)",
+    ],
+    data = [
+        "hello_vhdl.vhd",
+        "@yosys",
+    ],
+)
