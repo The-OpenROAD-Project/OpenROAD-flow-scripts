@@ -25,6 +25,7 @@ OPENROAD_APP_ARGS=()
 
 DOCKER_OS_NAME="ubuntu26.04"
 PROC=-1
+VERIFIC_DIR=""
 
 function usage() {
         cat << EOF
@@ -33,6 +34,7 @@ Usage: $0 [-h|--help] [-o|--local] [-l|--latest]
           [--or_branch BRANCH_NAME] [--or_repo REPO_URL] [--no_init]
           [-s|--skip_openroad] [--openroad_only]
           [-n|--nice] [-t|--threads N]
+          [--with-verific PATH]
           [--openroad-args-overwrite] [--openroad-args STRING]
           [--install-path PATH] [--clean] [--clean-force]
 
@@ -69,6 +71,9 @@ Options:
                             For example: '-no-gui'. Quotes group one argument
                             that holds spaces. All other characters, a
                             backslash included, are literal.
+
+    --with-verific PATH     Build Yosys with the Verific frontend, from the
+                            Verific folder PATH. See etc/yosys/README.md.
 
     --install-path PATH     Path to install tools. Default is ${INSTALL_PATH}.
 
@@ -178,8 +183,12 @@ while (( "$#" )); do
                         DOCKER_COPY_PLATFORMS=1
                         ;;
                 --with-verific)
-                        echo "[ERROR FLW-0035] ORFS no longer builds Yosys with Verific; build it outside ORFS and set YOSYS_EXE, see docs/user/OwnYosys.md." >&2
-                        exit 1
+                        if [ ! -d "$2" ]; then
+                                echo "[ERROR FLW-0035] Verific path '$2' does not exist." >&2
+                                exit 1
+                        fi
+                        VERIFIC_DIR="$(cd "$2" && pwd)"
+                        shift
                         ;;
                 --openroad-args-overwrite)
                         OPENROAD_APP_OVERWRITE_ARGS=1
@@ -293,8 +302,19 @@ __local_build()
         if [[ "${YOSYS_PREFIX}" != /* ]]; then
                 YOSYS_PREFIX="$(pwd)/${YOSYS_PREFIX}"
         fi
+        YOSYS_BAZEL_STARTUP=()
+        YOSYS_BAZEL_ARGS=()
+        if [ -n "${VERIFIC_DIR}" ]; then
+                echo "[INFO FLW-0036] Building Yosys with Verific from ${VERIFIC_DIR}."
+                # A build option does not change Bazel's output paths, so a
+                # Verific build gets an output base of its own; otherwise a
+                # later build without Verific finds its objects and fails.
+                YOSYS_OUTPUT_BASE="$(cd "${DIR}/etc/yosys" && bazelisk info output_base)"
+                YOSYS_BAZEL_STARTUP=("--output_base=${YOSYS_OUTPUT_BASE}-verific")
+                YOSYS_BAZEL_ARGS=(--config=verific "--repo_env=VERIFIC_DIR=${VERIFIC_DIR}")
+        fi
         (cd "${DIR}/etc/yosys" && \
-                ${NICE} bazelisk run --jobs="${PROC}" //:install -- "${YOSYS_PREFIX}" && \
+                ${NICE} bazelisk "${YOSYS_BAZEL_STARTUP[@]}" run --jobs="${PROC}" "${YOSYS_BAZEL_ARGS[@]}" //:install -- "${YOSYS_PREFIX}" && \
                 ./install_licenses.sh "${YOSYS_PREFIX}")
 
         echo "[INFO FLW-0031] Installing kepler-formal"

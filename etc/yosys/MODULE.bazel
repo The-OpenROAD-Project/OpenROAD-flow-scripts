@@ -18,6 +18,7 @@ single_version_override(
     patch_strip = 1,
     patches = [
         "//patches:0001-tcl-library-in-share.patch",
+        "//patches:0003-bazel-verific-option.patch",
     ],
 )
 
@@ -29,6 +30,14 @@ single_version_override(
         "//patches:0002-abc-reverse-levels-exact.patch",
     ],
 )
+
+bazel_dep(name = "rules_cc", version = "0.2.4")
+
+# Verific, for a Yosys with the Verific frontend: --config=verific with
+# VERIFIC_DIR set. Fetched only then. See verific.bzl and README.md.
+verific_repository = use_repo_rule("//:verific.bzl", "verific_repository")
+
+verific_repository(name = "verific")
 
 # A downloaded clang builds everything, with a hermetic sysroot, so the
 # build needs no compiler on the host.

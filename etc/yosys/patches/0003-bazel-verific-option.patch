@@ -1,0 +1,91 @@
+An optional Verific frontend in the Bazel build of Yosys.
+
+The Bazel Central Registry's Yosys builds the Verific frontend without
+Verific: the verific command reports that Yosys was built without it.
+This patch adds `--@yosys//:enable_verific`, off by default like every
+build with no Verific, and `--@yosys//:verific_library=<label>`, the
+library with Verific's headers, its libraries and the
+VERIFIC_*_SUPPORT defines of the components it has. With both set, the
+build compiles the frontend's remaining sources and defines
+YOSYS_ENABLE_VERIFIC everywhere, as Yosys's CMake build does when
+YOSYS_VERIFIC_DIR is set.
+
+Not upstreamed. It retires when the Bazel Central Registry's yosys
+overlay has the same options: delete this file and its line in
+../MODULE.bazel.
+
+diff --git a/BUILD.bazel b/BUILD.bazel
+--- a/BUILD.bazel
++++ b/BUILD.bazel
+@@ -119,6 +119,15 @@
+         "deps": [],
+         "toggles": ["THREADS"],
+     },
++    "verific": {
++        # The Verific frontend (the verific command, read -sv/-vhdl through
++        # it). Verific is commercial: off by default, and the library comes
++        # from `--@yosys//:verific_library=<label>`, which also carries the
++        # VERIFIC_*_SUPPORT defines for the components it has.
++        "default": False,
++        "deps": [":verific_library"],
++        "toggles": ["VERIFIC"],
++    },
+     "zlib": {
+         # Transparent gzip decompression and FST waveform support.
+         "deps": ["@zlib"],
+@@ -130,7 +139,7 @@
+     (
+         bool_flag(
+             name = "enable_" + _feature,
+-            build_setting_default = True,
++            build_setting_default = _info.get("default", True),
+             visibility = ["//visibility:public"],
+         ),
+         config_setting(
+@@ -153,6 +162,17 @@
+     for _feature, _info in FEATURES.items()
+ ]
+ 
++# The Verific libraries, headers and VERIFIC_*_SUPPORT defines, set with
++# `--@yosys//:verific_library=<label>` together with
++# `--@yosys//:enable_verific`. Empty by default: Yosys has no Verific.
++label_flag(
++    name = "verific_library",
++    build_setting_default = ":no_verific",
++    visibility = ["//visibility:public"],
++)
++
++cc_library(name = "no_verific")
++
+ # Everything depends on this through :kernel or :hdrs, so the toggles reach
+ # every source and every out-of-tree plugin as defines.
+ cc_library(
+@@ -529,13 +549,25 @@
+ # Frontend libraries
+ cc_library(
+     name = "frontend_verific",
+-    # As upstream without Verific: verific_clocking.cc, verific_extnets.cc,
+-    # verific_importer.cc and verificsva.cc only build with it.
++    # As upstream: verific_clocking.cc, verific_command.cc,
++    # verific_extnets.cc, verific_importer.cc and verificsva.cc only build
++    # with Verific.
+     srcs = [
+         "frontends/verific/read.cc",
+         "frontends/verific/verific.cc",
+         "frontends/verific/verific_pass.cc",
+-    ],
++    ] + select({
++        ":verific_enabled": [
++            "frontends/verific/verific_clocking.cc",
++            "frontends/verific/verific_clocking.h",
++            "frontends/verific/verific_command.cc",
++            "frontends/verific/verific_extnets.cc",
++            "frontends/verific/verific_importer.cc",
++            "frontends/verific/verific_importer.h",
++            "frontends/verific/verificsva.cc",
++        ],
++        "//conditions:default": [],
++    }),
+     hdrs = [
+         "frontends/verific/verific.h",
+         "frontends/verific/verific_command.h",

@@ -76,23 +76,19 @@ Add the frontend's CMake options to the first `cmake` command, then set
 `YOSYS_EXE=<prefix>/bin/yosys` and `SYNTH_HDL_FRONTEND` (see
 `flow/scripts/synth_preamble.tcl` for supported values) to select it.
 
-### Migrating from the ORFS build options
+### Verific
 
-ORFS no longer builds Yosys from source; it installs the Yosys that
-`etc/yosys` pins. The options that built the commercial frontend into
-that Yosys now stop with an error that points here.
-
-| Old option | Replacement |
-| --- | --- |
-| The `build_openroad.sh` option that built Yosys with the commercial frontend from its source folder | Build that Yosys as above and set `YOSYS_EXE` |
-| The `Dockerfile.builder` build argument that passed the frontend's source folder | Build that Yosys for the image's operating system (`ubuntu:26.04`), mount it with `util/docker_shell`, and set `YOSYS_EXE` |
-| `--yosys-args` and `--yosys-args-overwrite` | Options on the `cmake` command above |
+ORFS builds the Yosys it installs with Verific itself:
+`build_openroad.sh --with-verific <path>`, or Docker's `verificPath`
+build argument, see `etc/yosys/README.md`. `--yosys-args` and
+`--yosys-args-overwrite` are gone; for other options, build Yosys as
+above.
 
 ## VHDL
 
-ORFS has no VHDL sources, and its synthesis scripts
-(`flow/scripts/synth_preamble.tcl`) have no VHDL or `ghdl` frontend
-branch. The Microwatt design in `flow/designs/sky130hd/microwatt` is
+With `SYNTH_HDL_FRONTEND=verific`, the flow reads the `.vhd` and `.vhdl`
+files in `VERILOG_FILES` with Verific, see `flow/designs/asap7/hello-vhdl`.
+There is no `ghdl` frontend branch. The Microwatt design in `flow/designs/sky130hd/microwatt` is
 written in VHDL, and its core in `flow/designs/src/microwatt/microwatt.v`
 is Verilog that GHDL and Yosys produced outside ORFS.
 

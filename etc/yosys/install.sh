@@ -51,6 +51,15 @@ mkdir -p "${prefix}/bin" "${prefix}/share/yosys/plugins"
 cp -L "${yosys}" "${runfiles}/yosys-abc" "${prefix}/bin/"
 cp -RL "${runfiles}/share/." "${prefix}/share/yosys/"
 cp -L "${slang}" "${prefix}/share/yosys/plugins/slang.so"
+# A Yosys built with Verific's vhdl component reads its VHDL packages from
+# share/yosys/verific/vhdl_vdbs_<standard>. They are in the runfiles only
+# then (--config=verific), and only if VERIFIC_DIR has vhdl_packages/.
+for vdbs in "${RUNFILES_DIR:-$0.runfiles}"/*verific/vhdl_packages/vdbs_*; do
+    [[ -d "${vdbs}" ]] || continue
+    standard="${vdbs##*/vdbs_}"
+    mkdir -p "${prefix}/share/yosys/verific"
+    cp -RL "${vdbs}" "${prefix}/share/yosys/verific/vhdl_vdbs_${standard}"
+done
 chmod -R u+w "${prefix}/bin/yosys" "${prefix}/bin/yosys-abc" "${prefix}/share/yosys"
 
 echo "Yosys installed to $(cd "${prefix}" && pwd)/bin/yosys"

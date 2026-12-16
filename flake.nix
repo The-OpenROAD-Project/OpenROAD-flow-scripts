@@ -22,7 +22,8 @@
         pkgs = nixpkgs.legacyPackages.${system};
         # The patches etc/yosys carries, without their changes to the files
         # of the Bazel build. A NNNN-abc-*.patch is against abc, which is
-        # abc/ in the Yosys source.
+        # abc/ in the Yosys source. A NNNN-bazel-*.patch changes only the
+        # Bazel build and is left out.
         yosysPatches = map
           (name: pkgs.runCommand name { } ''
             ${pkgs.patchutils}/bin/filterdiff -x '*.bazel' -x '*.bzl' \
@@ -30,7 +31,9 @@
                 "--strip=1 --addoldprefix=a/abc/ --addnewprefix=b/abc/"} \
               ${./etc/yosys/patches + "/${name}"} > $out
           '')
-          (builtins.filter (pkgs.lib.hasSuffix ".patch")
+          (builtins.filter
+            (name: pkgs.lib.hasSuffix ".patch" name
+              && !(pkgs.lib.hasInfix "-bazel-" name))
             (builtins.attrNames (builtins.readDir ./etc/yosys/patches)));
         yosysPackage = yosys.packages.${system}.default.overrideAttrs (old: {
           patches = (old.patches or [ ]) ++ yosysPatches;

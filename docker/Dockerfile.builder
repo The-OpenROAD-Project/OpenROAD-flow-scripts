@@ -15,13 +15,6 @@ FROM $fromImage AS orfs-base
 WORKDIR /OpenROAD-flow-scripts
 COPY --link dev_env.sh dev_env.sh
 COPY --link build_openroad.sh build_openroad.sh
-ARG verificPath=""
-RUN <<EOF
-if [ -n "${verificPath}" ]; then
-    echo "Error: ORFS no longer builds Yosys with Verific; build it outside ORFS and set YOSYS_EXE, see docs/user/OwnYosys.md." >&2
-    exit 1
-fi
-EOF
 
 FROM orfs-base AS orfs-tools-builder
 
@@ -31,11 +24,26 @@ COPY --link --exclude=OpenROAD --exclude=AutoTuner --exclude=install tools tools
 COPY --link etc/kepler-formal etc/kepler-formal
 COPY --link etc/yosys etc/yosys
 ARG numThreads=$(nproc)
+# A Verific folder in the build context, for a Yosys with the Verific
+# frontend; see etc/yosys/README.md. Removed from the image after the build.
+ARG verificPath=""
 
-RUN ./build_openroad.sh --no_init \
-                        --local \
-                        --skip_openroad \
-                        --threads ${numThreads}
+RUN <<EOF
+set -e
+if [ -n "${verificPath}" ]; then
+    verificArgs="--with-verific ${verificPath}"
+else
+    verificArgs=""
+fi
+./build_openroad.sh --no_init \
+                    --local \
+                    --skip_openroad \
+                    --threads ${numThreads} \
+                    ${verificArgs}
+if [ -n "${verificPath}" ]; then
+    rm -rf "${verificPath}"
+fi
+EOF
 
 # Collect LICENSE files from tool source trees into the install directory so
 # they are available in the final image.
