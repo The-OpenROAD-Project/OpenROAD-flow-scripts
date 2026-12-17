@@ -37,8 +37,8 @@ entries:
   - file: user/InstructionsForAutoTuner.md
     title: AutoTuner
 
-- file: Manpage.md
-  title: Manpages
+- url: https://openroad.readthedocs.io/en/latest/
+  title: OpenROAD Documentation
 
 - file: contrib/GettingInvolved.md
   title: Getting Involved
