@@ -81,18 +81,26 @@ Options for `./build_openroad.sh` script
 |-------------------------------|---------------------------------------------------------------------------------------|
 | `-h` or `--help`              | Print help message.                                                                   |
 | `-o` or  `--local`            | Build locally instead of building a Docker image.                                     |
-| `-l` or  `--latest`           | Use the head of branch --or_branch or 'master' by default for tools/OpenROAD.         |
-| `--or_branch BRANCH_NAME`     | Use the head of branch BRANCH for tools/OpenROAD.                                     |
-| `--or_repo REPO_URL`          | Use a fork at REPO-URL (https/ssh) for tools/OpenROAD.                                |
 | `--no_init`                   | Skip initializing submodules.                                                         |
-| `-t N` or `--threads N`       | Use N cpus when compiling software.                                                   |
-| `-n` or `--nice`              | Nice all jobs. Use all cpus unless `--threads` is also given, then use N threads.     |
-| `--openroad-args-overwrite`   | Do not use default flags set by this script during OpenROAD app compilation.          |
-| `--openroad-args STRING`      | Aditional compilation flags for OpenROAD app compilation.                             |
+| `-s` or `--skip_openroad`     | Skip building OpenROAD.                                                               |
+| `--openroad_only`             | Build only OpenROAD; skip Yosys, kepler-formal and make. Requires `--local`.          |
+| `-j N` or `--jobs N`          | Run N Bazel jobs at a time when compiling software.                                   |
+| `-n` or `--nice`              | Nice all jobs. Use all cpus unless `--jobs` is also given, then run N jobs.           |
+| `--openroad-args STRING`      | Additional Bazel options for building OpenROAD in `etc/openroad`, such as `--override_module=openroad=/path/to/OpenROAD`. |
 | `--install-path PATH`         | Path to install tools. Default is `${INSTALL_PATH}`.                                  |
 | `--clean`                     | Call git clean interactively before compile. Useful to remove old build files.        |
 | `--clean-force`               | Call git clean before compile. WARNING: this option will not ask for confirmation. Useful to remove old build files. |
 | `-c` or `--copy-platforms`    | Only applicable for docker builds. Copy platforms to inside docker image.             |
+
+`etc/openroad/MODULE.bazel` pins OpenROAD and lists the patches ORFS
+carries on it. The options that chose the `tools/OpenROAD` submodule's
+commit are gone with the submodule: for `--latest`, `--or_branch` and
+`--or_repo`, change the `commit` or `remote` there, or build an OpenROAD
+checkout with `--openroad-args '--override_module=openroad=/path/to/OpenROAD'`.
+`--threads` is now `--jobs`, and `--openroad-args-overwrite` is gone:
+`etc/openroad/.bazelrc` holds the default options. How to bump OpenROAD,
+carry a patch and build a local checkout is in
+[etc/openroad/README.md](https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts/blob/master/etc/openroad/README.md).
 | `--docker-args-overwrite`     | Only applicable for docker builds. Do not use default flags set by this script for Docker builds.  |
 | `--docker-args STRING`        | Only applicable for docker builds. Additional compilation flags for Docker build.     |
 

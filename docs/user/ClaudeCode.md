@@ -69,11 +69,8 @@ CONTAINER_NAME=claude-2 ./claude.sh
 When using `--shell`, tools are already on `PATH`:
 
 ```shell
-# CMake build
-./build_openroad.sh --local --no_init -t $(nproc)
-
-# Bazel build
-cd tools/OpenROAD && bazel build //...
+# Build the tools, OpenROAD from etc/openroad
+./build_openroad.sh --local --no_init --jobs $(nproc)
 
 # Run an ORFS flow
 cd flow && make DESIGN_CONFIG=./designs/nangate45/gcd/config.mk

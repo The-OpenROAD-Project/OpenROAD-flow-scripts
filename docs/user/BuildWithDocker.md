@@ -73,10 +73,10 @@ cd OpenROAD-flow-scripts
 ./build_openroad.sh
 ```
 
-You can restrict the number of CPUs with the `-t|--threads N` argument:
+You can restrict the number of CPUs with the `-j|--jobs N` argument:
 
 ``` shell
-./build_openroad.sh --threads N
+./build_openroad.sh --jobs N
 ```
 
 ## Verify Installation
@@ -158,5 +158,5 @@ cd OpenROAD-flow-scripts
 
 Valid values for `$OS_NAME` are `ubuntu26.04` and `ubuntu24.04`.
 
-`DockerHelper.sh` passes the OpenROAD version from the `tools/OpenROAD` checkout to the builder.
-It appends `-dirty` when the checkout has changes to tracked files.
+The builder builds the OpenROAD that `etc/openroad/MODULE.bazel` pins, with the patches listed there.
+`openroad -version` prints that commit and the number of patches.

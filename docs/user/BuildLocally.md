@@ -25,9 +25,10 @@ Make sure `python3` is Python 3.12 or newer, then run `sudo ./setup.sh` again to
 ./build_openroad.sh --local
 ```
 
-This builds OpenROAD from `tools/OpenROAD` and installs Yosys and
-kepler-formal from the versions that `etc/yosys` and `etc/kepler-formal`
-pin; see the `README.md` in each. Bazel downloads the compiler and the
+This builds OpenROAD, Yosys, kepler-formal and GNU make at the versions
+that `etc/openroad`, `etc/yosys`, `etc/kepler-formal` and `etc/make`
+pin; see the `README.md` in each.
+OpenROAD is the command-line build with the web viewer and no Qt GUI. Bazel downloads the compiler and the
 libraries they need, so `setup.sh` installs no compiler.
 
 To run the flow with a Yosys you build yourself, for example one with a
@@ -54,19 +55,21 @@ cd flow
 ./make
 ```
 
-You can view final layout images in OpenROAD GUI using this command.
+You can view the final layout in OpenROAD's web viewer using this command.
 
 ``` shell
-./make gui_final
+./make web_final
 ```
 
 ![gcd_final.webp](../images/gcd_final.webp)
 
 ## Compiling and debugging in Visual Studio Code
 
+To change OpenROAD, clone it, apply the patches ORFS carries and build
+the checkout; see "Local development" in `etc/openroad/README.md`.
 Set up environment variables using `dev_env.sh`, then start Visual Studio Code.
 
 ``` shell
 . ./dev_env.sh
-code tools/OpenROAD/
+code /path/to/OpenROAD/
 ```

@@ -1,24 +1,24 @@
 ### Forking OpenROAD
 
-OpenROAD-flow-scripts uses OpenROAD as a Git submodule at `tools/OpenROAD`. When you
-fork OpenROAD-flow-scripts, the submodule URL in `.gitmodules` still points to the
-upstream OpenROAD repository. If your contribution requires changes to OpenROAD, you
-must also fork it and update the submodule remote in your local clone.
+`etc/openroad/MODULE.bazel` pins the OpenROAD that OpenROAD-flow-scripts
+builds, by commit, and lists the patches it carries on it in
+`etc/openroad/patches/`. If your contribution requires changes to
+OpenROAD, either:
 
-1. Fork [OpenROAD](https://github.com/The-OpenROAD-Project/OpenROAD) on GitHub.
+1. carry the change as a patch in `etc/openroad/patches/`, as
+   `etc/openroad/README.md` describes. A pull request on
+   OpenROAD-flow-scripts then tests it on the flow's designs in CI before
+   it is proposed to OpenROAD; or
 
-2. After cloning your OpenROAD-flow-scripts fork recursively, update the submodule
-   remote to point to your OpenROAD fork:
-
-```shell
-cd tools/OpenROAD
-git remote set-url origin https://github.com/your-user-name/OpenROAD.git
-git remote add upstream https://github.com/The-OpenROAD-Project/OpenROAD.git
-```
-
-3. Verify the remotes are set correctly:
+2. fork [OpenROAD](https://github.com/The-OpenROAD-Project/OpenROAD) on
+   GitHub and point the `git_override` in `etc/openroad/MODULE.bazel` at
+   your fork and commit:
 
 ```shell
-git remote -v
+    commit = "<a commit on your fork>",
+    remote = "https://github.com/your-user-name/OpenROAD.git",
 ```
+
+To build a local OpenROAD checkout instead, see "Local development" in
+`etc/openroad/README.md`.
 

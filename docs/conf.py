@@ -167,7 +167,7 @@ def setup(app):
     get_file_from_url(url, "SupportedOS.md")
 
     # Adapt the downloaded GitGuide for ORFS: rename references and inject
-    # ORFS-specific submodule forking instructions from GitGuideAdapter.md.
+    # ORFS-specific OpenROAD forking instructions from GitGuideAdapter.md.
     with open("contrib/GitGuide.md", "r") as f:
         content = f.read()
     content = (

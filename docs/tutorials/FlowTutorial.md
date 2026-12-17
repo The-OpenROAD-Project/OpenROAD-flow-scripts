@@ -800,6 +800,13 @@ increase the area to meet timing regardless of the netlist produced earlier.
 This section describes OpenROAD-flow-scripts floorplanning and
 placement functions using the GUI.
 
+The examples below are tests in OpenROAD's source tree. Clone it next
+to `flow/`:
+
+```shell
+git clone --recursive https://github.com/The-OpenROAD-Project/OpenROAD ../OpenROAD
+```
+
 #### Floorplan Initialization Based On Core And Die Area
 
 Refer to the following OpenROAD built-in examples
@@ -809,7 +816,7 @@ Run the following commands in the terminal in OpenROAD tool root directory to bu
 floorplan.
 
 ```shell
-cd ../tools/OpenROAD/openroad/ifp/test/
+cd ../OpenROAD/openroad/ifp/test/
 openroad -gui
 ```
 
@@ -833,7 +840,7 @@ Run the following commands in the terminal in OpenROAD tool root directory to vi
 initialized:
 
 ```shell
-cd ../tools/OpenROAD/openroad/ifp/test/
+cd ../OpenROAD/openroad/ifp/test/
 openroad -gui
 ```
 
@@ -863,7 +870,7 @@ Refer to the built-in examples [here](https://github.com/The-OpenROAD-Project/Op
 Launch openroad GUI by running the following command(s) in the terminal in OpenROAD tool root directory:
 
 ```shell
-cd ../tools/OpenROAD/openroad/ppl/test/
+cd ../OpenROAD/openroad/ppl/test/
 openroad -gui
 ```
 
@@ -907,7 +914,7 @@ Refer to the built-in examples [here](https://github.com/The-OpenROAD-Project/Op
 Launch openroad GUI by running the following command(s) in the terminal in OpenROAD tool root directory:
 
 ```shell
-cd ../tools/OpenROAD/openroad/pad/test/
+cd ../OpenROAD/openroad/pad/test/
 openroad -gui
 ```
 
@@ -936,7 +943,7 @@ Refer to the built-in examples [here](https://github.com/The-OpenROAD-Project/Op
 Launch openroad GUI by running the following command(s) in the terminal in OpenROAD tool root directory:
 
 ```shell
-cd ../tools/OpenROAD/openroad/pdn/test
+cd ../OpenROAD/openroad/pdn/test
 openroad -gui
 ```
 
@@ -971,7 +978,7 @@ Refer to the built-in examples [here](https://github.com/The-OpenROAD-Project/Op
 Launch openroad by running the following command(s) in the terminal in OpenROAD tool root directory:
 
 ```shell
-cd ../tools/OpenROAD/openroad/psm/test
+cd ../OpenROAD/openroad/psm/test
 openroad
 ```
 
@@ -1025,7 +1032,7 @@ to learn about Tap/endcap cell insertion.
 To view this in OpenROAD GUI by running the following command(s) in the terminal in OpenROAD tool root directory:
 
 ```shell
-cd ../tools/OpenROAD/openroad/tap/test/
+cd ../OpenROAD/openroad/tap/test/
 openroad -gui
 ```
 
@@ -1052,7 +1059,7 @@ to learn about Tie cell insertion.
 To check this in OpenROAD tool root directory:
 
 ```shell
-cd ../tools/OpenROAD/openroad/ifp/test/
+cd ../OpenROAD/openroad/ifp/test/
 openroad
 ```
 
@@ -1094,7 +1101,7 @@ Placement density impacts how widely standard cells are placed in the
 core area. To view this in OpenROAD GUI run the following command(s) in the terminal in OpenROAD tool root directory:
 
 ```shell
-cd ../tools/OpenROAD/openroad/gpl/test/
+cd ../OpenROAD/openroad/gpl/test/
 openroad -gui
 ```
 
@@ -1130,7 +1137,7 @@ Explore macro placement with halo spacing, refer to the example
 
 Launch GUI by running the following command(s) in the terminal in OpenROAD tool root directory:
 ```shell
-cd ../tools/OpenROAD/openroad/mpl/test
+cd ../OpenROAD/openroad/mpl/test
 openroad -gui
 ```
 
@@ -1216,7 +1223,7 @@ Refer to the built-in example [here](https://github.com/The-OpenROAD-Project/Ope
 Launch GUI by running the following command(s) in the terminal in OpenROAD tool root directory:
 
 ```shell
-cd ../tools/OpenROAD/openroad/rsz/test/
+cd ../OpenROAD/openroad/rsz/test/
 openroad -gui
 ```
 
@@ -1331,7 +1338,7 @@ Refer to the built-in example [here](https://github.com/The-OpenROAD-Project/Ope
 Launch OpenROAD in an interactive mode by running the following command(s) in the terminal in OpenROAD tool root directory:
 
 ```shell
-cd ../tools/OpenROAD/openroad/rsz/test/
+cd ../OpenROAD/openroad/rsz/test/
 openroad
 ```
 
@@ -1475,7 +1482,7 @@ Check hold violation post-global routing using the following Tcl
 commands. Run below steps in terminal in OpenROAD tool root directory:
 
 ```shell
-cd ../tools/OpenROAD/openroad/rsz/test/
+cd ../OpenROAD/openroad/rsz/test/
 openroad -gui
 ```
 
@@ -1542,7 +1549,7 @@ Refer to the built-in example [here](https://github.com/The-OpenROAD-Project/Ope
 Launch OpenROAD GUI by running the following command(s) in the terminal in OpenROAD tool root directory:
 
 ```shell
-cd ../tools/OpenROAD/openroad/cts/test/
+cd ../OpenROAD/openroad/cts/test/
 openroad -gui
 ```
 
@@ -1580,7 +1587,7 @@ creation of a well-balanced clock tree.
 Launch OpenROAD GUI by running the following command(s) in the terminal in OpenROAD tool root directory:
 
 ```shell
-cd ../tools/OpenROAD/openroad/cts/test/
+cd ../OpenROAD/openroad/cts/test/
 openroad -gui
 ```
 
@@ -1681,7 +1688,7 @@ Refer to the built-in examples [here](https://github.com/The-OpenROAD-Project/Op
 Run these Tcl commands in the terminal in OpenROAD tool root directory:
 
 ```shell
-cd ../tools/OpenROAD/openroad/cts/test/
+cd ../OpenROAD/openroad/cts/test/
 openroad
 source post_cts_opt.tcl
 report_cts
@@ -1713,7 +1720,7 @@ to learn about filler cell insertion.
 To view this in OpenROAD GUI run the following command(s) in the terminal in OpenROAD tool root directory:
 
 ```shell
-cd ../tools/OpenROAD/openroad/grt/test/
+cd ../OpenROAD/openroad/grt/test/
 openroad -gui
 ```
 
@@ -1754,7 +1761,7 @@ Refer to the built-in example [here](https://github.com/The-OpenROAD-Project/Ope
 Launch OpenROAD GUI by running the following command(s) in the terminal in OpenROAD tool root directory:
 
 ```shell
-cd ../tools/OpenROAD/openroad/grt/test/
+cd ../OpenROAD/openroad/grt/test/
 openroad -gui
 ```
 
@@ -1802,7 +1809,7 @@ Refer to the built-in example [here](https://github.com/The-OpenROAD-Project/Ope
 Launch OpenROAD GUI by running the following command(s) in the terminal in OpenROAD tool root directory:
 
 ```shell
-cd ../tools/OpenROAD/openroad/drt/test/
+cd ../OpenROAD/openroad/drt/test/
 openroad -gui
 ```
 
@@ -1878,7 +1885,7 @@ Refer to the built-in example [here](https://github.com/The-OpenROAD-Project/Ope
 Launch OpenROAD by running the following command(s) in the terminal in OpenROAD tool root directory:
 
 ```shell
-cd ../tools/OpenROAD/openroad/ant/test/
+cd ../OpenROAD/openroad/ant/test/
 openroad
 ```
 
@@ -1965,7 +1972,7 @@ Refer to the built-in example [here](https://github.com/The-OpenROAD-Project/Ope
 Launch OpenROAD tool by running the following command(s) in the terminal in OpenROAD tool root directory:
 
 ```shell
-cd ../tools/OpenROAD/openroad/rcx/test/
+cd ../OpenROAD/openroad/rcx/test/
 openroad
 ```
 
@@ -2031,7 +2038,7 @@ Refer to the built-in example [here](https://github.com/The-OpenROAD-Project/Ope
 Launch OpenROAD GUI by running the following command(s) in the terminal in OpenROAD tool root directory:
 
 ```shell
-cd ../tools/OpenROAD/openroad/grt/test/
+cd ../OpenROAD/openroad/grt/test/
 openroad -gui
 ```
 
