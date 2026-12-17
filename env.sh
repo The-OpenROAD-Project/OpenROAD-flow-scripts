@@ -6,9 +6,6 @@ function __setpaths() {
     DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]:-${(%):-%x}}")")"
   fi
 
-  export OPENROAD=${DIR}/tools/OpenROAD
-  echo "OPENROAD: ${OPENROAD}"
-
   # Set user paths and environment variables here,
   # developer settings go in ./dev_env.sh
   export PATH=${DIR}/tools/install/OpenROAD/bin:$PATH

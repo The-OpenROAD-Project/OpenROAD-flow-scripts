@@ -25,7 +25,7 @@ elif [[ "$@" == "-tools" ]]; then
         ./etc/DockerTag.sh -dev
         cat ./build_openroad.sh ./dev_env.sh ./etc/install_tool.sh
         cat "${ignore_file}"
-        git ls-tree HEAD tools/ | grep -v -e 'tools/OpenROAD$' -e 'tools/AutoTuner$' -e 'tools/yosys$'
+        git ls-tree HEAD tools/ | grep -v -e 'tools/AutoTuner$' -e 'tools/yosys$'
         # The Yosys and make versions and the Bazel settings that install them.
         git ls-tree -r HEAD etc/yosys etc/make
         # The kepler-formal version and the Bazel settings that install it.
@@ -33,7 +33,6 @@ elif [[ "$@" == "-tools" ]]; then
     } | sha256sum | awk '{print substr($1, 1, 6)}'
 elif [[ "$@" == "-master" ]]; then
     git fetch --tags >&2
-    git -C tools/OpenROAD fetch --tags >&2
     git describe
 else
     echo "Usage:"

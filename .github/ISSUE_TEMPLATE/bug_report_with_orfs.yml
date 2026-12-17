@@ -48,7 +48,7 @@ body:
         ---
         #### This part is incredibly important:
 
-        Please run the following shell command in the OpenROAD root folder e.g "tools/OpenROAD":
+        Please run the following shell command in an OpenROAD source checkout, at the commit etc/openroad/MODULE.bazel pins:
         ```
         ./etc/Env.sh
         ```

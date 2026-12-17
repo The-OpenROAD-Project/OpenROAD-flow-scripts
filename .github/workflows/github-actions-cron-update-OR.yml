@@ -1,4 +1,4 @@
-name: Create draft PR for updated OpenROAD submodule
+name: Create draft PR for updated OpenROAD
 on:
   schedule:
   - cron: "0 8 * * *"
@@ -14,19 +14,19 @@ jobs:
   update:
     runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && 'self-hosted-ubuntu-26.04' || 'ubuntu-26.04' }}
     steps:
-      - name: Check out repository code recursively
+      - name: Check out repository code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          submodules: recursive
-      - name: Pull changes in OpenROAD submodule
+      - name: Move etc/openroad to the head of OpenROAD's master
         id: remote-update
         run: |
-          cd tools/OpenROAD
-          git config --local user.email "github-actions[bot]@users.noreply.github.com"
-          git config --local user.name "github-actions[bot]"
-          echo "::set-output name=has_update::$(git --no-pager diff --name-only origin/master..HEAD)"
-          git checkout master
-          git pull
+          head=$(git ls-remote https://github.com/The-OpenROAD-Project/OpenROAD.git refs/heads/master | cut -f1)
+          if [[ ! "${head}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::no commit for OpenROAD's master: '${head}'"
+            exit 1
+          fi
+          sed -i "s/^    commit = \"[0-9a-f]\{40\}\",$/    commit = \"${head}\",/" etc/openroad/MODULE.bazel
+          grep -q "^    commit = \"${head}\",$" etc/openroad/MODULE.bazel
+          echo "has_update=$(git diff --name-only)" >> "$GITHUB_OUTPUT"
       - if: "steps.remote-update.outputs.has_update != ''"
         name: Create Draft PR
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1  # v8.1.3
@@ -34,13 +34,13 @@ jobs:
           token: ${{ github.token }}
           signoff: true
           delete-branch: true
-          title: 'Update OpenROAD submodule'
+          title: 'Update OpenROAD'
           body: |
-            Automated action to update tools/OpenROAD submodule.
+            Automated action to move the OpenROAD commit in etc/openroad/MODULE.bazel to the head of OpenROAD's master. A carried patch in etc/openroad/patches that no longer applies fails the build; drop or refresh it, see etc/openroad/README.md.
           reviewers: |
             vvbandeira
             maliberty
           draft: true
           branch: update-openroad
           commit-message: |
-              [BOT] Update OpenROAD submodule
+              [BOT] Update OpenROAD

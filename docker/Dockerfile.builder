@@ -27,7 +27,7 @@ FROM orfs-base AS orfs-tools-builder
 
 # Exclude install so a local build's output (e.g. tools/install/OpenROAD)
 # cannot leak into the image; the build below starts from an empty install.
-COPY --link --exclude=OpenROAD --exclude=AutoTuner --exclude=install tools tools
+COPY --link --exclude=AutoTuner --exclude=install tools tools
 COPY --link etc/install_tool.sh etc/install_tool.sh
 COPY --link etc/kepler-formal etc/kepler-formal
 COPY --link etc/yosys etc/yosys
