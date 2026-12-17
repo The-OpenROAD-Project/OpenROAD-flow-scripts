@@ -283,37 +283,14 @@ __local_build()
         # etc/yosys, etc/kepler-formal and etc/make pin Yosys,
         # kepler-formal and GNU make; Bazel downloads them, their
         # dependencies and the compiler. See the README.md in each.
-        if ! command -v bazelisk &> /dev/null; then
-                echo "[ERROR FLW-0034] Yosys, kepler-formal and make need bazelisk; run etc/DependencyInstaller.sh -common." >&2
-                exit 1
-        fi
-
         echo "[INFO FLW-0017] Installing Yosys."
-        YOSYS_PREFIX="${INSTALL_PATH}/yosys"
-        if [[ "${YOSYS_PREFIX}" != /* ]]; then
-                YOSYS_PREFIX="$(pwd)/${YOSYS_PREFIX}"
-        fi
-        (cd "${DIR}/etc/yosys" && \
-                ${NICE} bazelisk run --jobs="${PROC}" //:install -- "${YOSYS_PREFIX}" && \
-                ./install_licenses.sh "${YOSYS_PREFIX}")
+        ${NICE} ./etc/install_tool.sh yosys "${INSTALL_PATH}/yosys" --jobs="${PROC}"
 
         echo "[INFO FLW-0031] Installing kepler-formal"
-        KEPLER_PREFIX="${INSTALL_PATH}/kepler-formal"
-        if [[ "${KEPLER_PREFIX}" != /* ]]; then
-                KEPLER_PREFIX="$(pwd)/${KEPLER_PREFIX}"
-        fi
-        (cd "${DIR}/etc/kepler-formal" && \
-                ${NICE} bazelisk run --jobs="${PROC}" //:install -- "${KEPLER_PREFIX}" && \
-                ./install_licenses.sh "${KEPLER_PREFIX}")
+        ${NICE} ./etc/install_tool.sh kepler-formal "${INSTALL_PATH}/kepler-formal" --jobs="${PROC}"
 
         echo "[INFO FLW-0035] Installing make."
-        MAKE_PREFIX="${INSTALL_PATH}/make"
-        if [[ "${MAKE_PREFIX}" != /* ]]; then
-                MAKE_PREFIX="$(pwd)/${MAKE_PREFIX}"
-        fi
-        (cd "${DIR}/etc/make" && \
-                ${NICE} bazelisk run --jobs="${PROC}" //:install -- "${MAKE_PREFIX}" && \
-                ./install_licenses.sh "${MAKE_PREFIX}")
+        ${NICE} ./etc/install_tool.sh make "${INSTALL_PATH}/make" --jobs="${PROC}"
 }
 
 __update_openroad_app_remote()
