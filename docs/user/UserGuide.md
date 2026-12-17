@@ -10,16 +10,16 @@
 
 The repository has two main directories:
 
-1. `tools/`: source submodules for Yosys, [OpenROAD](https://github.com/The-OpenROAD-Project/OpenROAD), and supporting flow tools.
+1. `tools/`: Yosys and [OpenROAD](https://github.com/The-OpenROAD-Project/OpenROAD) sources (Git submodules), plus other flow tools such as AutoTuner.
 2. `flow/`: Makefile recipes, stage scripts, public platform files, and reference designs.
 
 ## Installation and setup
 
 Choose the installation method that fits your environment:
 
-- [Docker Shell](DockerShell.md) and [Build Using Docker](BuildWithDocker.md): run or build containerized ORFS images.
-- [Build Using Pre-built Binaries](BuildWithPrebuilt.md): install pre-built OpenROAD packages with Yosys and KLayout.
-- [bazel-orfs](https://github.com/The-OpenROAD-Project/bazel-orfs): run and customize the flow with Bazel without installing host dependencies.
+- [Docker Shell](DockerShell.md) and [Build Using Docker](BuildWithDocker.md): run or build containerized ORFS images (see also [Claude Code in Docker](ClaudeCode.md)).
+- [Build Using Pre-built Binaries](BuildWithPrebuilt.md): install the pre-built OpenROAD package along with Yosys and KLayout's Python module.
+- [bazel-orfs](https://github.com/The-OpenROAD-Project/bazel-orfs): run and customize the flow on Linux with Bazel (requires Bazelisk).
 - [Build Locally](BuildLocally.md): compile the toolchain from source on a supported Linux host (see also [Run the Flow with Your Own Yosys](OwnYosys.md)).
 - [Build Using WSL](BuildWithWSL.md): set up Docker or local builds on Windows Subsystem for Linux.
 
@@ -30,9 +30,9 @@ Choose the installation method that fits your environment:
 - [Flow Variables](FlowVariables.md): reference for Makefile and stage environment variables.
 - [Generated Memory Macros (`AUTO_MEMORIES`)](AutoMemories.md): configure automatic memory macro generation.
 - [KLayout DRC and LVS Decks in Python](KLayoutPythonDecks.md): run and write Python-based DRC and LVS decks.
-- [Tips on Building Large Designs](LargeDesigns.md): scale runtime and memory for larger designs.
+- [Tips on Building Large Designs](LargeDesigns.md): detect and handle inferred memories that expand to flip-flops during synthesis.
 - [3D Hybrid Bonding Yield Flow](ThreeDFlow.md): run the 3D hybrid bonding flow.
-- [Metrics](../contrib/Metrics.md): inspect flow stage metrics and reports.
+- [Metrics](../contrib/Metrics.md): check QoR metrics against the CI dashboard baseline with `make metadata`.
 - [AutoTuner](InstructionsForAutoTuner.md): run automated hyperparameter search and sweeps.
 
 ## Additional references
