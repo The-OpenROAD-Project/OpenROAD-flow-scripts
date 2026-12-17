@@ -31,11 +31,12 @@ proc load_stage_input { design_file args } {
   load_design_from $::env(INPUT_RESULTS_DIR) $design_file {*}$args
 }
 
-# -liberty drive|full: the view read of the libraries FILTERED_LIBS names
-# (read_liberty -filter); full, the default, reads them whole. Every other
-# library is read whole.
+# -liberty drive|full: the view of the libraries, see LIBERTY_VIEW; full,
+# the default, reads every library as it is. -keep_ccs: drive still reads
+# the CCS models, for global route, which times with prima on them when
+# LIB_MODEL=CCS.
 proc load_design_from { dir design_file args } {
-  sta::parse_key_args "load_design" args keys {-liberty} flags {}
+  sta::parse_key_args "load_design" args keys {-liberty} flags {-keep_ccs}
   sta::check_argc_eq0 "load_design" $args
   set liberty_view full
   if { [info exists keys(-liberty)] } {
@@ -44,6 +45,7 @@ proc load_design_from { dir design_file args } {
       error "load_design -liberty $liberty_view: the view is drive or full."
     }
   }
+  set liberty_keep_ccs [info exists flags(-keep_ccs)]
   # Do not reload if design is already loaded
   set db [ord::get_db]
   if { [$db getChip] ne "NULL" && [[$db getChip] getBlock] ne "NULL" } {

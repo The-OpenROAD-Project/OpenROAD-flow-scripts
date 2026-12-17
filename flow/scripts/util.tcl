@@ -593,11 +593,30 @@ proc binary_lib_usable { blib } {
   return $usable
 }
 
-# read_liberty's -filter for lib_file in liberty_view: the view when
-# FILTERED_LIBS names lib_file and the view is not full, none otherwise.
-proc liberty_filter_args { lib_file liberty_view } {
-  if { $liberty_view ne "full" && $lib_file in $::env(FILTERED_LIBS) } {
-    return [list -filter $liberty_view]
+# The reduced model of a block's library: <name>_reduced.lib beside
+# <name>.lib, which generate_abstract writes (write_timing_model -reduced).
+proc reduced_lib_path { lib_file } {
+  return [regsub {\.lib(\.gz)?$} $lib_file _reduced.lib]
+}
+
+# The file to read of lib_file in liberty_view, and whether it is a reduced
+# model: drive reads the model reduced_libs has for lib_file, full reads
+# lib_file.
+proc liberty_view_file { lib_file liberty_view reduced_libs } {
+  if { $liberty_view eq "drive" } {
+    set reduced [reduced_lib_path $lib_file]
+    if { $reduced in $reduced_libs } {
+      return [list $reduced 1]
+    }
+  }
+  return [list $lib_file 0]
+}
+
+# read_liberty's flags for a library in liberty_view: drive reads a library
+# that has no reduced model without its CCS models unless keep_ccs.
+proc liberty_view_flags { reduced liberty_view keep_ccs } {
+  if { $liberty_view eq "drive" && !$reduced && !$keep_ccs } {
+    return -skip_ccs
   }
   return {}
 }
