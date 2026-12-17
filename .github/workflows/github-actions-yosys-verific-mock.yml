@@ -5,6 +5,8 @@ name: Yosys Verific option
 # a Verific license. See etc/yosys/README.md.
 on:
   push:
+    branches:
+      - master
     paths:
       - 'build_openroad.sh'
       - 'dev_env.sh'
@@ -51,6 +53,26 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 1
+      - name: Set up bazel
+        # GitHub-hosted ubuntu runners preinstall bazelisk, but self-hosted
+        # runners do not. Install it explicitly so the workflow works on both.
+        uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab  # 0.19.2
+        with:
+          bazelisk-version: 1.x
+          bazelisk-cache: true
+      - name: Ensure host tools for Bazel and wrapper tests
+        run: |
+          if ! command -v bazelisk >/dev/null 2>&1; then
+            mkdir -p "${RUNNER_TEMP}/bin"
+            ln -sf "$(command -v bazel)" "${RUNNER_TEMP}/bin/bazelisk"
+            echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+          fi
+          missing=()
+          command -v nm >/dev/null 2>&1 || missing+=(binutils)
+          command -v tclsh >/dev/null 2>&1 || missing+=(tcl)
+          if [ "${#missing[@]}" -gt 0 ]; then
+            sudo apt-get update && sudo apt-get install -y "${missing[@]}"
+          fi
       - name: Test query without VERIFIC_DIR and default tests
         working-directory: etc/yosys
         run: |
@@ -71,11 +93,7 @@ jobs:
             exit 1
           fi
       - name: Test wrapper and installer plumbing
-        run: |
-          if ! command -v tclsh >/dev/null 2>&1; then
-            sudo apt-get update && sudo apt-get install -y tcl
-          fi
-          bash etc/yosys/test/wrapper_plumbing_test.sh
+        run: bash etc/yosys/test/wrapper_plumbing_test.sh
       - name: Install Python packages
         run: |
           python3 -m venv venv
