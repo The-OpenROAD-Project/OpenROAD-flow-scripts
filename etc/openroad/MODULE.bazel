@@ -1,0 +1,108 @@
+"""Pins the OpenROAD that build_openroad.sh builds and installs.
+
+ORFS is not a Bazel project: this module exists only to build OpenROAD,
+with the patches in patches/, and install it into tools/install/OpenROAD.
+See README.md.
+"""
+
+module(name = "orfs-openroad")
+
+bazel_dep(name = "openroad")
+
+# To bump OpenROAD, change the commit to another one on OpenROAD's
+# master. OpenSTA comes with it, at the commit OpenROAD's openroad/sta
+# submodule pins.
+#
+# patches/ holds the changes ORFS carries on top of that commit, one
+# file per patch, each saying what it fixes and when it retires. A
+# patch is how a change to OpenROAD (or to OpenSTA, as a patch to
+# openroad/sta) is tested on ORFS's designs, in ORFS's CI, before it
+# is proposed upstream. To carry one, add it to patches/ and to the list
+# below; it retires at the bump onto an OpenROAD that has it. Patches
+# apply with -p1 at the root of OpenROAD's source tree.
+git_override(
+    module_name = "openroad",
+    commit = "827cd06aa933a844ba1fc18b324e3d4c410cbc5f",
+    init_submodules = True,
+    patch_strip = 1,
+    patches = [
+        "//patches:openroad-0001-no-qt.patch",
+    ],
+    remote = "https://github.com/The-OpenROAD-Project/OpenROAD.git",
+)
+
+# Local development: to build an OpenROAD checkout instead of the commit
+# above, run with
+#
+#   bazelisk run --override_module=openroad=/path/to/OpenROAD //:install -- <prefix>
+#
+# or put this in place of the git_override above:
+#
+#   local_path_override(
+#       module_name = "openroad",
+#       path = "/path/to/OpenROAD",
+#   )
+#
+# Neither applies the patches above, so apply them to the checkout
+# first: cd /path/to/OpenROAD && git apply <ORFS>/etc/openroad/patches/openroad-*.patch
+
+# --- Root-only settings -----------------------------------------------
+#
+# Overrides, toolchain registrations and some extension settings take
+# effect only in the root module. OpenROAD sets these in its own
+# MODULE.bazel, where they are lost when OpenROAD is a dependency, so
+# they are repeated here. Keep them in step with OpenROAD's MODULE.bazel
+# on a bump.
+
+# boost::icl's exclusive_less_than violates strict weak ordering
+# (boostorg/icl#51); under libc++ this leaves phantom intervals after
+# interval_set subtraction (boostorg/icl#55), which misplaced pad
+# fillers. The patch is OpenROAD's bazel/boost-icl-patches, and retires
+# when a boost.icl release with boostorg/icl#54 is in the registry.
+single_version_override(
+    module_name = "boost.icl",
+    patch_strip = 1,
+    patches = [
+        "//patches:boost-icl-0001-interval-lookup-icl-54.patch",
+    ],
+)
+
+# scip (openroad -> or-tools -> scip): the BUILD overlay of the 9.2.3
+# that or-tools asks for calls cc_library with no load(), which Bazel 9
+# removed; 9.2.3.bcr.1 has it. Its tinycthread clashes with C11
+# <threads.h>; the patch is OpenROAD's bazel/scip_tinycthread_tny_prefix,
+# a backport of scipopt/scip@cc917e07, and retires with a scip release
+# after 9.2.3 in the registry.
+single_version_override(
+    module_name = "scip",
+    patch_strip = 1,
+    patches = ["//patches:scip-0001-tinycthread-tny-prefix.patch"],
+    version = "9.2.3.bcr.1",
+)
+
+# rules_pycross's toolchain extension fails on Python 3.8, which reaches
+# the graph through or-tools and pybind11_abseil. Only the root module's
+# configure_environments is honored.
+bazel_dep(name = "rules_pycross", version = "0.8.1")
+
+pycross = use_extension("@rules_pycross//pycross/extensions:pycross.bzl", "pycross")
+pycross.configure_environments(python_versions = ["3.13"])
+
+# OpenROAD's build tools run on Python 3.13, and its pip packages are
+# locked for it (pypandoc_binary, for the man pages, has no wheel for
+# the default Python). Only the root module chooses the default Python.
+bazel_dep(name = "rules_python", version = "2.3.2")
+
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.toolchain(
+    ignore_root_user_error = True,
+    is_default = True,
+    python_version = "3.13",
+)
+
+# A downloaded clang builds everything, with a hermetic sysroot, so the
+# build needs no compiler on the host. OpenROAD registers the same
+# toolchain for its own builds only; this is its version.
+bazel_dep(name = "llvm", version = "0.8.24")
+
+register_toolchains("@llvm//toolchain:all")

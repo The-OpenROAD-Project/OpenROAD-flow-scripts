@@ -1,0 +1,8 @@
+# bazelisk run //:install -- <absolute prefix>
+#
+# OpenROAD's own //:install: <prefix>/bin/openroad and the man pages in
+# <prefix>/share/openroad/man.
+alias(
+    name = "install",
+    actual = "@openroad//:install",
+)

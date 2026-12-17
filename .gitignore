@@ -110,6 +110,8 @@ bazel-kepler-formal
 bazel-yosys
 # etc/make
 bazel-make
+# etc/openroad
+bazel-openroad
 
 # python venv
 venv/

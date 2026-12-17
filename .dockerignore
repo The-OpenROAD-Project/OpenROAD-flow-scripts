@@ -15,6 +15,8 @@ etc/yosys/bazel-*
 etc/yosys/MODULE.bazel.lock
 etc/make/bazel-*
 etc/make/MODULE.bazel.lock
+etc/openroad/bazel-*
+etc/openroad/MODULE.bazel.lock
 
 # Build files
 build_openroad.log

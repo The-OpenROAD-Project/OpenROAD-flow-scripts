@@ -1,0 +1,68 @@
+common --registry=https://bcr.bazel.build/
+
+# OpenROAD's own .bazelrc is not read when OpenROAD is a dependency, so
+# the settings the OpenROAD build needs are repeated here, as in the
+# .bazelrc of the OpenROAD commit that MODULE.bazel pins. Keep them in
+# step with it on a bump. The closer they are, the more of the build the
+# remote cache below serves.
+common --@@abc+//:use_readline=false
+common --@@protobuf+//bazel/toolchains:prefer_prebuilt_protoc
+common --check_direct_dependencies=off
+common --incompatible_disallow_empty_glob
+common --experimental_isolated_extension_usages
+common --incompatible_default_to_explicit_init_py
+common --@@rules_python+//python/config_settings:bootstrap_impl=script
+
+build --cxxopt=-std=c++20 --host_cxxopt=-std=c++20
+build --cxxopt=-xc++ --host_cxxopt=-xc++
+build --cxxopt=-DBAZEL_BUILD --host_cxxopt=-DBAZEL_BUILD
+build --cxxopt=-DBOOST_ASIO_NO_DEPRECATED --host_cxxopt=-DBOOST_ASIO_NO_DEPRECATED
+build --cxxopt=-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST
+build --host_cxxopt=-D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_FAST
+build --cxxopt=-D_LIBCPP_ENABLE_EXPERIMENTAL
+build --host_cxxopt=-D_LIBCPP_ENABLE_EXPERIMENTAL
+build --cxxopt=-D_LIBCPP_ASSERTION_SEMANTIC=_LIBCPP_ASSERTION_SEMANTIC_ENFORCE
+build --host_cxxopt=-D_LIBCPP_ASSERTION_SEMANTIC=_LIBCPP_ASSERTION_SEMANTIC_ENFORCE
+build --cxxopt=-ffp-contract=off --host_cxxopt=-ffp-contract=off
+build --cxxopt=-fexceptions --host_cxxopt=-fexceptions
+build --features=external_include_paths
+build --host_features=external_include_paths
+build --per_file_copt=.*external/.*@-w
+build --host_per_file_copt=.*external/.*@-w
+build --per_file_copt=.*external/abc.*@-stdlib=libc++
+build --host_per_file_copt=.*external/abc.*@-stdlib=libc++
+build --force_pic
+build --modify_execution_info=CopyToDirectory=+no-cache
+
+# The release build of OpenROAD's etc/Build.sh: -O3 and ThinLTO.
+build -c opt
+build --copt=-O3
+build --features=thin_lto
+build --dynamic_mode=off
+
+# Write the version into the binary, see workspace_status.sh.
+build --stamp
+build "--workspace_status_command=bash workspace_status.sh"
+
+common --enable_platform_specific_config
+build:macos --copt=-DBOOST_STACKTRACE_GNU_SOURCE_NOT_REQUIRED
+build:macos --host_copt=-DBOOST_STACKTRACE_GNU_SOURCE_NOT_REQUIRED
+build:macos --macos_minimum_os=13.3
+build:macos --host_macos_minimum_os=13.3
+
+# Never fall back to a compiler on the host. The clang toolchain is
+# chosen by register_toolchains in MODULE.bazel.
+build --incompatible_strict_action_env
+build --nosandbox_default_allow_network
+common --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
+
+# OpenROAD's public, read-only remote cache and download mirror. A miss
+# builds locally, and a download the mirror does not have comes from its
+# origin.
+common --remote_cache=grpcs://cache.buildbarn.openroad.tools:443
+common --experimental_remote_downloader=grpcs://assets.buildbarn.openroad.tools:443
+common --experimental_remote_downloader_local_fallback
+common --remote_cache_compression=true
+common --remote_upload_local_results=false
+
+try-import %workspace%/user.bazelrc
