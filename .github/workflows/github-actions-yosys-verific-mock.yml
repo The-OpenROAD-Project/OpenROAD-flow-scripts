@@ -53,18 +53,32 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 1
-      - name: Set up bazel
-        # GitHub-hosted ubuntu runners preinstall bazelisk, but self-hosted
-        # runners do not. Install it explicitly so the workflow works on both.
-        uses: bazel-contrib/setup-bazel@f34d6a05eae3c24acab7fa54587492daeaeffdab  # 0.19.2
-        with:
-          bazelisk-version: 1.x
-          bazelisk-cache: true
       - name: Ensure host tools for Bazel and wrapper tests
+        # GitHub-hosted ubuntu runners preinstall bazelisk, but self-hosted
+        # runners do not. Download a SHA-256 verified bazelisk into
+        # RUNNER_TEMP instead of using setup-bazel, which overwrites
+        # ~/.bazelrc on persistent self-hosted runners.
         run: |
           if ! command -v bazelisk >/dev/null 2>&1; then
+            case "$(uname -m)" in
+              x86_64)
+                arch=amd64
+                sha256=22e7d3a188699982f661cf4687137ee52d1f24fec1ec893d91a6c4d791a75de8
+                ;;
+              aarch64|arm64)
+                arch=arm64
+                sha256=8ded44b58a0d9425a4178af26cf17693feac3b87bdcfef0a2a0898fcd1afc9f2
+                ;;
+              *)
+                echo "Unsupported architecture: $(uname -m)" >&2
+                exit 1
+                ;;
+            esac
             mkdir -p "${RUNNER_TEMP}/bin"
-            ln -sf "$(command -v bazel)" "${RUNNER_TEMP}/bin/bazelisk"
+            curl -fsSL "https://github.com/bazelbuild/bazelisk/releases/download/v1.28.1/bazelisk-linux-${arch}" \
+              -o "${RUNNER_TEMP}/bin/bazelisk"
+            printf '%s  %s\n' "${sha256}" "${RUNNER_TEMP}/bin/bazelisk" | sha256sum -c -
+            chmod +x "${RUNNER_TEMP}/bin/bazelisk"
             echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
           fi
           missing=()
