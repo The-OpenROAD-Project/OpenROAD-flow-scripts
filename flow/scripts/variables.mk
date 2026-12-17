@@ -19,10 +19,10 @@ export SCRIPTS_DIR   ?= $(FLOW_HOME)/scripts
 PUBLIC=nangate45 sky130hd sky130hs asap7 ihp-sg13g2 gf180 gt2n
 
 ifeq ($(origin PLATFORM), undefined)
-  $(error PLATFORM variable not set.)
+  $(error PLATFORM variable not set. Checked DESIGN_CONFIG='$(DESIGN_CONFIG)' with WORK_HOME='$(WORK_HOME)'. Set export PLATFORM=... in DESIGN_CONFIG or pass PLATFORM=<name> on the make command line.)
 endif
 ifeq ($(origin DESIGN_NAME), undefined)
-  $(error DESIGN_NAME variable not set.)
+  $(error DESIGN_NAME variable not set. Checked DESIGN_CONFIG='$(DESIGN_CONFIG)' with WORK_HOME='$(WORK_HOME)'.)
 endif
 
 ifneq ($(PLATFORM_DIR),)
