@@ -15,13 +15,9 @@ cd "$DIR"
 # Defaults variable values
 NICE=""
 
-OPENROAD_APP_REMOTE="origin"
-OPENROAD_APP_BRANCH="master"
-
 INSTALL_PATH="$(pwd)/tools/install"
 
 OPENROAD_APP_USER_ARGS=()
-OPENROAD_APP_ARGS=()
 
 DOCKER_OS_NAME="ubuntu26.04"
 PROC=-1
@@ -29,11 +25,10 @@ PROC=-1
 function usage() {
         cat << EOF
 
-Usage: $0 [-h|--help] [-o|--local] [-l|--latest]
-          [--or_branch BRANCH_NAME] [--or_repo REPO_URL] [--no_init]
+Usage: $0 [-h|--help] [-o|--local] [--no_init]
           [-s|--skip_openroad] [--openroad_only]
-          [-n|--nice] [-t|--threads N]
-          [--openroad-args-overwrite] [--openroad-args STRING]
+          [-n|--nice] [-j|--jobs N]
+          [--openroad-args STRING]
           [--install-path PATH] [--clean] [--clean-force]
 
           [-c|--copy-platforms]
@@ -43,32 +38,26 @@ Options:
 
     -o, --local             Build locally instead of building a Docker image.
 
-    -l, --latest            Use the head of branch --or_branch or 'master'
-                            by default for tools/OpenROAD.
-
-    -s, --skip_openroad     Skip building and all git operations on OpenROAD.
+    -s, --skip_openroad     Skip building OpenROAD.
 
     --openroad_only         Build only OpenROAD; skip Yosys and
                             kepler-formal. Requires --local.
 
-    --or_branch BRANCH_NAME Use the head of branch BRANCH for tools/OpenROAD.
-
-    --or_repo REPO_URL      Use a fork at REPO-URL (https/ssh) for tools/OpenROAD.
-
     --no_init               Skip initializing submodules.
 
-    -t, --threads N         Use N cpus when compiling software.
+    -j, --jobs N            Run N Bazel jobs at a time when compiling
+                            software.
 
-    -n, --nice              Nice all jobs. Use all cpus unless --threads is
-                            also given, then use N threads.
+    -n, --nice              Nice all jobs. Use all cpus unless --jobs is
+                            also given, then run N jobs.
 
-    --openroad-args-overwrite
-                            Do not use the default OpenROAD Build.sh arguments.
-
-    --openroad-args STRING  Additional arguments for OpenROAD Build.sh.
-                            For example: '-no-gui'. Quotes group one argument
-                            that holds spaces. All other characters, a
-                            backslash included, are literal.
+    --openroad-args STRING  Additional Bazel options for building OpenROAD
+                            in etc/openroad. For example, to build an
+                            OpenROAD checkout instead of the pinned commit:
+                            '--override_module=openroad=/path/to/OpenROAD'.
+                            Quotes group one argument that holds spaces.
+                            All other characters, a backslash included,
+                            are literal.
 
     --install-path PATH     Path to install tools. Default is ${INSTALL_PATH}.
 
@@ -86,15 +75,14 @@ Options valid only for Docker builds:
     --os=DOCKER_OS_NAME     Use ubuntu26.04 (default) or ubuntu24.04.
 
     This script builds the OpenROAD tools: openroad, yosys with its slang
-    plugin, kepler-formal and GNU make. OpenROAD is built from the linked
-    submodule hash; Yosys, kepler-formal and make from the versions pinned
-    in etc/yosys, etc/kepler-formal and etc/make.
+    plugin, kepler-formal and GNU make, at the versions pinned in
+    etc/openroad, etc/yosys, etc/kepler-formal and etc/make.
 
 EOF
 }
 
 # Split a shell-like string into words and add them to
-# OPENROAD_APP_USER_ARGS. A single or double quote groups a word. Every other
+# OPENROAD_APP_USER_ARGS, the Bazel options for OpenROAD. A single or double quote groups a word. Every other
 # character, a backslash included, is literal, and there is no escape
 # character. A quoted word therefore cannot hold its own quote character.
 # Nothing is expanded, so text such as $(...) stays literal.
@@ -147,8 +135,9 @@ while (( "$#" )); do
                 -o|--local)
                         LOCAL_BUILD=1
                         ;;
-                -l|--latest)
-                        USE_OPENROAD_APP_LATEST=1
+                -l|--latest|--or_branch|--or_repo)
+                        echo "[ERROR FLW-0037] $1 was removed: etc/openroad/MODULE.bazel pins OpenROAD. To build another commit or a fork, change the commit or remote there, or build a checkout with --openroad-args '--override_module=openroad=/path/to/OpenROAD'; see etc/openroad/README.md." >&2
+                        exit 1
                         ;;
                 -s|--skip_openroad)
                         SKIP_OPENROAD=1
@@ -156,20 +145,16 @@ while (( "$#" )); do
                 --openroad_only)
                         OPENROAD_ONLY=1
                         ;;
-                --or_branch)
-                        OPENROAD_APP_BRANCH="$2"
-                        shift
-                        ;;
-                --or_repo)
-                        OPENROAD_APP_GIT_URL="$2"
-                        shift
-                        ;;
                 --no_init)
                         OPENROAD_FLOW_NO_GIT_INIT=1
                         ;;
-                -t|--threads)
+                -j|--jobs)
                         PROC="$2"
                         shift
+                        ;;
+                -t|--threads)
+                        echo "[ERROR FLW-0037] $1 was renamed --jobs: Bazel runs N jobs at a time." >&2
+                        exit 1
                         ;;
                 -n|--nice)
                         NICE="nice"
@@ -182,7 +167,8 @@ while (( "$#" )); do
                         exit 1
                         ;;
                 --openroad-args-overwrite)
-                        OPENROAD_APP_OVERWRITE_ARGS=1
+                        echo "[ERROR FLW-0037] $1 was removed: OpenROAD builds with Bazel from etc/openroad, whose .bazelrc holds the default options. --openroad-args adds Bazel options." >&2
+                        exit 1
                         ;;
                 --openroad-args)
                         __append_openroad_args "$2"
@@ -230,30 +216,13 @@ if [[ "$PROC" == "-1" ]]; then
         else
                 cat << EOF
 [WARNING FLW-0025] Unsupported OSTYPE: cannot determine number of host CPUs"
-  Defaulting to 2 threads. Use --threads N to use N threads"
+  Defaulting to 2 jobs. Use --jobs N to run N jobs"
 EOF
   PROC=2
         fi
 fi
 
-echo "[INFO FLW-0028] Compiling with ${PROC} threads."
-
-# Only add install prefix variables after parsing arguments.
-# Build.sh always builds with Bazel --config=release, which includes
-# --config=opt (-O3 and ThinLTO).
-OPENROAD_APP_ARGS=(
-        "-prefix=${INSTALL_PATH}/OpenROAD"
-        "-threads=${PROC}"
-)
-
-__args_setup() {
-        if [ ! -z "${OPENROAD_APP_OVERWRITE_ARGS+x}" ]; then
-                echo "[INFO FLW-0015] Overwriting OpenROAD build arguments."
-                OPENROAD_APP_ARGS=("${OPENROAD_APP_USER_ARGS[@]}")
-        else
-                OPENROAD_APP_ARGS+=("${OPENROAD_APP_USER_ARGS[@]}")
-        fi
-}
+echo "[INFO FLW-0028] Compiling with ${PROC} jobs."
 
 __docker_build()
 {
@@ -271,18 +240,20 @@ __docker_build()
 
 __local_build()
 {
+        # etc/openroad, etc/yosys, etc/kepler-formal and etc/make pin
+        # OpenROAD, Yosys, kepler-formal and GNU make; Bazel downloads
+        # them, their dependencies and the compiler. See the README.md in
+        # each.
         if [ -z "${SKIP_OPENROAD+x}" ]; then
                 echo "[INFO FLW-0018] Compiling OpenROAD."
-                ${NICE} ./tools/OpenROAD/etc/Build.sh "${OPENROAD_APP_ARGS[@]}"
+                ${NICE} ./etc/install_tool.sh openroad "${INSTALL_PATH}/OpenROAD" \
+                        --jobs="${PROC}" "${OPENROAD_APP_USER_ARGS[@]}"
         fi
 
         if [ ! -z "${OPENROAD_ONLY+x}" ]; then
                 return
         fi
 
-        # etc/yosys, etc/kepler-formal and etc/make pin Yosys,
-        # kepler-formal and GNU make; Bazel downloads them, their
-        # dependencies and the compiler. See the README.md in each.
         echo "[INFO FLW-0017] Installing Yosys."
         ${NICE} ./etc/install_tool.sh yosys "${INSTALL_PATH}/yosys" --jobs="${PROC}"
 
@@ -293,57 +264,12 @@ __local_build()
         ${NICE} ./etc/install_tool.sh make "${INSTALL_PATH}/make" --jobs="${PROC}"
 }
 
-__update_openroad_app_remote()
-(
-        cd tools/OpenROAD
-        remotes=$(git remote)
-        SAVEIFS=$IFS
-        IFS=$'\n'
-        remotes=($remotes)
-        IFS=$SAVEIFS
-        if [[ ! " ${remotes[@]} " =~ " ${OPENROAD_APP_REMOTE} " ]]; then
-                git remote add "${OPENROAD_APP_REMOTE}" "${OPENROAD_APP_GIT_URL}"
-        fi
-)
-
-__change_openroad_app_remote()
-{
-        base_url=$(dirname "${OPENROAD_APP_GIT_URL}")
-        if [[ ${base_url##*/} = $base_url ]]; then
-                OPENROAD_APP_REMOTE=${base_url##*:}
-        else
-                OPENROAD_APP_REMOTE=${base_url##*/}
-        fi
-        __update_openroad_app_remote
-}
-
-__update_openroad_app_latest()
-(
-        cd tools/OpenROAD
-        git fetch "${OPENROAD_APP_REMOTE}"
-        git checkout "${OPENROAD_APP_REMOTE}/${OPENROAD_APP_BRANCH}"
-        git pull "${OPENROAD_APP_REMOTE}" "${OPENROAD_APP_BRANCH}"
-        git submodule update --init --recursive
-)
-
 __common_setup()
 {
         # Clone repositories
         if [ -z "${OPENROAD_FLOW_NO_GIT_INIT+x}" ]; then
                 echo "[INFO FLW-0002] Updating git submodules."
                 git submodule update --init --recursive
-        fi
-
-        if [ ! -z "${OPENROAD_APP_GIT_URL+x}" ]; then
-                echo -n "[INFO FLW-0003] Changing OpenROAD app remote to"
-                echo " ${OPENROAD_APP_GIT_URL}."
-                __change_openroad_app_remote
-        fi
-
-        if [ -z "${SKIP_OPENROAD+x}" ] &&  ( [ ! -z "${USE_OPENROAD_APP_LATEST+x}" ] || [ "${OPENROAD_APP_BRANCH}" != "master" ] ) ; then
-                echo -n "[INFO FLW-0004] Updating OpenROAD app to the HEAD"
-                echo "  of ${OPENROAD_APP_REMOTE}/${OPENROAD_APP_BRANCH}."
-                __update_openroad_app_latest
         fi
 }
 
@@ -372,7 +298,6 @@ __logging
 if [ ! -z "${CLEAN_BEFORE+x}" ]; then
         __cleanup
 fi
-__args_setup
 __common_setup
 
 # Choose install method
