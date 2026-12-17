@@ -47,6 +47,9 @@ you might want to source custom paths for your modules as follows.
 OR_IMAGE=openroad_prebuilt_image YOSYS_EXE=/oss-cad-suite/bin/yosys util/docker_shell make
 ```
 
+To build and mount your own Yosys installation (for example with a
+commercial frontend), see [Run the Flow with Your Own Yosys](OwnYosys.md).
+
 Using `docker_shell` from outside of `OpenROAD-flow-scripts/flow` folder
 ------------------------------------------------------------------------
 
@@ -64,3 +67,13 @@ Two ways to use `docker_shell`
    easily, publish a new Docker image, modify the copy of `docker_shell`
    and create a pull request to possibly test your upgrade on your private
    build serves.
+
+Run your own or new designs with `docker_shell`
+---------------------------------------------
+
+If you run a custom design using docker_shell, the files in your local flow/designs/<platform>/<your_design>/ directory are not present in the container's built-in flow directory. Since your local flow directory is mounted at /work inside the container, you must use the /work prefix and set DESIGN_HOME to /work/designs as shown below:
+
+```
+util/docker_shell make DESIGN_CONFIG=/work/designs/<platform>/<your_design>/config.mk DESIGN_HOME=/work/designs
+```
+

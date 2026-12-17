@@ -55,8 +55,9 @@
 # Since set_input_delay is not used and set_max_delay is used instead, then
 # no hold cells are inserted, which is what is desired here.
 #
-# Details such as clock uncertainty, max transition time, load, etc.
-# is beyond the scope of this generic constraints.sdc file.
+# Details such as clock uncertainty, load, etc. are beyond the scope of
+# this generic constraints.sdc file. The one transition limit it sets is
+# on output ports, below.
 #
 # Beware of [path segmentation](https://docs.xilinx.com/r/2020.2-English/ug906-vivado-design-analysis/TIMING-13-Timing-Paths-Ignored-Due-to-Path-Segmentation), which
 # can occur with OpenSTA.
@@ -85,6 +86,14 @@ set_max_delay -ignore_clock_latency \
   -to [all_outputs]
 set_max_delay [expr { [info exists in2out_max] ? $in2out_max : 80 }] -from $non_clk_inputs \
   -to [all_outputs]
+
+# An output port has no liberty pin, so the liberty's
+# default_max_transition does not bind the net driving it: without a
+# limit here, repair_design leaves a long wire to a port unbuffered.
+# 320ps is ASAP7's default_max_transition.
+set_max_transition \
+  [expr { [info exists port_max_transition] ? $port_max_transition : 320 }] \
+  [all_outputs]
 
 # This allows us to view the different groups
 # in the histogram in the GUI and also includes these

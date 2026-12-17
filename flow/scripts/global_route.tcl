@@ -185,7 +185,9 @@ report_metrics 5 "global route"
 
 # Write SDC to results with updated clock periods that are just failing.
 # Use make target update_sdc_clock to install the updated sdc.
-source [file join $::env(SCRIPTS_DIR) "write_ref_sdc.tcl"]
+if { !$::env(SKIP_REPORT_METRICS) } {
+  source [file join $::env(SCRIPTS_DIR) "write_ref_sdc.tcl"]
+}
 
 write_guides $::env(RESULTS_DIR)/route.guide
 source_step_tcl POST GLOBAL_ROUTE
