@@ -12,8 +12,52 @@ fi
 # Make sure we are on the correct folder before beginning
 cd "${_script_dir}/../"
 
-_installORDependencies() {
-    ./tools/OpenROAD/etc/DependencyInstaller.sh ${OR_INSTALLER_ARGS}
+# Bazel builds OpenROAD, Yosys, kepler-formal and make from etc/, and
+# downloads their compiler and libraries; bazelisk, which runs the Bazel
+# version each folder's .bazelversion names, is all they need on the
+# host. Bump these together, with the checksums from the release page.
+BAZELISK_VERSION="1.28.1"
+BAZELISK_SHA256_AMD64="22e7d3a188699982f661cf4687137ee52d1f24fec1ec893d91a6c4d791a75de8"
+BAZELISK_SHA256_ARM64="8ded44b58a0d9425a4178af26cf17693feac3b87bdcfef0a2a0898fcd1afc9f2"
+
+# Installs bazelisk into ${PREFIX}/bin, /usr/local/bin by default, unless
+# a bazelisk is already on PATH.
+_installBazelisk() {
+    if command -v bazelisk &> /dev/null; then
+        echo "bazelisk is already installed: $(command -v bazelisk)"
+        return 0
+    fi
+    if [[ "$OSTYPE" == "darwin"* ]]; then
+        brew install bazelisk
+        return 0
+    fi
+    local arch sha256 bindir
+    case "$(uname -m)" in
+        x86_64)
+            arch=amd64
+            sha256="${BAZELISK_SHA256_AMD64}"
+            ;;
+        aarch64)
+            arch=arm64
+            sha256="${BAZELISK_SHA256_ARM64}"
+            ;;
+        *)
+            echo "ERROR: no bazelisk for $(uname -m)" >&2
+            exit 1
+            ;;
+    esac
+    bindir="${PREFIX:-/usr/local}/bin"
+    mkdir -p "${bindir}"
+    curl -sSfL --retry 5 -o "${bindir}/bazelisk.download" \
+        "https://github.com/bazelbuild/bazelisk/releases/download/v${BAZELISK_VERSION}/bazelisk-linux-${arch}"
+    if ! echo "${sha256}  ${bindir}/bazelisk.download" | sha256sum --quiet -c -; then
+        rm -f "${bindir}/bazelisk.download"
+        echo "ERROR: bazelisk v${BAZELISK_VERSION} does not match its checksum" >&2
+        exit 1
+    fi
+    chmod +x "${bindir}/bazelisk.download"
+    mv "${bindir}/bazelisk.download" "${bindir}/bazelisk"
+    echo "Installed bazelisk v${BAZELISK_VERSION} in ${bindir}"
 }
 
 # Succeeds only if the Python interpreter $1 is 3.12 or newer. The lock files
@@ -84,11 +128,14 @@ _install_EL8_EL9_Packages() {
 
     # EL8 and EL9 use `dnf`, instead of `yum`
     dnf -y update
-    # The OpenROAD installer has installed curl, git and the libraries
-    # its Bazel build and GUI need. Bazel downloads the compiler and the
-    # libraries for OpenROAD, Yosys, kepler-formal and make.
+    # Bazel downloads the compiler and the libraries for OpenROAD, Yosys,
+    # kepler-formal and make; git fetches OpenROAD, curl bazelisk.
     # build_openroad.sh needs find.
-    dnf -y install findutils
+    dnf -y install findutils git
+    # EL9 ships curl-minimal, which conflicts with the full curl package.
+    if ! command -v curl &> /dev/null; then
+        dnf -y install curl
+    fi
 
     # The pip lock files need Python 3.12 or newer, which
     # is newer than the EL8 and EL9 defaults.
@@ -106,11 +153,12 @@ _installUbuntuCleanUp() {
 _installUbuntuPackages() {
     export DEBIAN_FRONTEND="noninteractive"
     apt-get -y update
-    # The OpenROAD installer has installed curl, git and the libraries
-    # its Bazel build and GUI need. Bazel downloads the compiler and the
-    # libraries for OpenROAD, Yosys, kepler-formal and make. The flow
-    # needs a Python virtual environment for etc/requirements-common_lock.txt.
-    apt-get -y install --no-install-recommends python3-venv
+    # Bazel downloads the compiler and the libraries for OpenROAD, Yosys,
+    # kepler-formal and make; git fetches OpenROAD, curl bazelisk. The
+    # flow needs a Python virtual environment for
+    # etc/requirements-common_lock.txt.
+    apt-get -y install --no-install-recommends \
+        ca-certificates curl git python3-venv
 
     if command -v docker &> /dev/null; then
         # The user can uninstall docker if they want to reinstall it,
@@ -165,49 +213,41 @@ _installCI() {
 _help() {
     cat <<EOF
 
-All arguments and flags are only applicable for OpenROAD dependencies
 Usage: $0 [-all|-base|-common] [-<ARGS>]
-                                # Installs all of OpenROAD's dependencies no
+                                # Installs all of ORFS's dependencies no
                                 #     need to run -base or -common. Requires
                                 #     privileged access.
                                 #
        $0 -base
-                                # Installs OpenROAD's dependencies using
-                                #     package managers, including Bazel
-                                #     (bazelisk). -common must be executed
-                                #     in another command.
+                                # Installs ORFS's dependencies using
+                                #     package managers. -common must be
+                                #     executed in another command.
        $0 -common
-                                # Installs OpenROAD's common dependencies
+                                # Installs bazelisk, which builds the
+                                #     tools, and the Python packages
                                 #     (-base must be executed in another
                                 #     command).
        $0 -prefix=DIR
-                                # Installs common dependencies in an existing
-                                #     user-specified directory. Only used
+                                # Installs bazelisk in DIR/bin. Only used
                                 #     with -common. This flag cannot be used
                                 #     with sudo or with root access.
        $0 -local
-                                # Installs common dependencies in
-                                #    "$HOME/.local". Only used with
-                                #    -common. This flag cannot be used with
-                                #    sudo or with root access.
+                                # Installs bazelisk in "$HOME/.local/bin".
+                                #     Only used with -common. This flag
+                                #     cannot be used with sudo or with root
+                                #     access.
        $0 -ci
                                 # Installs CI tools
-       $0 -constant-build-dir
-                                #  Use constant build directory, instead of
-                                #    random one.
 EOF
     exit "${1:-1}"
 }
 
-# default args
-OR_INSTALLER_ARGS=""
 # default prefix
 PREFIX=""
 # default option
 option="none"
 # default isLocal
 isLocal="false"
-constantBuildDir="false"
 CI="no"
 
 # default values, can be overwritten by cmdline args
@@ -235,19 +275,18 @@ while [ "$#" -gt 0 ]; do
             option="common"
             ;;
         -local)
-            OR_INSTALLER_ARGS="${OR_INSTALLER_ARGS} -local"
             PREFIX="${HOME}/.local"
             ;;
         -ci)
             CI="yes"
             ;;
         -prefix=*)
-            OR_INSTALLER_ARGS="${OR_INSTALLER_ARGS} $1"
             PREFIX=${1#*=}
             ;;
         -constant-build-dir)
-            OR_INSTALLER_ARGS="${OR_INSTALLER_ARGS} $1"
-            constantBuildDir="true"
+            # The Docker images and the CI pipeline still pass it; it was
+            # for OpenROAD's installer, which this no longer runs.
+            echo "WARNING: ${1} has no effect; Bazel builds the tools." >&2
             ;;
         -yosys-ver=*)
             # The CI pipeline still passes it; etc/yosys pins Yosys.
@@ -265,10 +304,6 @@ if [[ "${option}" == "none"  ]]; then
         echo "You must use one of: -all|-base|-common" >&2
         _help
 fi
-
-# The OpenROAD installer puts the runtime libraries the Bazel builds
-# need in -base, which needs root, and bazelisk in -common.
-OR_INSTALLER_ARGS="${OR_INSTALLER_ARGS} -${option}"
 
 platform="$(uname -s)"
 case "${platform}" in
@@ -311,8 +346,6 @@ case "${os}" in
         case "${elVersion}" in
             "8"|"9")
                 # EL8/EL9 = RHEL, Rocky Linux, or AlmaLinux
-                # First install OpenROAD base
-                _installORDependencies
                 if [[ "${option}" == "base" || "${option}" == "all" ]]; then
                     _install_EL8_EL9_Packages
                     _install_EL8_EL9_CleanUp
@@ -325,6 +358,7 @@ case "${os}" in
         esac
 
         if [[ "${option}" == "common" || "${option}" == "all" ]]; then
+            _installBazelisk
             _installPipCommon
         fi
         ;;
@@ -337,7 +371,6 @@ case "${os}" in
             echo "Installing CI Tools"
             _installCI
         fi
-        _installORDependencies
         if [[ "${option}" == "base" || "${option}" == "all" ]]; then
             _installUbuntuPackages "${version}"
             _installUbuntuCleanUp
@@ -354,6 +387,7 @@ case "${os}" in
                     "or run setup.sh, which installs it into .venv." >&2
                 exit 1
             fi
+            _installBazelisk
             _installPipCommon
         fi
         ;;
@@ -361,11 +395,11 @@ case "${os}" in
         if [[ ${CI} == "yes" ]]; then
             echo "WARNING: Installing CI dependencies is only supported on Ubuntu 24.04 and 26.04" >&2
         fi
-        _installORDependencies
         if [[ "${option}" == "base" || "${option}" == "all" ]]; then
             _installDarwinPackages
         fi
         if [[ "${option}" == "common" || "${option}" == "all" ]]; then
+            _installBazelisk
             _installPipCommon
         fi
         ;;
