@@ -16,53 +16,59 @@ WORKDIR /OpenROAD-flow-scripts
 COPY --link dev_env.sh dev_env.sh
 COPY --link build_openroad.sh build_openroad.sh
 
-FROM orfs-base AS orfs-builder-base
+# Default empty named context for the Verific frontend. Pass
+# --build-arg withVerific=1 --build-context verific=<path> (or use
+# build_openroad.sh --with-verific) to supply a Verific folder without
+# copying it into any image or cache layer.
+FROM scratch AS verific
 
-# Add compiler wrapper scripts for reproducible builds
-COPY --link etc/setup_compiler_wrappers.sh /tmp/
-RUN sh /tmp/setup_compiler_wrappers.sh && rm /tmp/setup_compiler_wrappers.sh
+FROM orfs-base AS orfs-tools-builder
 
-# Prepend wrapper directory to PATH so they override system compilers
-ENV PATH="/usr/local/bin/wrapped-cc:$PATH"
-
-FROM orfs-builder-base AS orfs-tools-builder
-
-# Exclude install so a local build's output (e.g. tools/install/OpenROAD)
-# cannot leak into the image; the build below starts from an empty install.
-COPY --link --exclude=OpenROAD --exclude=AutoTuner --exclude=install tools tools
+# Copy only tracked open-source tool trees (for license collection below),
+# never the whole tools/ directory, so a local tools/verific folder or
+# tools/install output cannot enter an intermediate COPY layer exported by
+# Buildx mode=max cache.
+COPY --link tools/FakeRAM2.0 tools/FakeRAM2.0
+COPY --link tools/codespace tools/codespace
 COPY --link etc/kepler-formal etc/kepler-formal
+COPY --link etc/yosys etc/yosys
 ARG numThreads=$(nproc)
+# Set to 1 together with --build-context verific=<path> so an empty verific
+# context fails loudly instead of silently building without Verific.
+ARG withVerific=""
+# Legacy build arg kept only to fail loudly with migration instructions.
 ARG verificPath=""
-# Pass the Yosys commit when the copied sources have no usable Git checkout.
-ARG yosysCommit=""
 
-RUN <<EOF
+RUN --mount=type=bind,from=verific,target=/tmp/verific-src,readonly <<EOF
 set -e
-echo "" > tools/yosys/abc/.gitcommit
-if [ -n "${yosysCommit}" ]; then
-    echo "${yosysCommit}" > tools/yosys/.gitcommit
-    # Override the commit even when Yosys can read Git metadata.
-    set -- --yosys-args '-DYOSYS_CHECKOUT_INFO="${yosysCommit}"'
-fi
 if [ -n "${verificPath}" ]; then
-    verificArgs="--with-verific ${verificPath}"
-else
-    verificArgs=""
+    echo "Error: --build-arg verificPath is no longer supported; pass --build-arg withVerific=1 --build-context verific=<path> (or use build_openroad.sh --with-verific <path>)." >&2
+    exit 1
 fi
-./build_openroad.sh --no_init \
-                    --local \
-                    --skip_openroad \
-                    --threads ${numThreads} \
-                    ${verificArgs} "$@"
-if [ -n "${verificPath}" ]; then
-    rm -rf "${verificPath}"
+set -- --no_init --local --skip_openroad --threads "${numThreads}"
+has_verific=0
+if [ -n "$(ls -A /tmp/verific-src)" ]; then
+    has_verific=1
+    set -- "$@" --with-verific /tmp/verific-src
+elif [ -n "${withVerific}" ]; then
+    echo "Error: withVerific was set but the verific build context is empty." >&2
+    exit 1
+fi
+./build_openroad.sh "$@"
+if [ "${has_verific}" -eq 1 ]; then
+    (cd etc/yosys && bazelisk shutdown) || true
+    rm -rf "${HOME}/.cache/bazel" etc/yosys/bazel-*
 fi
 EOF
 
-# Collect LICENSE files from tool source trees into the install directory so
-# they are available in the final image.
-RUN find /OpenROAD-flow-scripts/tools \( -name "*LICENSE*" -o -name "*LICENSES*" \) \
-    | grep -v '^/OpenROAD-flow-scripts/tools/install/' \
+# Collect LICENSE files from tracked open-source tool trees into the install
+# directory so they are available in the final image. Enumerate tracked
+# subdirectories explicitly so untracked folders under tools/ cannot leak into
+# tools/install/licenses/.
+RUN for d in /OpenROAD-flow-scripts/tools/FakeRAM2.0 /OpenROAD-flow-scripts/tools/codespace; do \
+        [ -d "$d" ] || continue; \
+        find "$d" \( -name "*LICENSE*" -o -name "*LICENSES*" \); \
+    done \
     | while IFS= read -r f; do \
         rel="${f#/OpenROAD-flow-scripts/tools/}"; \
         mkdir -p "/OpenROAD-flow-scripts/tools/install/licenses/$(dirname "$rel")"; \
@@ -76,7 +82,7 @@ COPY --link --from=orfs-tools-builder /OpenROAD-flow-scripts/tools/install tools
 
 FROM $toolsImage AS tools
 
-FROM orfs-builder-base AS orfs-openroad-builder
+FROM orfs-base AS orfs-openroad-builder
 
 COPY --link --from=tools /OpenROAD-flow-scripts/tools/install tools/install
 COPY --link tools/OpenROAD tools/OpenROAD

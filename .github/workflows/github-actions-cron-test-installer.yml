@@ -6,6 +6,8 @@ on:
     paths:
       - 'etc/DependencyInstaller.sh'
       - 'etc/DockerHelper.sh'
+      - 'etc/kepler-formal/**'
+      - 'etc/yosys/**'
       - '.github/workflows/github-actions-cron-test-installer.yml'
       - 'build_openroad.sh'
       - 'env.sh'
@@ -15,6 +17,8 @@ on:
     paths:
       - 'etc/DependencyInstaller.sh'
       - 'etc/DockerHelper.sh'
+      - 'etc/kepler-formal/**'
+      - 'etc/yosys/**'
       - '.github/workflows/github-actions-cron-test-installer.yml'
       - 'build_openroad.sh'
       - 'env.sh'

@@ -18,7 +18,6 @@ function __setpaths() {
   export PATH=${DIR}/.venv/bin:$PATH
 
   if [[ "$OSTYPE" == "darwin"* ]]; then
-    export PATH="$(brew --prefix bison)/bin:$(brew --prefix flex)/bin:$(brew --prefix tcl-tk@8)/bin:$PATH"
     export QT_QPA_PLATFORM=cocoa
   fi
 

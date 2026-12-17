@@ -1,0 +1,92 @@
+name: Yosys Verific option
+# Builds Yosys with --config=verific against the mock Verific in
+# etc/yosys/test/mock_verific and synthesises asap7/hello-vhdl with it, so
+# the option, the install and the flow's verific branch are tested without
+# a Verific license. See etc/yosys/README.md.
+on:
+  push:
+    paths:
+      - 'build_openroad.sh'
+      - 'dev_env.sh'
+      - 'docker/Dockerfile.builder'
+      - 'etc/DependencyInstaller.sh'
+      - 'etc/DockerHelper.sh'
+      - 'etc/yosys/**'
+      - 'flow/Makefile'
+      - 'flow/platforms/asap7/**'
+      - 'flow/scripts/*.mk'
+      - 'flow/scripts/memories/**'
+      - 'flow/scripts/synth*.tcl'
+      - 'flow/scripts/util.tcl'
+      - 'flow/designs/asap7/hello-vhdl/**'
+      - 'flow/designs/src/hello-vhdl/**'
+      - '.github/workflows/github-actions-yosys-verific-mock.yml'
+  pull_request:
+    paths:
+      - 'build_openroad.sh'
+      - 'dev_env.sh'
+      - 'docker/Dockerfile.builder'
+      - 'etc/DependencyInstaller.sh'
+      - 'etc/DockerHelper.sh'
+      - 'etc/yosys/**'
+      - 'flow/Makefile'
+      - 'flow/platforms/asap7/**'
+      - 'flow/scripts/*.mk'
+      - 'flow/scripts/memories/**'
+      - 'flow/scripts/synth*.tcl'
+      - 'flow/scripts/util.tcl'
+      - 'flow/designs/asap7/hello-vhdl/**'
+      - 'flow/designs/src/hello-vhdl/**'
+      - '.github/workflows/github-actions-yosys-verific-mock.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mockVerific:
+    runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && 'self-hosted-ubuntu-26.04' || 'ubuntu-26.04' }}
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 1
+      - name: Test query without VERIFIC_DIR and default tests
+        working-directory: etc/yosys
+        run: |
+          bazelisk query 'deps(//:install)' >/dev/null
+          bazelisk test //test:all
+      - name: Test the mock Verific build
+        working-directory: etc/yosys
+        run: bazelisk test --config=mock_verific //test:all
+      - name: Install Yosys and licenses with the mock Verific
+        working-directory: etc/yosys
+        run: |
+          bazelisk run --config=mock_verific //:install -- "${GITHUB_WORKSPACE}/mock-yosys"
+          ./install_licenses.sh "${GITHUB_WORKSPACE}/mock-yosys" --config=mock_verific
+          test -f "${GITHUB_WORKSPACE}/mock-yosys/share/yosys/verific/vhdl_vdbs_2008/mock.vdb"
+          test ! -e "${GITHUB_WORKSPACE}/mock-yosys/share/yosys/licenses/readline+"
+          if ls "${GITHUB_WORKSPACE}/mock-yosys/share/yosys/licenses/" | grep -qi verific; then
+            echo "ERROR: commercial license files leaked into share/yosys/licenses/" >&2
+            exit 1
+          fi
+      - name: Test wrapper and installer plumbing
+        run: |
+          if ! command -v tclsh >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y tcl
+          fi
+          bash etc/yosys/test/wrapper_plumbing_test.sh
+      - name: Install Python packages
+        run: |
+          python3 -m venv venv
+          venv/bin/python3 -m pip install --no-cache-dir --upgrade --require-hashes -r etc/requirements-pip_lock.txt
+          venv/bin/python3 -m pip install --no-cache-dir -r etc/requirements-common_lock.txt
+      - name: Synthesise asap7/hello-vhdl
+        run: |
+          source venv/bin/activate
+          cd flow
+          make DESIGN_CONFIG=./designs/asap7/hello-vhdl/config.mk \
+            YOSYS_EXE="${GITHUB_WORKSPACE}/mock-yosys/bin/yosys" \
+            ./results/asap7/hello-vhdl/base/1_2_yosys.v
+          # y = a ^ b maps to one asap7 XOR or XNOR cell.
+          grep -E '^\s*(XOR|XNOR)2' results/asap7/hello-vhdl/base/1_2_yosys.v

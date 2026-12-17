@@ -1,0 +1,82 @@
+# Tests of the Bazel-built Yosys and its Verific option against the mock in
+# mock_verific, which public CI can run without a Verific license:
+#
+#   bazelisk test --config=mock_verific //test:all
+#
+# Mock-specific tests are marked incompatible unless --config=mock_verific is
+# active, so plain `bazelisk test //...` and `bazelisk test --config=verific
+# //test:all` (against a licensed Verific release) run binary_contract_test
+# without failing on mock-only assertions.
+
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+_MOCK_VERIFIC_ONLY = select({
+    "//:is_mock_verific": [],
+    "//conditions:default": ["@platforms//:incompatible"],
+})
+
+# Checks linkage contracts on both default and Verific builds: no statically
+# linked GPLv3 GNU Readline in yosys, and no Verific symbols leaked into
+# slang.so.
+sh_test(
+    name = "binary_contract_test",
+    srcs = ["binary_contract_test.sh"],
+    args = [
+        "$(rootpath @yosys)",
+        "$(rootpath @sv-elab//src/yosys_plugin:slang.so)",
+    ],
+    data = [
+        "@sv-elab//src/yosys_plugin:slang.so",
+        "@yosys",
+    ],
+)
+
+# hello_vhdl.vhd imports as y = a xor b: one $xor cell, proven on all four
+# input pairs.
+sh_test(
+    name = "mock_verific_vhdl_test",
+    srcs = ["mock_verific_vhdl_test.sh"],
+    args = [
+        "$(rootpath @yosys)",
+        "$(rootpath hello_vhdl.vhd)",
+    ],
+    data = [
+        "hello_vhdl.vhd",
+        "@yosys",
+    ],
+    target_compatible_with = _MOCK_VERIFIC_ONLY,
+)
+
+# Negative control: a construct the mock does not have stops Yosys with
+# "mock Verific: ... is not mocked".
+sh_test(
+    name = "mock_verific_not_mocked_test",
+    srcs = ["mock_verific_not_mocked_test.sh"],
+    args = [
+        "$(rootpath @yosys)",
+        "$(rootpath hello_vhdl.vhd)",
+    ],
+    data = [
+        "hello_vhdl.vhd",
+        "@yosys",
+    ],
+    target_compatible_with = _MOCK_VERIFIC_ONLY,
+)
+
+# Verifies //:install copies yosys, yosys-abc, slang.so, and
+# vhdl_packages/vdbs_* -> share/yosys/verific/vhdl_vdbs_*.
+sh_test(
+    name = "mock_verific_install_test",
+    srcs = ["mock_verific_install_test.sh"],
+    args = ["$(rootpath //:install)"],
+    data = [
+        "//:install",
+        "@sv-elab//src/yosys_plugin:slang.so",
+        "@yosys",
+    ],
+    env = {
+        "SLANG_RLOCATION": "$(rlocationpath @sv-elab//src/yosys_plugin:slang.so)",
+        "YOSYS_RLOCATION": "$(rlocationpath @yosys)",
+    },
+    target_compatible_with = _MOCK_VERIFIC_ONLY,
+)
