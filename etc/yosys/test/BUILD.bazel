@@ -63,6 +63,23 @@ sh_test(
     target_compatible_with = _MOCK_VERIFIC_ONLY,
 )
 
+# Verifies an installed Yosys finds share/yosys, Tcl init.tcl, slang.so, and
+# yosys-abc when invoked by bare name via PATH.
+sh_test(
+    name = "install_path_test",
+    srcs = ["install_path_test.sh"],
+    args = ["$(rootpath //:install)"],
+    data = [
+        "//:install",
+        "@sv-elab//src/yosys_plugin:slang.so",
+        "@yosys",
+    ],
+    env = {
+        "SLANG_RLOCATION": "$(rlocationpath @sv-elab//src/yosys_plugin:slang.so)",
+        "YOSYS_RLOCATION": "$(rlocationpath @yosys)",
+    },
+)
+
 # Verifies //:install copies yosys, yosys-abc, slang.so, and
 # vhdl_packages/vdbs_* -> share/yosys/verific/vhdl_vdbs_*.
 sh_test(

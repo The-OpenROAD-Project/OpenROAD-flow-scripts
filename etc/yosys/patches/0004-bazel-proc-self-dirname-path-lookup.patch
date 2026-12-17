@@ -1,0 +1,55 @@
+Find the executable directory from PATH when argv[0] has no slash.
+
+The Bazel Central Registry's self_dirname_from_argv0.patch replaces
+/proc/self/exe with argv[0] so Bazel sandbox paths stay unresolved. When
+the installed yosys binary is run by name through PATH (for example after
+sourcing env.sh), argv[0] has no directory separator and proc_self_dirname()
+returns "./". That breaks share/yosys, Tcl init.tcl, plugin -i slang, and
+yosys-abc discovery outside the install directory.
+
+When argv[0] has no directory separator on POSIX, search PATH for the
+executable without resolving symlinks. Invocations with an explicit path
+(including all Bazel actions) keep the existing behavior unchanged.
+
+Not upstreamed. It retires when the Bazel Central Registry's yosys
+self_dirname_from_argv0.patch searches PATH for bare argv[0]: delete this
+file and its line in ../MODULE.bazel.
+
+diff --git a/kernel/yosys.cc b/kernel/yosys.cc
+--- a/kernel/yosys.cc
++++ b/kernel/yosys.cc
+@@ -477,6 +477,34 @@
+ {
+ 	std::string path = yosys_invoked_as ? yosys_invoked_as : "";
+ 	size_t pos = path.find_last_of("/\\");
++#ifndef _WIN32
++	if (pos == std::string::npos && !path.empty()) {
++		if (const char *env_path = getenv("PATH")) {
++			std::string search_path(env_path);
++			size_t start = 0;
++			while (start <= search_path.size()) {
++				size_t sep = search_path.find(':', start);
++				std::string dir = sep == std::string::npos
++					? search_path.substr(start)
++					: search_path.substr(start, sep - start);
++				if (dir.empty())
++					dir = ".";
++				while (dir.size() > 1 && dir.back() == '/')
++					dir.pop_back();
++				std::string candidate = (dir == "/" ? "" : dir) + "/" + path;
++				struct stat st;
++				if (stat(candidate.c_str(), &st) == 0 && S_ISREG(st.st_mode) && access(candidate.c_str(), X_OK) == 0) {
++					path = candidate;
++					pos = path.find_last_of('/');
++					break;
++				}
++				if (sep == std::string::npos)
++					break;
++				start = sep + 1;
++			}
++		}
++	}
++#endif
+ 	std::string dirname = pos == std::string::npos ? "./" : path.substr(0, pos + 1);
+ 	if (check_directory_exists(dirname + "share", true))
+ 		return dirname;

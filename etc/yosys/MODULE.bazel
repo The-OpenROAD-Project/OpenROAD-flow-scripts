@@ -22,6 +22,7 @@ single_version_override(
     patches = [
         "//patches:0001-tcl-library-in-share.patch",
         "//patches:0003-bazel-verific-option.patch",
+        "//patches:0004-bazel-proc-self-dirname-path-lookup.patch",
     ],
 )
 

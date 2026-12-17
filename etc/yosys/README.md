@@ -26,8 +26,8 @@ plugin and the compiler, and installs them:
 | `share/yosys/tcl/` | Tcl's script library, see `patches/` |
 | `share/yosys/licenses/` | The license notices of every module in the above, from `install_licenses.sh` |
 
-Yosys finds `share/yosys` and `yosys-abc` relative to the path it was
-started by, so run it by its path, as the flow does with `YOSYS_EXE`.
+Yosys finds `share/yosys` and `yosys-abc` relative to the executable path
+(or its `PATH` entry when invoked by name).
 The install can be moved or copied.
 
 ## Carried patches
@@ -40,6 +40,7 @@ Each says what it fixes and when it can be deleted.
 | --- | --- |
 | `0001-tcl-library-in-share.patch`: `Tcl_Init()` finds Tcl's script library in `share/yosys/tcl` | The registry's Yosys ships Tcl's script library |
 | `0003-bazel-verific-option.patch`: `--@yosys//:enable_verific` and `--@yosys//:verific_library`, for `--config=verific` | The registry's Yosys has the same options |
+| `0004-bazel-proc-self-dirname-path-lookup.patch`: search `PATH` in `proc_self_dirname()` when `argv[0]` has no slash | The registry's `self_dirname_from_argv0.patch` searches `PATH` |
 | `0002-abc-reverse-levels-exact.patch`: berkeley-abc/abc#630 as merged, applied to abc, reverse levels stay exact across `Aig_ObjReplace` | The registry's abc includes berkeley-abc/abc@564d3abc |
 
 `.bazelrc` also builds abc with `ABC_NO_HISTORY`, as Yosys's own build
