@@ -90,6 +90,11 @@
 # Default design
 DESIGN_CONFIG ?= ./designs/nangate45/gcd/config.mk
 export DESIGN_CONFIG
+# Without this check, make skips the missing include and stops later
+# with a misleading "PLATFORM variable not set" error.
+ifeq ($(wildcard $(DESIGN_CONFIG)),)
+  $(error DESIGN_CONFIG file not found: $(DESIGN_CONFIG) (relative to $(CURDIR)))
+endif
 include $(DESIGN_CONFIG)
 
 export DESIGN_DIR ?= $(patsubst %/,%,$(dir $(DESIGN_CONFIG)))
