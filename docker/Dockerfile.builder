@@ -28,6 +28,7 @@ FROM orfs-base AS orfs-tools-builder
 # Exclude install so a local build's output (e.g. tools/install/OpenROAD)
 # cannot leak into the image; the build below starts from an empty install.
 COPY --link --exclude=OpenROAD --exclude=AutoTuner --exclude=install tools tools
+COPY --link etc/install_tool.sh etc/install_tool.sh
 COPY --link etc/kepler-formal etc/kepler-formal
 COPY --link etc/yosys etc/yosys
 COPY --link etc/make etc/make
@@ -36,7 +37,7 @@ ARG numThreads=$(nproc)
 RUN ./build_openroad.sh --no_init \
                         --local \
                         --skip_openroad \
-                        --threads ${numThreads}
+                        --jobs ${numThreads}
 
 # Collect LICENSE files from tool source trees into the install directory so
 # they are available in the final image.
@@ -59,34 +60,23 @@ FROM $toolsImage AS tools
 FROM orfs-base AS orfs-openroad-builder
 
 COPY --link --from=tools /OpenROAD-flow-scripts/tools/install tools/install
-COPY --link tools/OpenROAD tools/OpenROAD
+COPY --link etc/install_tool.sh etc/install_tool.sh
+COPY --link etc/openroad etc/openroad
 ARG numThreads=$(nproc)
-# The OpenROAD version, e.g. 26Q4-1798-g6932b6296c. Without git metadata,
-# OpenROAD reports "unknown" unless this is set.
-ARG openroadVersion=""
 
+# etc/openroad pins OpenROAD and the patches ORFS carries on it. The
+# license notices go into tools/install/OpenROAD/share/openroad/licenses.
 RUN <<EOF
 set -e
-OPENROAD_VERSION="${openroadVersion}" \
 ./build_openroad.sh --no_init \
                     --local \
                     --openroad_only \
-                    --threads ${numThreads}
+                    --jobs ${numThreads}
 if [ ! -x tools/install/OpenROAD/bin/openroad ]; then
     echo "Error: tools/install/OpenROAD/bin/openroad is missing or not executable." >&2
     exit 1
 fi
 EOF
-
-# tools/OpenROAD/openroad/sta is excluded because it is covered by a separate
-# commercial license agreement.
-RUN find /OpenROAD-flow-scripts/tools/OpenROAD \( -name "*LICENSE*" -o -name "*LICENSES*" \) \
-    | grep -v '/OpenROAD/openroad/sta/' \
-    | while IFS= read -r f; do \
-        rel="${f#/OpenROAD-flow-scripts/tools/}"; \
-        mkdir -p "/OpenROAD-flow-scripts/tools/install/licenses/$(dirname "$rel")"; \
-        cp -r "$f" "/OpenROAD-flow-scripts/tools/install/licenses/$rel"; \
-    done
 
 FROM orfs-base
 

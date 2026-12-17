@@ -9,7 +9,6 @@ baseDir="$(pwd)"
 org=openroad
 
 DOCKER_CMD="docker"
-noConstantBuildDir=""
 
 _help() {
     cat <<EOF
@@ -35,7 +34,6 @@ usage: $0 [CMD] [OPTIONS]
   -ci                           Install CI tools in image
   -dry-run                      Do not push images to the repository
   -push-latest                  Push the latest image to the repository
-  -no-constant-build-dir        Do not use constant build directory
   -buildArgs=<ARGS>             Additional build arguments to pass to docker buildx
   -h -help                      Show this message and exits
 
@@ -67,20 +65,11 @@ _setup() {
             fromImage="${FROM_IMAGE_OVERRIDE:-"${org}/flow-${os}-dev"}:${imageTag}"
             context="."
             buildArgs+=" --build-arg numThreads=${numThreads}"
-            # Git can otherwise find the ORFS repository above a tool directory.
-            local or_version
-            if [[ -e tools/OpenROAD/.git ]] &&
-                or_version=$(git -C tools/OpenROAD describe --tags \
-                    --match '[0-9][0-9]Q[0-9]' --always --dirty 2>/dev/null); then
-                echo "OpenROAD version: ${or_version}"
-                buildArgs+=" --build-arg openroadVersion=${or_version}"
-            fi
             ;;
         "dev" )
             fromImage="${FROM_IMAGE_OVERRIDE:-$osBaseImage}"
-            cp tools/OpenROAD/etc/DependencyInstaller.sh etc/InstallerOpenROAD.sh
             context="etc"
-            buildArgs+=" --build-arg \"options=${options}\" ${noConstantBuildDir}"
+            buildArgs+=" --build-arg \"options=${options}\""
             ;;
         *)
             echo "Target ${target} not found" >&2
@@ -99,7 +88,6 @@ _create() {
         --tag "${imagePath}" \
         "${buildArgs}" \
         "${context}"
-    rm -f etc/InstallerOpenROAD.sh
 }
 
 _push() {
@@ -235,7 +223,8 @@ while [ "$#" -gt 0 ]; do
             buildArgs="${1#*=}"
             ;;
         -no-constant-build-dir )
-            noConstantBuildDir="--build-arg constantBuildDir= "
+            # It was for OpenROAD's installer, which the images no longer run.
+            echo "WARNING: ${1} has no effect; Bazel builds the tools." >&2
             ;;
         -os | -target | -threads | -username | -password | -tag )
             echo "${1} requires an argument" >&2

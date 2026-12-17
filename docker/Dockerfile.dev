@@ -11,19 +11,15 @@ COPY DependencyInstaller.sh .
 COPY requirements-common_lock.txt .
 COPY requirements-pip_lock.txt .
 
-COPY InstallerOpenROAD.sh \
-       /tmp/installer/tools/OpenROAD/etc/DependencyInstaller.sh
-
 ARG options=""
-ARG constantBuildDir="-constant-build-dir"
 
 # The lock in requirements-common_lock.txt is installed into this virtual
 # environment: the system Python is externally managed (PEP 668).
 ENV VIRTUAL_ENV=/opt/orfs-python
 ENV PATH="${VIRTUAL_ENV}/bin:$PATH"
 
-RUN ./DependencyInstaller.sh -base $options $constantBuildDir \
-    && ./DependencyInstaller.sh -common $options $constantBuildDir \
+RUN ./DependencyInstaller.sh -base $options \
+    && ./DependencyInstaller.sh -common $options \
     && rm -rf /tmp/installer /tmp/* /var/tmp/* /var/lib/apt/lists/*
 
 WORKDIR /OpenROAD-flow-scripts

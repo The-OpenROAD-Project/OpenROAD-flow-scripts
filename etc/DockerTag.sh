@@ -10,7 +10,6 @@ if [[ "$@" == "-dev" ]]; then
         "./etc/DependencyInstaller.sh"
         "./etc/requirements-common_lock.txt"
         "./etc/requirements-pip_lock.txt"
-        "./tools/OpenROAD/etc/DependencyInstaller.sh"
     )
     cat "${file_list[@]}" | sha256sum | awk '{print substr($1, 1, 6)}'
 elif [[ "$@" == "-tools" ]]; then
@@ -24,7 +23,7 @@ elif [[ "$@" == "-tools" ]]; then
     fi
     {
         ./etc/DockerTag.sh -dev
-        cat ./build_openroad.sh ./dev_env.sh
+        cat ./build_openroad.sh ./dev_env.sh ./etc/install_tool.sh
         cat "${ignore_file}"
         git ls-tree HEAD tools/ | grep -v -e 'tools/OpenROAD$' -e 'tools/AutoTuner$' -e 'tools/yosys$'
         # The Yosys and make versions and the Bazel settings that install them.

@@ -77,9 +77,6 @@ jobs:
           username: gha
           password: ${{ github.token }}
 
-      - name: Copy OpenROAD installer
-        run: cp tools/OpenROAD/etc/DependencyInstaller.sh etc/InstallerOpenROAD.sh
-
       - name: Build and export dependencies image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7.4.0
         with:
