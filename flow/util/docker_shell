@@ -112,8 +112,50 @@ for port in "${PORTS[@]}"; do
     PORT_ARGS+=(-p "$port")
 done
 
+# make runs in the image's flow directory, so a relative DESIGN_CONFIG
+# would point into the image. Map a DESIGN_CONFIG=<relative path> argument
+# that exists on the host to its path under the /work mount. A config under
+# designs/ also gets DESIGN_HOME=/work/designs, so it finds its sources.
+# Absolute paths and paths that do not exist on the host stay unchanged.
+WORKSPACE_REAL=$(pwd -P)
+HAS_DESIGN_HOME=false
+for arg in "${CMD_ARGS[@]}"; do
+    [[ $arg == DESIGN_HOME=* ]] && HAS_DESIGN_HOME=true
+done
+MAPPED_ARGS=()
+for arg in "${CMD_ARGS[@]}"; do
+    config=${arg#DESIGN_CONFIG=}
+    if [[ $arg != DESIGN_CONFIG=* || $config == /* || ! -f $config ]]; then
+        MAPPED_ARGS+=("$arg")
+        continue
+    fi
+    # Follow symlinks, because the container cannot follow a link to a
+    # file outside the mount. -f above proves that the links end at a file.
+    config_real=$config
+    while [[ -L $config_real ]]; do
+        link=$(readlink "$config_real")
+        [[ $link == /* ]] || link=$(dirname "$config_real")/$link
+        config_real=$link
+    done
+    config_real="$(CDPATH= cd -P -- "$(dirname "$config_real")" && pwd -P)/$(basename "$config_real")"
+    if [[ $config_real != "$WORKSPACE_REAL"/* ]]; then
+        echo "DESIGN_CONFIG=$config is outside $WORKSPACE (it resolves to $config_real)." >&2
+        echo "Only that directory is mounted in the container, at /work." >&2
+        echo "Run docker_shell from a directory that contains the design." >&2
+        exit 1
+    fi
+    config=/work/${config_real#"$WORKSPACE_REAL"/}
+    MAPPED_ARGS+=("DESIGN_CONFIG=$config")
+    echo "docker_shell: using DESIGN_CONFIG=$config" >&2
+    if [[ $config == /work/designs/* ]] && ! $HAS_DESIGN_HOME; then
+        MAPPED_ARGS+=("DESIGN_HOME=/work/designs")
+        HAS_DESIGN_HOME=true
+        echo "docker_shell: using DESIGN_HOME=/work/designs" >&2
+    fi
+done
+
 CMD_STR=
-[[ ${#CMD_ARGS[@]} -gt 0 ]] && CMD_STR="${CMD_ARGS[*]}"
+[[ ${#MAPPED_ARGS[@]} -gt 0 ]] && CMD_STR="${MAPPED_ARGS[*]}"
 
 ENV_SH_CMD='if [ -f ../env.sh ]; then . ../env.sh; fi;'
 
