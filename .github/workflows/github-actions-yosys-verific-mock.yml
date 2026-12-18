@@ -99,7 +99,7 @@ jobs:
           bazelisk run --config=mock_verific //:install -- "${GITHUB_WORKSPACE}/mock-yosys"
           ./install_licenses.sh "${GITHUB_WORKSPACE}/mock-yosys" --config=mock_verific
           test -f "${GITHUB_WORKSPACE}/mock-yosys/share/yosys/verific/vhdl_vdbs_2008/mock.vdb"
-          test ! -e "${GITHUB_WORKSPACE}/mock-yosys/share/yosys/verific/vhdl_vdbs_2008/LICENSE.key"
+          test ! -e "${GITHUB_WORKSPACE}/mock-yosys/share/yosys/verific/vhdl_vdbs_2008/LICENSE_MARKER.txt"
           test ! -e "${GITHUB_WORKSPACE}/mock-yosys/share/yosys/verific/vhdl_vdbs_2008/source.vhd"
           test -z "$(find "${GITHUB_WORKSPACE}/mock-yosys/share/yosys/verific" -type f ! -name '*.vdb')"
           test ! -e "${GITHUB_WORKSPACE}/mock-yosys/share/yosys/licenses/readline+"

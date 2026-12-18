@@ -21,7 +21,7 @@ do
 done
 
 for forbidden in \
-	share/yosys/verific/vhdl_vdbs_2008/LICENSE.key \
+	share/yosys/verific/vhdl_vdbs_2008/LICENSE_MARKER.txt \
 	share/yosys/verific/vhdl_vdbs_2008/source.vhd
 do
 	if [ -e "$prefix/$forbidden" ]; then
