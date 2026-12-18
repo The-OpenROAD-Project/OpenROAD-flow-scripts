@@ -52,13 +52,18 @@ cp -L "${yosys}" "${runfiles}/yosys-abc" "${prefix}/bin/"
 cp -RL "${runfiles}/share/." "${prefix}/share/yosys/"
 cp -L "${slang}" "${prefix}/share/yosys/plugins/slang.so"
 # A Yosys built with Verific's vhdl component reads its VHDL packages from
-# share/yosys/verific/vhdl_vdbs_<standard>. They are in the runfiles only
-# then (--config=verific), and only if VERIFIC_DIR has vhdl_packages/.
-for vdbs in "${RUNFILES_DIR:-$0.runfiles}"/*verific/vhdl_packages/vdbs_*; do
-    [[ -d "${vdbs}" ]] || continue
-    standard="${vdbs##*/vdbs_}"
-    mkdir -p "${prefix}/share/yosys/verific"
-    cp -RL "${vdbs}" "${prefix}/share/yosys/verific/vhdl_vdbs_${standard}"
+# share/yosys/verific/vhdl_vdbs_<standard>. Copy only compiled .vdb files so
+# non-runtime files such as source or license markers are never installed.
+for standard in 1987 1993 2008 2019; do
+    for vdbs in "${RUNFILES_DIR:-$0.runfiles}"/*verific/vhdl_packages/vdbs_"${standard}"; do
+        [[ -d "${vdbs}" ]] || continue
+        while IFS= read -r -d '' vdb; do
+            rel="${vdb#"${vdbs}"/}"
+            dst="${prefix}/share/yosys/verific/vhdl_vdbs_${standard}/${rel}"
+            mkdir -p "$(dirname "${dst}")"
+            cp -L "${vdb}" "${dst}"
+        done < <(find -L "${vdbs}" -type f -name '*.vdb' -print0)
+    done
 done
 chmod -R u+w "${prefix}/bin/yosys" "${prefix}/bin/yosys-abc" "${prefix}/share/yosys"
 

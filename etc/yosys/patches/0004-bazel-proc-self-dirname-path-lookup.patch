@@ -1,24 +1,31 @@
-Find the executable directory from PATH when argv[0] has no slash.
+Find the executable directory from PATH when argv[0] has no slash, and fall
+back to realpath() when no share directory exists beside the unresolved path.
 
 The Bazel Central Registry's self_dirname_from_argv0.patch replaces
 /proc/self/exe with argv[0] so Bazel sandbox paths stay unresolved. When
 the installed yosys binary is run by name through PATH (for example after
 sourcing env.sh), argv[0] has no directory separator and proc_self_dirname()
 returns "./". That breaks share/yosys, Tcl init.tcl, plugin -i slang, and
-yosys-abc discovery outside the install directory.
+yosys-abc discovery outside the install directory. Similarly, invoking an
+installed binary through a symlink in another directory (such as
+/usr/local/bin/yosys -> <prefix>/bin/yosys) fails when the symlink directory
+has no adjacent share/yosys.
 
 When argv[0] has no directory separator on POSIX, search PATH for the
-executable without resolving symlinks. Invocations with an explicit path
-(including all Bazel actions) keep the existing behavior unchanged.
+executable without resolving symlinks first. Keep the unresolved directory
+whenever share/, yosys.runfiles/.../share, or ../share/<prefix>yosys exists
+(leaving all Bazel sandbox actions unchanged), and resolve via realpath()
+only as a fallback when none of those directories exists.
 
 Not upstreamed. It retires when the Bazel Central Registry's yosys
-self_dirname_from_argv0.patch searches PATH for bare argv[0]: delete this
-file and its line in ../MODULE.bazel.
+self_dirname_from_argv0.patch searches PATH for bare argv[0] and resolves
+installed symlink invocations: delete this file and its line in
+../MODULE.bazel.
 
 diff --git a/kernel/yosys.cc b/kernel/yosys.cc
 --- a/kernel/yosys.cc
 +++ b/kernel/yosys.cc
-@@ -477,6 +477,34 @@
+@@ -477,11 +477,58 @@
  {
  	std::string path = yosys_invoked_as ? yosys_invoked_as : "";
  	size_t pos = path.find_last_of("/\\");
@@ -53,3 +60,27 @@ diff --git a/kernel/yosys.cc b/kernel/yosys.cc
  	std::string dirname = pos == std::string::npos ? "./" : path.substr(0, pos + 1);
  	if (check_directory_exists(dirname + "share", true))
  		return dirname;
+ 	std::string runfiles = path + ".runfiles/" YOSYS_RUNFILES_REPO "/";
+ 	if (check_directory_exists(runfiles + "share", true))
+ 		return runfiles;
++#ifndef _WIN32
++	if (!check_directory_exists(dirname + "../share/" + proc_program_prefix() + "yosys", true) && !path.empty()) {
++		char *resolved = realpath(path.c_str(), nullptr);
++		if (resolved != nullptr) {
++			std::string resolved_path(resolved);
++			free(resolved);
++			size_t rpos = resolved_path.find_last_of('/');
++			if (rpos != std::string::npos) {
++				std::string resolved_dir = resolved_path.substr(0, rpos + 1);
++				if (check_directory_exists(resolved_dir + "share", true) ||
++				    check_directory_exists(resolved_dir + "../share/" + proc_program_prefix() + "yosys", true))
++					return resolved_dir;
++				std::string resolved_runfiles = resolved_path + ".runfiles/" YOSYS_RUNFILES_REPO "/";
++				if (check_directory_exists(resolved_runfiles + "share", true))
++					return resolved_runfiles;
++			}
++		}
++	}
++#endif
+ 	return dirname;
+ }

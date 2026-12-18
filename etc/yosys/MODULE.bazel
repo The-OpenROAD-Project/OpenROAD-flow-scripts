@@ -14,7 +14,7 @@ bazel_dep(name = "abc", version = "0.72-yosyshq")
 
 # The slang plugin: sv-elab, the SystemVerilog frontend behind read_slang.
 bazel_dep(name = "sv-elab", version = "2026-11-09")
-bazel_dep(name = "rules_shell", version = "0.6.1")
+bazel_dep(name = "rules_shell", version = "0.8.0")
 
 single_version_override(
     module_name = "yosys",
@@ -36,7 +36,7 @@ single_version_override(
 )
 
 bazel_dep(name = "platforms", version = "1.1.0")
-bazel_dep(name = "rules_cc", version = "0.2.4")
+bazel_dep(name = "rules_cc", version = "0.2.28")
 
 # Verific, for a Yosys with the Verific frontend: --config=verific with
 # VERIFIC_DIR set. Fetched only then. See verific.bzl and README.md.

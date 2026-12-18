@@ -27,7 +27,8 @@ plugin and the compiler, and installs them:
 | `share/yosys/licenses/` | The license notices of every module in the above, from `install_licenses.sh` |
 
 Yosys finds `share/yosys` and `yosys-abc` relative to the executable path
-(or its `PATH` entry when invoked by name).
+(searching `PATH` when invoked by name and resolving symlinks when no
+`share` directory sits beside the symlink).
 The install can be moved or copied.
 
 ## Carried patches
@@ -61,13 +62,13 @@ bazelisk run --config=verific --repo_env=VERIFIC_DIR=<path> //:install -- <prefi
 ./install_licenses.sh <prefix> --config=verific --repo_env=VERIFIC_DIR=<path>
 ```
 
-Keep your canonical Verific copy outside the repository when using
-`build_openroad.sh --clean` or `--clean-force`, because those options
-run `git clean` on `tools/`.
+`build_openroad.sh --clean` and `--clean-force` exclude `tools/verific`,
+though keeping your canonical Verific copy outside the repository is still
+recommended.
 
-`--config=verific` sets `--platform_suffix=verific` in `.bazelrc`, so
-Verific outputs stay in a separate `bazel-out` tree inside the same
-output base.
+`--config=verific` sets `--platform_suffix=verific` and disables
+`--disk_cache` and `--remote_cache` in `.bazelrc`, so Verific outputs stay
+in a separate `bazel-out` tree and never enter shared caches.
 
 `verific.bzl` makes the folder a Bazel repository and includes only an
 explicit allowlist of Verific library components consumed by Yosys
@@ -128,7 +129,8 @@ requests are welcome.
 | --- | --- |
 | A pinned CMake from Kitware when the OS's is too old | bazelisk runs the Bazel named in `.bazelversion` |
 | Bison built from a pinned tarball on EL8, flex from the OS | `bison` and `flex` modules in Yosys's `MODULE.bazel` |
-| Tcl, readline, libffi and zlib development packages from the OS | `bazel_dep` versions in Yosys's `MODULE.bazel`, linked statically |
+| Tcl, libffi and zlib development packages from the OS | `bazel_dep` versions in Yosys's `MODULE.bazel`, linked statically |
+| Readline development package from the OS | Disabled in `.bazelrc` for Yosys and `yosys-abc` |
 | `gcc-toolset-13` on EL8 and `libstdc++-N-dev` on Ubuntu for C++20 | A pinned clang and sysroot, downloaded on x86-64 and aarch64 Linux |
 | `tools/yosys` and the submodules inside it (abc, slang, ...) | The versions in `MODULE.bazel`; sources are checked against their checksums and cached in `~/.cache/bazel` |
 | A weekly workflow that bumps the `tools/yosys` submodule | A one-line change to the version in `MODULE.bazel` |

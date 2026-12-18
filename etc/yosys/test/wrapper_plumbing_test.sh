@@ -122,6 +122,33 @@ if compgen -G "$TMP/stage_tmp/orfs-verific-ctx.*" >/dev/null; then
     exit 1
 fi
 
+# --clean-force --with-verific tools/verific cleans other tools/ artifacts without deleting tools/verific
+mkdir -p "$TMP/clean_repo/etc" "$TMP/clean_repo/tools/FakeRAM2.0" "$TMP/clean_repo/tools/install" "$TMP/clean_repo/tools/verific"
+cp "${REPO_ROOT}/build_openroad.sh" "$TMP/clean_repo/build_openroad.sh"
+cp "${REPO_ROOT}/dev_env.sh" "$TMP/clean_repo/dev_env.sh"
+cp "$TMP/docker_repo/etc/DockerHelper.sh" "$TMP/clean_repo/etc/DockerHelper.sh"
+echo "tracked" > "$TMP/clean_repo/tools/FakeRAM2.0/tracked.txt"
+echo "stale" > "$TMP/clean_repo/tools/install/stale.bin"
+echo "marker" > "$TMP/clean_repo/tools/verific/marker.txt"
+(
+    cd "$TMP/clean_repo"
+    git init -q
+    git config user.name test
+    git config user.email test@example.com
+    git add build_openroad.sh dev_env.sh etc/DockerHelper.sh tools/FakeRAM2.0/tracked.txt
+    git commit -qm init
+)
+TMPDIR="$TMP/stage_tmp" DOCKER_HELPER_LOG="$TMP/docker_clean.log" PATH="$TMP/bin:$PATH" \
+    bash "$TMP/clean_repo/build_openroad.sh" --no_init --clean-force --with-verific tools/verific >/dev/null
+if [[ ! -f "$TMP/clean_repo/tools/verific/marker.txt" ]]; then
+    echo "FAIL: --clean-force deleted tools/verific" >&2
+    exit 1
+fi
+if [[ -e "$TMP/clean_repo/tools/install/stale.bin" ]]; then
+    echo "FAIL: --clean-force did not clean tools/install/stale.bin" >&2
+    exit 1
+fi
+
 # In-repo TMPDIR and TMPDIR with spaces must fall back outside the repo with a safe path
 mkdir -p "$TMP/docker_repo/etc/yosys" "$TMP/dir with space" "$TMP/empty_verific"
 for bad_tmp in "$TMP/docker_repo/etc/yosys" "$TMP/dir with space"; do

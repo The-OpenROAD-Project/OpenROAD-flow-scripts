@@ -20,4 +20,21 @@ do
 	fi
 done
 
-echo "PASS: //:install populated binaries, slang.so, and vhdl_vdbs_2008"
+for forbidden in \
+	share/yosys/verific/vhdl_vdbs_2008/LICENSE.key \
+	share/yosys/verific/vhdl_vdbs_2008/source.vhd
+do
+	if [ -e "$prefix/$forbidden" ]; then
+		echo "FAIL: non-.vdb file was installed: $forbidden" >&2
+		exit 1
+	fi
+done
+
+extra="$(find "$prefix/share/yosys/verific" -type f ! -name '*.vdb')"
+if [ -n "$extra" ]; then
+	echo "FAIL: unexpected non-.vdb files under share/yosys/verific:" >&2
+	printf '%s\n' "$extra" >&2
+	exit 1
+fi
+
+echo "PASS: //:install populated binaries, slang.so, and .vdb-only vhdl_vdbs_2008"

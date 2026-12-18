@@ -158,10 +158,16 @@ def _verific_repository_impl(rctx):
         ")",
         "",
         "# The VHDL packages the vhdl component reads at run time, installed",
-        "# into share/yosys/verific/vhdl_vdbs_<standard>.",
+        "# into share/yosys/verific/vhdl_vdbs_<standard>. Allowlist only",
+        "# compiled .vdb files so source or license files never enter runfiles.",
         "filegroup(",
         '    name = "vhdl_packages",',
-        '    srcs = glob(["vhdl_packages/vdbs_*/**"], allow_empty = True),',
+        "    srcs = glob([",
+        '        "vhdl_packages/vdbs_1987/**/*.vdb",',
+        '        "vhdl_packages/vdbs_1993/**/*.vdb",',
+        '        "vhdl_packages/vdbs_2008/**/*.vdb",',
+        '        "vhdl_packages/vdbs_2019/**/*.vdb",',
+        "    ], allow_empty = True),",
         ")",
     ]
     if root.get_child("vhdl_packages").exists:

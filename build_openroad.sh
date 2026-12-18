@@ -480,7 +480,7 @@ __cleanup()
                 CLEAN_CMD="-x -d --interactive"
         fi
         echo "[INFO FLW-0026] Cleaning up previous binaries and build files."
-        git clean ${CLEAN_CMD} tools
+        git clean ${CLEAN_CMD} -e /tools/verific tools
         git submodule foreach --recursive git clean ${CLEAN_CMD}
 }
 

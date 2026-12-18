@@ -54,10 +54,22 @@ elif [ -n "${withVerific}" ]; then
     echo "Error: withVerific was set but the verific build context is empty." >&2
     exit 1
 fi
+if [ "${has_verific}" -eq 1 ]; then
+    verific_cache="$(mktemp -d /tmp/orfs-bazel-cache.XXXXXX)"
+    export XDG_CACHE_HOME="${verific_cache}"
+fi
 ./build_openroad.sh "$@"
 if [ "${has_verific}" -eq 1 ]; then
+    yosys_out_base="$(cd etc/yosys && bazelisk info output_base 2>/dev/null || true)"
+    kepler_out_base="$(cd etc/kepler-formal && bazelisk info output_base 2>/dev/null || true)"
     (cd etc/yosys && bazelisk shutdown) || true
-    rm -rf "${HOME}/.cache/bazel" etc/yosys/bazel-*
+    (cd etc/kepler-formal && bazelisk shutdown) || true
+    for out_base in "${yosys_out_base}" "${kepler_out_base}"; do
+        if [ -n "${out_base}" ] && [ "${out_base}" != "/" ]; then
+            rm -rf "${out_base}"
+        fi
+    done
+    rm -rf "${verific_cache}" "${HOME}/.cache/bazel" etc/yosys/bazel-* etc/kepler-formal/bazel-*
 fi
 EOF
 
@@ -90,9 +102,23 @@ ARG numThreads=$(nproc)
 # The OpenROAD version, e.g. 26Q4-1798-g6932b6296c. Without git metadata,
 # OpenROAD reports "unknown" unless this is set.
 ARG openroadVersion=""
+# Validated here too because an external toolsImage skips orfs-tools-builder.
+ARG withVerific=""
+ARG verificPath=""
 
 RUN <<EOF
 set -e
+if [ -n "${verificPath}" ]; then
+    echo "Error: --build-arg verificPath is no longer supported; pass --build-arg withVerific=1 --build-context verific=<path> (or use build_openroad.sh --with-verific <path>)." >&2
+    exit 1
+fi
+if [ -n "${withVerific}" ]; then
+    if [ ! -x tools/install/yosys/bin/yosys ] || \
+       ! tools/install/yosys/bin/yosys -q -p "read -verific" >/dev/null 2>&1; then
+        echo "Error: withVerific was set but toolsImage does not provide Yosys with the Verific frontend." >&2
+        exit 1
+    fi
+fi
 OPENROAD_VERSION="${openroadVersion}" \
 ./build_openroad.sh --no_init \
                     --local \
