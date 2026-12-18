@@ -1393,9 +1393,8 @@ CORE_ASPECT_RATIO:
 CORE_MARGIN:
   description: >
     The margin between the core area and die area, specified in microns.
-    Allowed values are either one value for all margins or a set of four
-    values, one for each margin. The order of the four values are:
-    `{bottom top left right}`.
+    Either one value for all four margins, or four values separated by
+    spaces, in the order bottom, top, left, right (for example `1 2 3 4`).
     This variable is only used when `CORE_UTILIZATION` is set.
   stages:
     - floorplan

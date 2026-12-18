@@ -1,44 +1,41 @@
 # User Guide
 
-The OpenROAD Project uses three tools to perform automated RTL-to-GDS layout generation:
+[OpenROAD-flow-scripts](https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts) (ORFS) automates RTL-to-GDSII physical design with three core open-source tools:
 
-1.  [yosys](https://github.com/The-OpenROAD-Project/yosys): Logic
-    Synthesis
-2.  [OpenROAD](https://github.com/The-OpenROAD-Project/OpenROAD):
-    Floorplanning through Detailed Routing
-3.  [KLayout](https://www.klayout.de/): GDS merge, DRC and LVS (public
-    PDKs), all with its Python module
+1. [Yosys](https://github.com/The-OpenROAD-Project/yosys): logic synthesis.
+2. [OpenROAD](https://github.com/The-OpenROAD-Project/OpenROAD): floorplanning through detailed routing.
+3. [KLayout](https://www.klayout.de/): GDS merge, DRC, and LVS (public PDKs), all with its Python module.
 
-To automate RTL-to-GDS we provide
-[OpenROAD Flow](https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts),
-which contains scripts that integrate the three tools.
+## Repository layout
 
-## Code Organization
+The repository has two main directories:
 
-The [OpenROAD Flow](https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts)
-repository serves as an example RTL-to-GDS flow using the OpenROAD
-tools. The script `build_openroad.sh` in the repository will
-automatically build the OpenROAD toolchain.
+1. `tools/`: Yosys and [OpenROAD](https://github.com/The-OpenROAD-Project/OpenROAD) sources (Git submodules), plus other flow tools such as AutoTuner.
+2. `flow/`: Makefile recipes, stage scripts, public platform files, and reference designs.
 
-The two main directories are:
+## Installation and setup
 
-1. `tools/`: contains the source code for the entire yosys and
-   [OpenROAD App](https://github.com/The-OpenROAD-Project/OpenROAD)
-   (both via submodules) as well as other tools required for the flow.
-3. `flow/`: contains reference recipes and scripts to run designs
-   through the flow. It also contains public platforms and test
-   designs.
+Choose the installation method that fits your environment:
 
-## Setup
+- [Docker Shell](DockerShell.md) and [Build Using Docker](BuildWithDocker.md): run or build containerized ORFS images (see also [Claude Code in Docker](ClaudeCode.md)).
+- [Build Using Pre-built Binaries](BuildWithPrebuilt.md): install the pre-built OpenROAD package along with Yosys and KLayout's Python module.
+- [bazel-orfs](https://github.com/The-OpenROAD-Project/bazel-orfs): run and customize the flow on Linux with Bazel (requires Bazelisk).
+- [Build Locally](BuildLocally.md): compile the toolchain from source on a supported Linux host (see also [Run the Flow with Your Own Yosys](OwnYosys.md)).
+- [Build Using WSL](BuildWithWSL.md): set up Docker or local builds on Windows Subsystem for Linux.
 
-See [Getting Started](../index2.md#getting-started-with-openroad-flow-scripts) guide.
+## Running and configuring the flow
 
-## Using the OpenROAD Flow
+- [Flow Tutorial](../tutorials/FlowTutorial.md): walk through running a design from RTL to GDSII.
+- [Adding New Designs](AddingNewDesign.md): create a configuration for your own design.
+- [Flow Variables](FlowVariables.md): reference for Makefile and stage environment variables.
+- [Generated Memory Macros (`AUTO_MEMORIES`)](AutoMemories.md): configure automatic memory macro generation.
+- [KLayout DRC and LVS Decks in Python](KLayoutPythonDecks.md): run and write Python-based DRC and LVS decks.
+- [Tips on Building Large Designs](LargeDesigns.md): detect and handle inferred memories that expand to flip-flops during synthesis.
+- [3D Hybrid Bonding Yield Flow](ThreeDFlow.md): run the 3D hybrid bonding flow.
+- [Metrics](../contrib/Metrics.md): check QoR metrics against the CI dashboard baseline with `make metadata`.
+- [AutoTuner](InstructionsForAutoTuner.md): run automated hyperparameter search and sweeps.
 
-See the documentation [here](../tutorials/FlowTutorial.md) for details about the
-flow and how to run designs through the flow.
+## Additional references
 
-## Using the OpenROAD App
-
-See the documentation [here](https://github.com/The-OpenROAD-Project/OpenROAD/blob/master/README.md) for details about the app and
-the available features and commands.
+- [FAQs](FAQS.md): common questions and troubleshooting.
+- [OpenROAD Documentation](https://openroad.readthedocs.io/en/latest/): command reference, man pages, and module guides for the OpenROAD application.
