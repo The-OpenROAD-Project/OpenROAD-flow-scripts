@@ -60,16 +60,20 @@ if [ "${has_verific}" -eq 1 ]; then
 fi
 ./build_openroad.sh "$@"
 if [ "${has_verific}" -eq 1 ]; then
-    yosys_out_base="$(cd etc/yosys && bazelisk info output_base 2>/dev/null || true)"
-    kepler_out_base="$(cd etc/kepler-formal && bazelisk info output_base 2>/dev/null || true)"
-    (cd etc/yosys && bazelisk shutdown) || true
-    (cd etc/kepler-formal && bazelisk shutdown) || true
+    yosys_out_base="$(cd etc/yosys && bazelisk info output_base)"
+    kepler_out_base="$(cd etc/kepler-formal && bazelisk info output_base)"
+    (cd etc/yosys && bazelisk shutdown)
+    (cd etc/kepler-formal && bazelisk shutdown)
     for out_base in "${yosys_out_base}" "${kepler_out_base}"; do
-        if [ -n "${out_base}" ] && [ "${out_base}" != "/" ]; then
-            rm -rf "${out_base}"
+        if [ -z "${out_base}" ] || [ "${out_base}" = "/" ]; then
+            echo "Error: invalid Bazel output_base '${out_base}' during Verific cleanup." >&2
+            exit 1
         fi
+        chmod -R u+w "${out_base}" 2>/dev/null || true
+        rm -rf "${out_base}"
     done
-    rm -rf "${verific_cache}" "${HOME}/.cache/bazel" etc/yosys/bazel-* etc/kepler-formal/bazel-*
+    chmod -R u+w "${verific_cache}" 2>/dev/null || true
+    rm -rf "${verific_cache}" "${HOME}/.cache/bazel" "${HOME}/.cache/bazelisk" etc/yosys/bazel-* etc/kepler-formal/bazel-*
 fi
 EOF
 

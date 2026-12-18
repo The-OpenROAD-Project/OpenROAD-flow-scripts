@@ -24,11 +24,14 @@ build --@abc//:use_readline=false
 
 # A Yosys with the Verific frontend, from the Verific folder in
 # VERIFIC_DIR: see README.md. --platform_suffix keeps Verific outputs in a
-# separate bazel-out tree inside the same output base, and disabling disk and
-# remote caches keeps commercial objects out of shared caches.
+# separate bazel-out tree inside the same output base, and disabling disk,
+# remote cache, remote execution, and BES keeps commercial inputs and outputs
+# local.
 build:verific --platform_suffix=verific
 build:verific --disk_cache=
 build:verific --remote_cache=
+build:verific --remote_executor=
+build:verific --bes_backend=
 build:verific --@yosys//:enable_verific
 build:verific --@yosys//:verific_library=@verific
 # The mock in test/mock_verific, which public CI tests the option with.

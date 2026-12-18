@@ -54,15 +54,18 @@ cp -L "${slang}" "${prefix}/share/yosys/plugins/slang.so"
 # A Yosys built with Verific's vhdl component reads its VHDL packages from
 # share/yosys/verific/vhdl_vdbs_<standard>. Copy only compiled .vdb files so
 # non-runtime files such as source or license markers are never installed.
+vdb_list="$(mktemp)"
+trap 'rm -f "${vdb_list}"' EXIT
 for standard in 1987 1993 2008 2019; do
     for vdbs in "${RUNFILES_DIR:-$0.runfiles}"/*verific/vhdl_packages/vdbs_"${standard}"; do
         [[ -d "${vdbs}" ]] || continue
+        find -L "${vdbs}" -type f -name '*.vdb' -print0 > "${vdb_list}"
         while IFS= read -r -d '' vdb; do
             rel="${vdb#"${vdbs}"/}"
             dst="${prefix}/share/yosys/verific/vhdl_vdbs_${standard}/${rel}"
             mkdir -p "$(dirname "${dst}")"
             cp -L "${vdb}" "${dst}"
-        done < <(find -L "${vdbs}" -type f -name '*.vdb' -print0)
+        done < "${vdb_list}"
     done
 done
 chmod -R u+w "${prefix}/bin/yosys" "${prefix}/bin/yosys-abc" "${prefix}/share/yosys"
