@@ -23,10 +23,29 @@ printf "%s|" "$@" >> "$ARGV_LOG"
 echo >> "$ARGV_LOG"
 for arg in "$@"; do
   case "$arg" in
-    report_file=*) echo "<value>1</value>" > "${arg#report_file=}" ;;
+    report_file=*)
+      if [[ -n "$REPORT_CONTENT" ]]; then
+        printf "%s" "$REPORT_CONTENT" > "${arg#report_file=}"
+      fi
+      ;;
   esac
 done
 """
+
+FAKE_PYTHON = """\
+#!/usr/bin/env bash
+if [[ "$1" == */klayout_drc.py ]]; then
+  for arg in "$@"; do
+    case "$arg" in
+      --report-file=*) printf "%s" "$REPORT_CONTENT" > "${arg#--report-file=}" ;;
+    esac
+  done
+else
+  exec python3 "$@"
+fi
+"""
+
+EMPTY_REPORT = "<report-database><items/></report-database>"
 
 
 class TestKlayoutMake(unittest.TestCase):
@@ -38,8 +57,12 @@ class TestKlayoutMake(unittest.TestCase):
         with open(self.klayout, "w") as f:
             f.write(FAKE_KLAYOUT)
         os.chmod(self.klayout, 0o755)
+        self.python = os.path.join(tmp, "python3")
+        with open(self.python, "w") as f:
+            f.write(FAKE_PYTHON)
+        os.chmod(self.python, 0o755)
         self.deck = {}
-        for name in ("drc.lydrc", "lvs.lylvs"):
+        for name in ("drc.lydrc", "drc.py", "lvs.lylvs"):
             self.deck[name] = os.path.join(tmp, name)
             open(self.deck[name], "w").close()
         self.args = [
@@ -47,7 +70,7 @@ class TestKlayoutMake(unittest.TestCase):
             f"WORK_HOME={os.path.join(tmp, 'work')}",
             "FLOW_VARIANT=klayout_make",
         ]
-        self.env = dict(os.environ, ARGV_LOG=self.log)
+        self.env = dict(os.environ, ARGV_LOG=self.log, REPORT_CONTENT=EMPTY_REPORT)
         for name in ("KLAYOUT_CMD", "MAKEFLAGS"):
             self.env.pop(name, None)
         self.dirs = {
@@ -161,6 +184,71 @@ class TestKlayoutMake(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("KLayout not found", result.stdout + result.stderr)
                 self.assertEqual(calls, [])
+
+    def test_drc_count_counts_items_not_values(self):
+        self.env["REPORT_CONTENT"] = """\
+<report-database><items><item>
+<values>
+<value>polygon</value>
+<value>edge</value>
+</values>
+</item></items></report-database>"""
+        target, args, _ = self.routes()["ruby drc"]
+
+        result, _ = self.make(target, self.klayout, *args)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        count_report = os.path.join(self.dirs["REPORTS_DIR"], "6_drc_count.rpt")
+        with open(count_report) as f:
+            self.assertEqual(f.read(), "1\n")
+
+    def test_drc_count_is_zero_for_empty_report(self):
+        target, args, _ = self.routes()["ruby drc"]
+
+        result, _ = self.make(target, self.klayout, *args)
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        count_report = os.path.join(self.dirs["REPORTS_DIR"], "6_drc_count.rpt")
+        with open(count_report) as f:
+            self.assertEqual(f.read(), "0\n")
+
+    def test_python_drc_route_uses_the_same_item_count(self):
+        self.env["REPORT_CONTENT"] = """\
+<report-database><items><item><values>
+<value>polygon</value>
+<value>edge</value>
+</values></item></items></report-database>"""
+        report = os.path.join(self.dirs["REPORTS_DIR"], "6_drc.lyrdb")
+
+        result, calls = self.make(
+            report,
+            self.klayout,
+            f"KLAYOUT_DRC_FILE={self.deck['drc.py']}",
+            f"PYTHON_EXE={self.python}",
+        )
+
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(calls, [])
+        with open(os.path.join(self.dirs["REPORTS_DIR"], "6_drc_count.rpt")) as f:
+            self.assertEqual(f.read(), "1\n")
+
+    def test_drc_count_fails_for_malformed_report(self):
+        self.env["REPORT_CONTENT"] = "<report-database><items>"
+        target, args, _ = self.routes()["ruby drc"]
+
+        result, _ = self.make(target, self.klayout, *args)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("ParseError", result.stdout + result.stderr)
+
+    def test_drc_count_fails_for_missing_report(self):
+        self.env["REPORT_CONTENT"] = ""
+        target, args, _ = self.routes()["ruby drc"]
+
+        result, _ = self.make(target, self.klayout, *args)
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("FileNotFoundError", result.stdout + result.stderr)
 
 
 if __name__ == "__main__":
