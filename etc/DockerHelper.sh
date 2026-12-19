@@ -39,6 +39,12 @@ usage: $0 [CMD] [OPTIONS]
   -buildArgs=<ARGS>             Additional build arguments to pass to docker buildx
   -h -help                      Show this message and exits
 
+  ENVIRONMENT OVERRIDES:
+  IMAGE_NAME_OVERRIDE           Override the output image name (without tag)
+  FROM_IMAGE_OVERRIDE           Override the base image name (without tag for builder)
+  FROM_IMAGE_TAG_OVERRIDE       Override the dev base image tag for builder/master
+  YOSYS_VERSION_OVERRIDE        Override the Yosys version passed to DependencyInstaller.sh
+
 EOF
     exit "${1:-1}"
 }
@@ -89,7 +95,11 @@ _setup() {
             cp tools/OpenROAD/etc/DependencyInstaller.sh etc/InstallerOpenROAD.sh
             context="etc"
             local yosys_ver
-            yosys_ver="${YOSYS_VERSION_OVERRIDE:-v$(grep 'yosys_ver =' tools/yosys/docs/source/conf.py | awk -F'"' '{print $2}')}"
+            if [[ -n "${YOSYS_VERSION_OVERRIDE:-}" ]]; then
+                yosys_ver="v${YOSYS_VERSION_OVERRIDE#v}"
+            else
+                yosys_ver="v$(grep 'yosys_ver =' tools/yosys/docs/source/conf.py | awk -F'"' '{print $2}')"
+            fi
             options+=" -yosys-ver=${yosys_ver}"
             buildArgs+=" --build-arg \"options=${options}\" ${noConstantBuildDir}"
             ;;

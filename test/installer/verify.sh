@@ -2,6 +2,11 @@
 
 set -euo pipefail
 
+if [[ $# -gt 1 ]]; then
+    echo "Usage: $0 [--local|--docker]" >&2
+    exit 2
+fi
+
 mode="docker"
 case "${1:-}" in
     ""|--docker)
@@ -16,7 +21,7 @@ case "${1:-}" in
         ;;
 esac
 
-repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 cd "$repo_dir"
 
 if [[ "$mode" == "local" ]]; then
@@ -26,7 +31,7 @@ if [[ "$mode" == "local" ]]; then
     fi
 fi
 
-# shellcheck source=../../env.sh
+# shellcheck disable=SC1091
 source ./env.sh
 
 python_exe="$(make -s -C flow print-PYTHON_EXE | sed -n 's/^PYTHON_EXE: //p')"
@@ -45,5 +50,5 @@ fi
 
 openroad -help >/dev/null
 yosys -help >/dev/null
-yosys -m slang -p "slang_version"
+yosys -p "slang_version"
 make -C flow DESIGN_CONFIG=./designs/nangate45/gcd/config.mk

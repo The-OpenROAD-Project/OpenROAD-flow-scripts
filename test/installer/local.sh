@@ -31,7 +31,14 @@ if [[ ! "$num_threads" =~ ^[1-9][0-9]*$ ]]; then
     exit 2
 fi
 
-repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+repo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
+
+# A linked git worktree stores a host-only gitdir path in .git, which does not
+# resolve inside the container when setup.sh runs git submodule status.
+if [[ -f "${repo_dir}/.git" ]]; then
+    echo "Cannot run local installer from a linked git worktree (${repo_dir}/.git is a file); use a full clone." >&2
+    exit 2
+fi
 
 docker_args=(
     run --rm
@@ -40,10 +47,14 @@ docker_args=(
     -e "DEBIAN_FRONTEND=noninteractive"
 )
 
+# Mount node-local Git mirrors read-only when present (used by Jenkins pods
+# whose checkouts borrow objects through .git/objects/info/alternates).
 if [[ -n "${GIT_MIRRORS_DIR:-}" && -d "${GIT_MIRRORS_DIR}" ]]; then
     docker_args+=(-v "${GIT_MIRRORS_DIR}:${GIT_MIRRORS_DIR}:ro")
 fi
 
+# On Kubernetes pods, root processes share node pipe-page accounting; grant
+# CAP_SYS_RESOURCE so Ubuntu 26.04 tee inside build_openroad.sh cannot abort.
 if [[ "${LOCAL_INSTALLER_ADD_SYS_RESOURCE:-0}" == "1" ]]; then
     docker_args+=(--cap-add=SYS_RESOURCE)
 fi
@@ -58,9 +69,11 @@ chmod 0440 /etc/sudoers.d/orfs
 cp -a /src /home/orfs/OpenROAD-flow-scripts
 chown -R orfs:orfs /home/orfs/OpenROAD-flow-scripts
 git config --system --add safe.directory '*'
-sudo -u orfs -H -- env -u VIRTUAL_ENV NUM_THREADS="$NUM_THREADS" bash -euo pipefail -c '
+sudo -u orfs -- env HOME=/home/orfs -u VIRTUAL_ENV NUM_THREADS="$NUM_THREADS" bash -euo pipefail -c '
 cd /home/orfs/OpenROAD-flow-scripts
-sudo ./setup.sh
+git clean -ffdx
+git submodule foreach --recursive git clean -ffdx
+sudo DEBIAN_FRONTEND=noninteractive ./setup.sh
 ./build_openroad.sh --local --threads "$NUM_THREADS"
 ./test/installer/verify.sh --local
 '

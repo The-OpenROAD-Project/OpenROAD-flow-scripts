@@ -91,13 +91,17 @@ class TestDockerHelper(unittest.TestCase):
         self.assertIn("reg/flow-ubuntu24.04-builder:inst-1", docker_args)
 
     def test_dev_supports_yosys_version_override(self):
-        res, docker_args = self._run_helper(
-            ["create", "-os=ubuntu26.04", "-target=dev", "-tag=inst-2", "-ci"],
-            extra_env={"YOSYS_VERSION_OVERRIDE": "v0.99"},
-        )
-        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-        self.assertIn("options= -ci -yosys-ver=v0.99", docker_args)
-        self.assertEqual(docker_args.count("fromImage=ubuntu:26.04"), 1, docker_args)
+        for raw, expected in (("v0.99", "v0.99"), ("0.99", "v0.99")):
+            with self.subTest(raw=raw):
+                res, docker_args = self._run_helper(
+                    ["create", "-os=ubuntu26.04", "-target=dev", "-tag=inst-2", "-ci"],
+                    extra_env={"YOSYS_VERSION_OVERRIDE": raw},
+                )
+                self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+                self.assertIn(f"options= -ci -yosys-ver={expected}", docker_args)
+                self.assertEqual(
+                    docker_args.count("fromImage=ubuntu:26.04"), 1, docker_args
+                )
 
 
 class TestInstallerScripts(unittest.TestCase):
@@ -106,7 +110,7 @@ class TestInstallerScripts(unittest.TestCase):
     ):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        repo = Path(tmp.name) / "orfs"
+        repo = Path(tmp.name).resolve() / "orfs"
         (repo / "test" / "installer").mkdir(parents=True)
         (repo / "flow").mkdir(parents=True)
         (repo / ".venv" / "bin").mkdir(parents=True)
@@ -117,10 +121,11 @@ class TestInstallerScripts(unittest.TestCase):
         venv_python = repo / ".venv" / "bin" / "python3"
         venv_python.write_text(
             "#!/bin/sh\n"
+            "set -eu\n"
             'if [ "${1:-}" = "-c" ] && [ "${2:-}" = "import klayout.db" ]; then\n'
             f"    exit {1 if fail_klayout else 0}\n"
             "fi\n"
-            "exit 0\n"
+            "exit 1\n"
         )
         venv_python.chmod(0o755)
 
@@ -128,15 +133,20 @@ class TestInstallerScripts(unittest.TestCase):
         (repo / "env.sh").write_text(f'export PATH="{repo / "fakebin"}:$PATH"\n')
 
         for name, body in {
-            "openroad": '#!/bin/sh\ntest "${1:-}" = "-help"\n',
+            "openroad": '#!/bin/sh\nset -eu\ntest "$#" -eq 1 && test "$1" = "-help"\n',
             "yosys": (
                 "#!/bin/sh\n"
-                'if [ "${1:-}" = "-help" ]; then exit 0; fi\n'
-                'test "${1:-}" = "-m" && test "${2:-}" = "slang"\n'
-                f"exit {1 if fail_slang else 0}\n"
+                "set -eu\n"
+                'if [ "$#" -eq 1 ] && [ "$1" = "-help" ]; then exit 0; fi\n'
+                'if [ "$#" -eq 2 ] && [ "$1" = "-p" ] && [ "$2" = "slang_version" ]; then\n'
+                f"    exit {1 if fail_slang else 0}\n"
+                "fi\n"
+                'echo "unexpected yosys args: $*" >&2\n'
+                "exit 2\n"
             ),
             "make": (
                 "#!/bin/sh\n"
+                "set -eu\n"
                 'for arg in "$@"; do\n'
                 '    if [ "$arg" = "print-PYTHON_EXE" ]; then\n'
                 f'        printf "PYTHON_EXE: %s\\n" "{reported_python}"\n'
@@ -171,6 +181,21 @@ class TestInstallerScripts(unittest.TestCase):
         )
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self.assertIn("gcd_ran", res.stdout)
+
+    def test_verify_rejects_extra_arguments(self):
+        repo = self._make_verify_fixture()
+        res = subprocess.run(
+            [
+                "bash",
+                str(repo / "test" / "installer" / "verify.sh"),
+                "--local",
+                "--extra",
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(res.returncode, 2)
 
     def test_verify_local_rejects_preset_virtual_env_and_wrong_python(self):
         self.assertTrue(VERIFY_SCRIPT.exists(), f"missing {VERIFY_SCRIPT}")
@@ -236,11 +261,16 @@ class TestInstallerScripts(unittest.TestCase):
         )
         self.assertNotEqual(res_s.returncode, 0)
 
-    def test_local_runner_mounts_repo_and_optional_git_mirrors(self):
+    def test_local_runner_mounts_repo_git_mirrors_and_rejects_worktrees(self):
         self.assertTrue(LOCAL_SCRIPT.exists(), f"missing {LOCAL_SCRIPT}")
         self.assertTrue(LOCAL_SCRIPT.stat().st_mode & stat.S_IXUSR)
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve()
+            clone = root / "clone"
+            (clone / "test" / "installer").mkdir(parents=True)
+            (clone / ".git").mkdir()
+            shutil.copy2(LOCAL_SCRIPT, clone / "test" / "installer" / "local.sh")
+
             bin_dir = root / "bin"
             bin_dir.mkdir()
             mirrors = root / "git-mirrors"
@@ -255,29 +285,63 @@ class TestInstallerScripts(unittest.TestCase):
                 os.environ,
                 PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
                 GIT_MIRRORS_DIR=str(mirrors),
+                LOCAL_INSTALLER_ADD_SYS_RESOURCE="1",
             )
             res = subprocess.run(
-                ["bash", str(LOCAL_SCRIPT), "ubuntu:24.04", "12"],
+                [
+                    "bash",
+                    str(clone / "test" / "installer" / "local.sh"),
+                    "ubuntu:24.04",
+                    "12",
+                ],
                 env=env,
                 capture_output=True,
                 text=True,
                 check=False,
             )
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-            args = log_file.read_text().splitlines()
-            self.assertIn(f"{REPO_ROOT}:/src:ro", args)
+            raw = log_file.read_text()
+            args = raw.splitlines()
+            self.assertIn(f"{clone}:/src:ro", args)
             self.assertIn(f"{mirrors}:{mirrors}:ro", args)
+            self.assertIn("--cap-add=SYS_RESOURCE", args)
             self.assertIn("ubuntu:24.04", args)
             self.assertIn("NUM_THREADS=12", args)
+            self.assertIn("git clean -ffdx", raw)
+            self.assertIn("DEBIAN_FRONTEND=noninteractive ./setup.sh", raw)
 
             bad = subprocess.run(
-                ["bash", str(LOCAL_SCRIPT), "ubuntu:22.04", "12"],
+                [
+                    "bash",
+                    str(clone / "test" / "installer" / "local.sh"),
+                    "ubuntu:22.04",
+                    "12",
+                ],
                 env=env,
                 capture_output=True,
                 text=True,
                 check=False,
             )
             self.assertNotEqual(bad.returncode, 0)
+
+            worktree = root / "worktree"
+            (worktree / "test" / "installer").mkdir(parents=True)
+            (worktree / ".git").write_text("gitdir: /host/only/path\n")
+            shutil.copy2(LOCAL_SCRIPT, worktree / "test" / "installer" / "local.sh")
+            wt_res = subprocess.run(
+                [
+                    "bash",
+                    str(worktree / "test" / "installer" / "local.sh"),
+                    "ubuntu:24.04",
+                    "12",
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(wt_res.returncode, 2)
+            self.assertIn("worktree", wt_res.stderr)
 
 
 if __name__ == "__main__":
