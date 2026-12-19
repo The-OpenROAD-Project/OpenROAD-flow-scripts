@@ -40,6 +40,7 @@ SPICE_WITH_NET_NAMES = True
 # true: put in comments with details
 SPICE_WITH_COMMENTS = False
 NET_ONLY = False
+IGNORE_TOP_PORTS_MISMATCH = False
 TOP_LVL_PINS = False
 COMBINE_DEVICES = False
 PURGE = False
@@ -164,9 +165,13 @@ class CustomReader(db.NetlistSpiceReaderDelegate):
     # Override parse_element method to handle exceptions gracefully
     def parse_element(self, line, element):
         try:
-            # clean line: Ruby's line.delete('[]$\\/') deletes [, ], $
-            # and /; the backslash escapes the slash
-            line = re.sub(r"[\[\]$/]", "", line)
+            # Remove the slash that separates the pins from the device type:
+            # XDECINV net1 CS_OUT VDD VSS / RSC_IHPSG13_INVX4
+            line = re.sub(r"\s+/\s+", " ", line)
+            # Remove $[...] around the device type, keeping bus brackets
+            # like resp_msg[3] intact so subcircuit pins stay connected:
+            # C0 PLUS1 MINUS1 $[cap_cmim] 74.620f w=6.99u l=6.99u m=1
+            line = re.sub(r"\$\[([^\]]+)\]", r"\1", line)
             # Prep sch for R, C
             if element in ("R", "C"):
                 line = self.clean_sch(line, element)
@@ -4630,8 +4635,17 @@ def lvs(deck):
     deck.min_caps(1e-18)
 
     # === COMPARISON ===
-    deck.info("Starting SG13G2 LVS Comparison")
-    match = deck.compare()
+    if IGNORE_TOP_PORTS_MISMATCH:
+        deck.info("Starting SG13G2 LVS Comparison")
+        match = deck.compare()
+    else:
+        deck.info("Starting SG13G2 LVS Comparison in strict port mode.")
+        deck.info(
+            "flag_missing_ports enabled: missing/mislabeled top-level ports are treated as errors."
+        )
+        match = deck.compare()
+        ports_match = deck.flag_missing_ports()
+        match = match and ports_match
 
     # ================================================
     # ------------- COMPARISON RESULTS ---------------
