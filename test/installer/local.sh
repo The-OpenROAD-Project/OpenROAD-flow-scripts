@@ -69,7 +69,7 @@ chmod 0440 /etc/sudoers.d/orfs
 cp -a /src /home/orfs/OpenROAD-flow-scripts
 chown -R orfs:orfs /home/orfs/OpenROAD-flow-scripts
 git config --system --add safe.directory '*'
-sudo -u orfs -- env HOME=/home/orfs -u VIRTUAL_ENV NUM_THREADS="$NUM_THREADS" bash -euo pipefail -c '
+sudo -u orfs -- env -u VIRTUAL_ENV HOME=/home/orfs NUM_THREADS="$NUM_THREADS" bash -euo pipefail -c '
 cd /home/orfs/OpenROAD-flow-scripts
 git clean -ffdx
 git submodule foreach --recursive git clean -ffdx

@@ -309,6 +309,26 @@ class TestInstallerScripts(unittest.TestCase):
             self.assertIn("NUM_THREADS=12", args)
             self.assertIn("git clean -ffdx", raw)
             self.assertIn("DEBIAN_FRONTEND=noninteractive ./setup.sh", raw)
+            self.assertIn("env -u VIRTUAL_ENV HOME=/home/orfs NUM_THREADS=", raw)
+
+            # Verify GNU/POSIX env accepts the exact option-before-assignment order.
+            env_check = subprocess.run(
+                [
+                    "env",
+                    "-u",
+                    "VIRTUAL_ENV",
+                    "HOME=/home/orfs",
+                    "NUM_THREADS=12",
+                    "sh",
+                    "-c",
+                    'test -z "${VIRTUAL_ENV:-}" && test "$HOME" = /home/orfs && test "$NUM_THREADS" = 12',
+                ],
+                env=dict(os.environ, VIRTUAL_ENV="/stale/venv"),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(env_check.returncode, 0, env_check.stderr)
 
             bad = subprocess.run(
                 [
