@@ -89,6 +89,7 @@ def save_cache(results, cache_dir, endpoint, job_name):
         record = cache_record(result, endpoint, job_name)
         try:
             check_cache_record(record)
+            check_unruled_metrics(result["response"])
         except CacheError as error:
             # A nightly pass compares nothing, so there is nothing to save. Any
             # other reply the cache cannot use means this script is out of date
@@ -237,6 +238,26 @@ def check_cache_record(cache):
         raise CacheError("no rules with a baseline value and limit")
 
 
+def check_unruled_metrics(response):
+    """Raises CacheError if a reply metric with no rule was judged.
+
+    The cache keeps no per-metric status, and replay reports a rule with no
+    baseline value and no limit as missing from the baseline. A metric in that
+    form that the dashboard passed or failed would replay with another status,
+    so a failed metric would pass offline.
+    """
+    for metric in response.get("metrics", []):
+        if (
+            metric.get("baseValue") is None
+            and metric.get("thresholdValue") is None
+            and metric.get("status") != "missing_from_baseline"
+        ):
+            raise CacheError(
+                f"{metric.get('metricName')} is {metric.get('status')!r}"
+                " with no baseline value or limit"
+            )
+
+
 def judge_cached_rule(rule, target):
     """Returns the dashboard's per-metric result for a rule that check_rule accepts."""
     if rule["baseValue"] is None:
@@ -284,7 +305,10 @@ def load_cache(path):
         return None
     except OSError as error:
         raise CacheError(f"could not read {path}: {error}") from error
-    except (UnicodeError, json.JSONDecodeError) as error:
+    # json.JSONDecodeError is a ValueError. The decoder also raises a plain
+    # ValueError for an integer that is too long, and RecursionError for
+    # nesting that is too deep.
+    except (UnicodeError, ValueError, RecursionError) as error:
         raise CacheError(
             f"{path} is damaged: {error}. Save the cache again."
         ) from error

@@ -203,6 +203,29 @@ class CacheTest(unittest.TestCase):
         )
         self.assertEqual(status, 0, lines)
 
+    def test_offline_equal_rule_needs_the_exact_value(self):
+        # Direct Equal and Direct Timing rules compare ==: any change fails.
+        count = "floorplan__design__io__count"
+        for comparison in ("Equal", "Timing"):
+            reply = dict(
+                REPLY,
+                metrics=[*REPLY["metrics"], rule(count, 5, 5, comparison, "Direct")],
+            )
+            status, lines, _ = self.run_check(
+                ["--save-cache", self.cache_dir],
+                metadata=self.write_metadata(**{count: 5}),
+                reply=reply,
+            )
+            self.assertEqual(status, 0, lines)
+            for value, verdict in ((5, "PASS"), (4, "FAIL"), (6, "FAIL")):
+                with self.subTest(comparison=comparison, value=value):
+                    _, lines, requests = self.run_check(
+                        ["--offline-cache", self.cache_dir],
+                        metadata=self.write_metadata(**{count: value}),
+                    )
+                    self.assertEqual(requests, [])
+                    self.assertEqual(lines[-1], f"QoR check: {verdict}", lines)
+
     def test_env_var_selects_offline(self):
         self.save()
         os.environ["DASHBOARD_OFFLINE_CACHE"] = self.cache_dir
@@ -335,14 +358,37 @@ class CacheTest(unittest.TestCase):
 
     def test_unusable_cache_is_error(self):
         os.makedirs(os.path.dirname(self.cache_file()))
-        for content in ("{not json", json.dumps({"format": 0, "rules": []})):
-            with self.subTest(content=content):
+        contents = {
+            "not JSON": "{not json",
+            "an old format": json.dumps({"format": 0, "rules": []}),
+            # Python 3.11 and later refuse to parse an integer this long.
+            "an oversized integer": '{"format": ' + "1" * 5000 + "}",
+        }
+        for reason, content in contents.items():
+            with self.subTest(reason=reason):
                 with open(self.cache_file(), "w", encoding="utf-8") as cache_file:
                     cache_file.write(content)
                 status, lines, _ = self.run_check(["--offline-cache", self.cache_dir])
                 self.assertEqual(status, 1, lines)
                 self.assertEqual(lines[-1], "QoR check: ERROR")
                 self.assertTrue(any("Save the cache again" in l for l in lines))
+
+    def test_too_deeply_nested_cache_is_error(self):
+        # Only some Python versions raise RecursionError for a deeply nested
+        # file, so the test makes the decoder raise it.
+        self.save()
+        real_load = qorCache.json.load
+
+        def load(cache_file, **kwargs):
+            if cache_file.name == self.cache_file():
+                raise RecursionError("maximum recursion depth exceeded")
+            return real_load(cache_file, **kwargs)
+
+        with patch.object(qorCache.json, "load", side_effect=load):
+            status, lines, _ = self.run_check(["--offline-cache", self.cache_dir])
+        self.assertEqual(status, 1, lines)
+        self.assertEqual(lines[-1], "QoR check: ERROR")
+        self.assertTrue(any("Save the cache again" in l for l in lines))
 
     def test_malformed_cache_is_error(self):
         # A save writes only a judged reply, so each of these is a damaged file.
@@ -509,6 +555,24 @@ class CacheTest(unittest.TestCase):
                 REPLY, status="fail", baseBuildId=None
             ),
         }
+        # A metric with no baseline value and no limit replays as missing from
+        # the baseline, so a failed metric in that form would replay as PASS.
+        for source in (None, "none"):
+            unruled = {
+                "metricName": AREA,
+                "status": "fail",
+                "baseValue": None,
+                "targetValue": 1050,
+                "thresholdValue": None,
+                "thresholdPct": None,
+                "deltaPct": None,
+                "comparisonType": None,
+                "mode": None,
+                "ruleSource": source,
+            }
+            replies[f"a failed metric with no rule from {source!r}"] = dict(
+                REPLY, status="fail", metrics=[unruled, *REPLY["metrics"][1:]]
+            )
         for reason, reply in replies.items():
             with self.subTest(reason=reason):
                 status, lines, _ = self.run_check(
