@@ -1266,6 +1266,42 @@ ADDITIONAL_LIBS:
     Hardened macro library files listed here. The library information is
     immutable and used throughout all stages. Not stored in the .odb file.
   default: ""
+LIBERTY_VIEW:
+  description: >
+    The view in which the OpenROAD steps of synthesis, floorplan, place, CTS
+    and global route read the libraries. full reads every library as it is.
+    drive reads, in place of each library that REDUCED_LIBS has a reduced
+    model of, that model, and every other library with read_liberty
+    -skip_ccs, except in global route, where LIB_MODEL=CCS times with the
+    prima delay calculator on the CCS models. Internal power is read in every
+    view, as each of these stages reports power. drive is for a parent whose
+    stages up to global route time no path through its blocks. Route and
+    later stages read the full models.
+  stages:
+    - synth
+    - floorplan
+    - place
+    - cts
+    - grt
+  default: full
+REDUCED_LIBS:
+  description: >
+    Reduced models of block libraries that LIBERTY_VIEW=drive reads in place
+    of the full ones, <name>_reduced.lib for <name>.lib in LIB_FILES.
+    generate_abstract writes <block>_typ_reduced.lib beside <block>_typ.lib
+    with write_timing_model -reduced: the block's pins, its register and
+    clock tree timing groups and one combinational arc per output, enough to
+    drive and load each pin. The Makefile adds the models of BLOCKS; a
+    design that lists its blocks' libraries in ADDITIONAL_LIBS itself lists
+    their reduced models here. A drive stage stops when an entry has no
+    library in LIB_FILES, or when there is none.
+  stages:
+    - synth
+    - floorplan
+    - place
+    - cts
+    - grt
+  default: ""
 ADDITIONAL_TYP_LIBS:
   description: >
     Hardened macro library files for the typical corner, on a platform that keeps

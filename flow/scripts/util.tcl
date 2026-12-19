@@ -593,6 +593,34 @@ proc binary_lib_usable { blib } {
   return $usable
 }
 
+# The reduced model of a block's library: <name>_reduced.lib beside
+# <name>.lib, which generate_abstract writes (write_timing_model -reduced).
+proc reduced_lib_path { lib_file } {
+  return [regsub {\.lib(\.gz)?$} $lib_file _reduced.lib]
+}
+
+# The file to read of lib_file in liberty_view, and whether it is a reduced
+# model: drive reads the model reduced_libs has for lib_file, full reads
+# lib_file.
+proc liberty_view_file { lib_file liberty_view reduced_libs } {
+  if { $liberty_view eq "drive" } {
+    set reduced [reduced_lib_path $lib_file]
+    if { $reduced in $reduced_libs } {
+      return [list $reduced 1]
+    }
+  }
+  return [list $lib_file 0]
+}
+
+# read_liberty's flags for a library in liberty_view: drive reads a library
+# that has no reduced model without its CCS models unless keep_ccs.
+proc liberty_view_flags { reduced liberty_view keep_ccs } {
+  if { $liberty_view eq "drive" && !$reduced && !$keep_ccs } {
+    return -skip_ccs
+  }
+  return {}
+}
+
 # The cached .blib for lib_file, or lib_file when there is no usable .blib
 proc lib_file_to_read { lib_file } {
   set blib [binary_lib_path $lib_file]

@@ -2,7 +2,7 @@ utl::set_metrics_stage "synth__{}"
 source $::env(SCRIPTS_DIR)/load.tcl
 source $::env(SCRIPTS_DIR)/formal_check.tcl
 erase_non_stage_variables synth
-load_design 1_2_yosys.v
+load_design 1_2_yosys.v -liberty $::env(LIBERTY_VIEW)
 source_step_tcl PRE SYNTH
 
 # Eliminate dead logic before writing the synthesis odb so that
