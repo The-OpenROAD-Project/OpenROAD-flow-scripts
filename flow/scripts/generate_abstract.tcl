@@ -24,8 +24,3 @@ if { $::env(CORNERS) ne "" } {
 }
 log_cmd write_abstract_lef {*}$::env(ABSTRACT_LEF_ARGS) \
   $::env(RESULTS_DIR)/$::env(DESIGN_NAME).lef
-
-if { $::env(CDL_FILES) ne "" } {
-  cdl read_masters $::env(CDL_FILES)
-  cdl out $::env(RESULTS_DIR)/$stem.cdl
-}
