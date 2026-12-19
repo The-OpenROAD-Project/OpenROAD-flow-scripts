@@ -100,7 +100,7 @@ _setup() {
             else
                 yosys_ver="v$(grep 'yosys_ver =' tools/yosys/docs/source/conf.py | awk -F'"' '{print $2}')"
             fi
-            options+=" -yosys-ver=${yosys_ver}"
+            options="${options:+${options} }-yosys-ver=${yosys_ver}"
             buildArgs+=" --build-arg \"options=${options}\" ${noConstantBuildDir}"
             ;;
         *)
@@ -226,7 +226,7 @@ while [ "$#" -gt 0 ]; do
             _help 0
             ;;
         -ci )
-            options+=" -ci"
+            options="${options:+${options} }-ci"
             ;;
         -dry-run )
             dryRun=1

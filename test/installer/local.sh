@@ -58,6 +58,12 @@ fi
 if [[ "${LOCAL_INSTALLER_ADD_SYS_RESOURCE:-0}" == "1" ]]; then
     docker_args+=(--cap-add=SYS_RESOURCE)
 fi
+if [[ -n "${LOCAL_INSTALLER_CPUS:-}" ]]; then
+    docker_args+=(--cpus="$LOCAL_INSTALLER_CPUS")
+fi
+if [[ -n "${LOCAL_INSTALLER_MEMORY:-}" ]]; then
+    docker_args+=(--memory="$LOCAL_INSTALLER_MEMORY")
+fi
 
 container_script=$(cat <<'EOF'
 set -euo pipefail
@@ -69,7 +75,7 @@ chmod 0440 /etc/sudoers.d/orfs
 cp -a /src /home/orfs/OpenROAD-flow-scripts
 chown -R orfs:orfs /home/orfs/OpenROAD-flow-scripts
 git config --system --add safe.directory '*'
-sudo -u orfs -- env -u VIRTUAL_ENV HOME=/home/orfs NUM_THREADS="$NUM_THREADS" bash -euo pipefail -c '
+sudo -u orfs -- env -u VIRTUAL_ENV HOME=/home/orfs NUM_THREADS="$NUM_THREADS" NUM_CORES="$NUM_THREADS" bash -euo pipefail -c '
 cd /home/orfs/OpenROAD-flow-scripts
 git clean -ffdx
 git submodule foreach --recursive git clean -ffdx

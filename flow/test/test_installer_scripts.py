@@ -98,7 +98,7 @@ class TestDockerHelper(unittest.TestCase):
                     extra_env={"YOSYS_VERSION_OVERRIDE": raw},
                 )
                 self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-                self.assertIn(f"options= -ci -yosys-ver={expected}", docker_args)
+                self.assertIn(f"options=-ci -yosys-ver={expected}", docker_args)
                 self.assertEqual(
                     docker_args.count("fromImage=ubuntu:26.04"), 1, docker_args
                 )
@@ -286,6 +286,8 @@ class TestInstallerScripts(unittest.TestCase):
                 PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
                 GIT_MIRRORS_DIR=str(mirrors),
                 LOCAL_INSTALLER_ADD_SYS_RESOURCE="1",
+                LOCAL_INSTALLER_CPUS="12",
+                LOCAL_INSTALLER_MEMORY="46g",
             )
             res = subprocess.run(
                 [
@@ -305,11 +307,16 @@ class TestInstallerScripts(unittest.TestCase):
             self.assertIn(f"{clone}:/src:ro", args)
             self.assertIn(f"{mirrors}:{mirrors}:ro", args)
             self.assertIn("--cap-add=SYS_RESOURCE", args)
+            self.assertIn("--cpus=12", args)
+            self.assertIn("--memory=46g", args)
             self.assertIn("ubuntu:24.04", args)
             self.assertIn("NUM_THREADS=12", args)
             self.assertIn("git clean -ffdx", raw)
             self.assertIn("DEBIAN_FRONTEND=noninteractive ./setup.sh", raw)
-            self.assertIn("env -u VIRTUAL_ENV HOME=/home/orfs NUM_THREADS=", raw)
+            self.assertIn(
+                'env -u VIRTUAL_ENV HOME=/home/orfs NUM_THREADS="$NUM_THREADS" NUM_CORES="$NUM_THREADS"',
+                raw,
+            )
 
             # Verify GNU/POSIX env accepts the exact option-before-assignment order.
             env_check = subprocess.run(
