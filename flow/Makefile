@@ -199,18 +199,23 @@ endif
 endef
 
 # A block's 6_final.cdl is built by the block's own make, which names it
-# $(RESULTS_DIR)/6_final.cdl, the same path as BLOCK_CDL. It waits for the
-# block's abstract so the two sub-makes never run on one tree at once.
+# $(RESULTS_DIR)/6_final.cdl, the same path as BLOCK_CDL. FORCE always enters
+# that make, which alone knows the block's CDL inputs (CDL_FILE, its own
+# ADDITIONAL_CDLS); the parent rebuilds only if the file changes. It waits
+# for the block's abstract so the two sub-makes never run on one tree at once.
 define BLOCK_CDL_RULE
 ifeq ($(wildcard $(3)),)
 block := $(patsubst ./designs/$(PLATFORM)/$(DESIGN_NICKNAME)/%,%,$(dir $(3)))
-$(1): $(2)
+$(1): $(2) FORCE
 	$$(UNSET_AND_MAKE) DESIGN_NAME=${block} DESIGN_NICKNAME=$$(DESIGN_NICKNAME)_${block} DESIGN_CONFIG=$$(shell dirname $$(DESIGN_CONFIG))/block.mk $(1)
 else
-$(1): $(2)
+$(1): $(2) FORCE
 	$$(UNSET_AND_MAKE) DESIGN_CONFIG=$(3) $(1)
 endif
 endef
+
+.PHONY: FORCE
+FORCE:
 
 # Targets to harden Blocks in case of hierarchical flow is triggered
 .PHONY: build_macros
