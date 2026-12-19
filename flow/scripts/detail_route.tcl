@@ -34,7 +34,7 @@ if { !$::env(SKIP_DETAILED_ROUTE) } {
   # not having to wait too long or generating large useless reports.
 
   set arguments [expr {
-    [env_var_exists_and_non_empty DETAILED_ROUTE_ARGS] ? $::env(DETAILED_ROUTE_ARGS) :
+    $::env(DETAILED_ROUTE_ARGS) ne "" ? $::env(DETAILED_ROUTE_ARGS) :
     [concat $additional_args {-drc_report_iter_step 5}]
   }]
 
@@ -45,10 +45,7 @@ if { !$::env(SKIP_DETAILED_ROUTE) } {
 
   log_cmd detailed_route {*}$all_args
 
-  if {
-    !$::env(SKIP_ANTENNA_REPAIR_POST_DRT) &&
-    [env_var_exists_and_non_empty MAX_REPAIR_ANTENNAS_ITER_DRT]
-  } {
+  if { !$::env(SKIP_ANTENNA_REPAIR_POST_DRT) } {
     set repair_antennas_iters 1
     if { [repair_antennas] } {
       detailed_route {*}$all_args

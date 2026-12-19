@@ -46,7 +46,18 @@ SH_HEADER = (
     # *_EXE paths are machine specific and excluded; default to PATH lookup.
     "export PYTHON_EXE=${PYTHON_EXE:-python3}\n"
 )
+SH_FOOTER = (
+    # *_CMD values are machine specific and excluded; default after SCRIPTS_DIR
+    # is exported so formal_check.tcl finds RUN_CMD in direct openroad replays.
+    'export RUN_CMD="${RUN_CMD:-$PYTHON_EXE '
+    '${SCRIPTS_DIR:-${FLOW_HOME}/scripts}/run_command.py}"\n'
+)
 TCL_HEADER = "if { ![info exists env(PYTHON_EXE)] } { set env(PYTHON_EXE) python3 }\n"
+TCL_FOOTER = (
+    'if { (![info exists env(RUN_CMD)] || $env(RUN_CMD) eq "") '
+    "&& [info exists env(SCRIPTS_DIR)] } { "
+    "set env(RUN_CMD) [list $env(PYTHON_EXE) $env(SCRIPTS_DIR)/run_command.py] }\n"
+)
 
 
 def path_pattern(path):
@@ -134,6 +145,9 @@ def write_vars(basename, env):
         else:
             tcl.append(f'set env({name}) "{value}"\n')
             gdb.append(f"set env {name} {value}\n")
+
+    sh.append(SH_FOOTER)
+    tcl.append(TCL_FOOTER)
 
     for ext, lines in [("sh", sh), ("tcl", tcl), ("gdb", gdb)]:
         with open(f"{basename}.{ext}", "w") as f:

@@ -8,23 +8,17 @@ source $::env(SCRIPTS_DIR)/read_liberty.tcl
 
 log_cmd read_lef $::env(TECH_LEF)
 log_cmd read_lef $::env(SC_LEF)
-if { [env_var_exists_and_non_empty ADDITIONAL_LEFS] } {
-  foreach lef $::env(ADDITIONAL_LEFS) {
-    log_cmd read_lef $lef
-  }
+foreach lef $::env(ADDITIONAL_LEFS) {
+  log_cmd read_lef $lef
 }
-if { [env_var_exists_and_non_empty DONT_USE_CELLS] } {
-  log_cmd set_dont_use $::env(DONT_USE_CELLS)
-}
+log_cmd set_dont_use $::env(DONT_USE_CELLS)
 
 # Setup verilog include directories
 set vIdirsArgs ""
-if { [env_var_exists_and_non_empty VERILOG_INCLUDE_DIRS] } {
-  foreach dir $::env(VERILOG_INCLUDE_DIRS) {
-    lappend vIdirsArgs "-I$dir"
-  }
-  set vIdirsArgs [join $vIdirsArgs]
+foreach dir $::env(VERILOG_INCLUDE_DIRS) {
+  lappend vIdirsArgs "-I$dir"
 }
+set vIdirsArgs [join $vIdirsArgs]
 
 set elaborate_args [list \
   -D SYNTHESIS \
@@ -34,14 +28,14 @@ set elaborate_args [list \
   --top $::env(DESIGN_NAME) \
   --ignore-timing \
   {*}$vIdirsArgs \
-  {*}[env_var_or_empty VERILOG_DEFINES]]
+  {*}$::env(VERILOG_DEFINES)]
 
 set verilog_files [synth_verilog_files]
 lappend elaborate_args {*}$verilog_files
 
 # The platform's clock gate, as the Yosys flow reads it
 # (synth_preamble.tcl)
-if { [env_var_exists_and_non_empty CLKGATE_MAP_FILE] } {
+if { $::env(CLKGATE_MAP_FILE) ne "" } {
   lappend elaborate_args $::env(CLKGATE_MAP_FILE)
 }
 
@@ -53,10 +47,8 @@ dict for {key value} [env_var_or_empty VERILOG_TOP_PARAMS] {
 # Apply module blackboxing based on module names as they appear
 # in the input, that is before any module name mangling done
 # by elaboration and synthesis
-if { [env_var_exists_and_non_empty SYNTH_BLACKBOXES] } {
-  foreach m $::env(SYNTH_BLACKBOXES) {
-    lappend elaborate_args --blackboxed-module "$m"
-  }
+foreach m $::env(SYNTH_BLACKBOXES) {
+  lappend elaborate_args --blackboxed-module "$m"
 }
 
 lappend elaborate_args {*}$::env(SYNTH_SLANG_ARGS)
@@ -64,7 +56,7 @@ lappend elaborate_args {*}$::env(SYNTH_SLANG_ARGS)
 # If the sources are solely .v files, enable Verilog compatibility
 set has_non_v_files false
 foreach fn $verilog_files {
-  if { [file extension [string trim $fn]] != ".v" } {
+  if { [file extension [string trim $fn]] ne ".v" } {
     set has_non_v_files true
   }
 }

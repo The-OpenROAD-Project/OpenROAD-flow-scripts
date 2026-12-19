@@ -90,6 +90,11 @@
 # Default design
 DESIGN_CONFIG ?= ./designs/nangate45/gcd/config.mk
 export DESIGN_CONFIG
+# Without this check, make skips the missing include and stops later
+# with a misleading "PLATFORM variable not set" error.
+ifeq ($(wildcard $(DESIGN_CONFIG)),)
+  $(error DESIGN_CONFIG file not found: $(DESIGN_CONFIG) (relative to $(CURDIR)))
+endif
 include $(DESIGN_CONFIG)
 
 export DESIGN_DIR ?= $(patsubst %/,%,$(dir $(DESIGN_CONFIG)))
@@ -113,6 +118,7 @@ ifneq ($(BLOCKS),)
   $(foreach block,$(BLOCKS),$(eval BLOCK_LOG_FOLDERS += $(WORK_HOME)/logs/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/))
   export ADDITIONAL_LEFS += $(BLOCK_LEFS)
   export ADDITIONAL_LIBS += $(BLOCK_TYP_LIBS)
+  export SYNTH_MACRO_LIBS += $(BLOCK_TYP_LIBS)
   export ADDITIONAL_TYP_LIBS += $(BLOCK_TYP_LIBS)
   export ADDITIONAL_FAST_LIBS += $(BLOCK_FAST_LIBS)
   export ADDITIONAL_SLOW_LIBS += $(BLOCK_SLOW_LIBS)
@@ -152,6 +158,23 @@ ifeq ($(origin FLOW_HOME), undefined)
   FLOW_HOME := $(abspath $(dir $(firstword $(MAKEFILE_LIST))))
 endif
 export FLOW_HOME
+
+# ==============================================================================
+# Flow selection
+#
+# A design config opts into the 3D hybrid bonding yield flow by setting
+# FLOW_TYPE=3d. That flow has no platform, no synthesis and no place and route,
+# so it shares none of the setup or targets below - including variables.mk,
+# which errors out without a PLATFORM. Everything 3D lives in scripts/3d.mk and
+# scripts/3d/; see docs/user/ThreeDFlow.md.
+#
+# Designs that do not set FLOW_TYPE get the RTL-to-GDS flow, unchanged.
+# ==============================================================================
+ifeq ($(FLOW_TYPE),3d)
+
+include $(FLOW_HOME)/scripts/3d.mk
+
+else
 
 include $(FLOW_HOME)/scripts/variables.mk
 
@@ -235,14 +258,6 @@ $(WRAPPED_LIBS):
 #
 .PHONY: synth
 synth: $(RESULTS_DIR)/1_synth.odb
-
-.PHONY: synth-report
-synth-report: synth
-	$(UNSET_AND_MAKE) do-synth-report
-
-.PHONY: do-synth-report
-do-synth-report:
-	$(RUN_CMD) --log $(abspath $(LOG_DIR)/1_2_yosys_metrics.log) --tee -- $(OPENROAD_CMD) $(SCRIPTS_DIR)/synth_metrics.tcl
 
 # ==============================================================================
 
@@ -929,3 +944,5 @@ run:
 include $(UTILS_DIR)/utils.mk
 export PRIVATE_DIR ?= ../../private_tool_scripts
 -include $(PRIVATE_DIR)/private.mk
+
+endif # FLOW_TYPE != 3d

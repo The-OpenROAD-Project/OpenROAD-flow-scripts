@@ -68,6 +68,7 @@ CORE_UTILIZATION:
     - floorplan
   tunable: 1
   type: float
+  default: ""
 CORE_AREA:
   description: >
     The core area specified as a list of lower-left and upper-right corners in
@@ -76,6 +77,7 @@ CORE_AREA:
   stages:
     - floorplan
   tunable: 1
+  default: ""
 REPORT_CLOCK_SKEW:
   description: >
     Report clock skew as part of reporting metrics, starting at CTS, before which
@@ -130,6 +132,7 @@ CORNERS:
     SLOW_LIB_FILES) and timing models are generated per corner.
   stages:
     - All stages
+  default: ""
 TECH_LEF:
   description: >
     A technology LEF file of the PDK that includes all relevant information
@@ -167,6 +170,7 @@ PLATFORM_TCL:
 DONT_USE_CELLS:
   description: |
     Dont use cells eases pin access in detailed routing.
+  default: ""
 SYNTH_GUT:
   description: >
     Load design and remove all internal logic before doing synthesis. This is
@@ -246,11 +250,13 @@ SYNTH_VERILOG_SURGERY:
     synthesis.
   stages:
     - synth
+  default: ""
 SYNTH_VERILOG_SURGERY_ARGS:
   description: >
     Arguments to SYNTH_VERILOG_SURGERY, before the ones the flow adds.
   stages:
     - synth
+  default: ""
 AUTO_MEMORIES_REGFILES:
   description: >
     Experimental. Space-separated list of register-file spec files, one
@@ -353,6 +359,7 @@ SYNTH_HDL_FRONTEND:
   stages:
     - synth
   tunable: 1
+  default: ""
 SYNTH_SLANG_ARGS:
   description: >
     Additional arguments passed to the slang frontend during synthesis.
@@ -367,6 +374,7 @@ SYNTH_BLACKBOXES:
     statically, even if modules come and go dynamically.
   stages:
     - synth
+  default: ""
 SYNTH_BLACKBOXES_FILE:
   description: >
     Path to a file with more modules to treat as black boxes, one name per
@@ -374,6 +382,22 @@ SYNTH_BLACKBOXES_FILE:
     too long for one environment variable: Linux caps one at 128 KiB.
   stages:
     - synth
+  default: ""
+SYNTH_MACRO_LIBS:
+  description: >
+    Liberty files of hardened macros, each also in LIB_FILES (for instance
+    through ADDITIONAL_LIBS), that technology mapping does not read. Synthesis
+    still reads them to blackbox the macros and for stat, but abc, abc_new and
+    dfflibmap (when DFF_LIB_FILE is not set) get only the other files in
+    LIB_FILES: a macro is never a mapping target, and ABC parses every liberty
+    file it is given whole, once per module under SYNTH_HIERARCHICAL, which
+    costs memory and time that grow with the size of the macro models. A file
+    that holds cells mapping may use stays out of this list. The Makefile adds
+    the timing model of each block in BLOCKS; a flow that brings its own macro
+    models lists them here.
+  stages:
+    - synth
+  default: ""
 SYNTH_CHECKPOINT:
   description: >
     Path to a Yosys RTLIL checkpoint to read in place of the default
@@ -384,6 +408,7 @@ SYNTH_CHECKPOINT:
     Leave unset for the normal flow.
   stages:
     - synth
+  default: ""
 SYNTH_SKIP_KEEP:
   description: >
     Only meaningful together with SYNTH_CHECKPOINT. When set, signals that
@@ -405,6 +430,7 @@ SYNTH_NETLIST_FILES:
   stages:
     - synth
   type: file
+  default: ""
 SYNTH_CANONICALIZE_TCL:
   description: >
     Specifies a Tcl script with commands to run as part of the synth
@@ -432,6 +458,7 @@ SYNTH_RETIME_MODULES:
     optimal distribution of registers on long pipelines. See OR discussion  # 8080.
   stages:
     - synth
+  default: ""
 SYNTH_REPEATABLE_BUILD:
   description: >
     License to prune anything that makes builds less repeatable, typically
@@ -455,6 +482,7 @@ DFF_MAP_FILE:
     Optional mapping file supplied to Yosys to map D flip-flops
   stages:
     - synth
+  default: ""
 LATCH_MAP_FILE:
   description: |
     Optional mapping file supplied to Yosys to map latches
@@ -462,6 +490,7 @@ LATCH_MAP_FILE:
     - synth
   type: file
   platform: true
+  default: ""
 CLKGATE_MAP_FILE:
   description: |
     Optional mapping file supplied to Yosys to map clock gating cells
@@ -469,6 +498,7 @@ CLKGATE_MAP_FILE:
     - synth
   type: file
   platform: true
+  default: ""
 ADDER_MAP_FILE:
   description: |
     Optional mapping file supplied to Yosys to map adders
@@ -476,6 +506,7 @@ ADDER_MAP_FILE:
     - synth
   type: file
   platform: true
+  default: ""
 INFER_CLKGATES:
   description: >
     Enables Yosys clock gate inference. By default, it uses the Liberty cell
@@ -494,11 +525,13 @@ INFER_CLKGATES_EXCLUDE:
     can be excluded, see SYNTH_HIERARCHICAL and SYNTH_KEEP_MODULES.
   stages:
     - synth
+  default: ""
 INFER_CLKGATES_MIN_NET_SIZE:
   description: >
     Minimum number of flip-flops sharing a clock and enable for
     INFER_CLKGATES to replace their enable with a clock gating cell. Smaller
     groups keep their enable flip-flops. Unset gates every group.
+  default: ""
   stages:
     - synth
 NEG_CLKGATE_AND_PORTS:
@@ -508,6 +541,7 @@ NEG_CLKGATE_AND_PORTS:
     "cell_name enable_port:master_clock:gated_clock"
   stages:
     - synth
+  default: ""
 POS_CLKGATE_AND_PORTS:
   description: >
     Specifies the active high enable clock gating cell and port names when used
@@ -515,6 +549,7 @@ POS_CLKGATE_AND_PORTS:
     "cell_name enable_port:master_clock:gated_clock"
   stages:
     - synth
+  default: ""
 TIEHI_CELL_AND_PORT:
   description: >
     Tie high cells used in Yosys synthesis to replace a logical 1 in the
@@ -539,9 +574,11 @@ UNSET_ABC9_BOX_CELLS:
     List of cells to unset the abc9_box attribute on
   stages:
     - synth
+  default: ""
 EARLY_SIZING_CAP_RATIO:
   description: |
     Ratio between the input pin capacitance and the output pin load during initial gate sizing.
+  default: ""
   stages:
     - place
 MIN_BUF_CELL_AND_PORTS:
@@ -602,6 +639,7 @@ FLOORPLAN_DEF:
   stages:
     - floorplan
     - place
+  default: ""
 DONT_BUFFER_PORTS:
   description: >
     Do not buffer input/output ports during floorplanning.
@@ -613,6 +651,7 @@ BUFFER_PORTS_ARGS:
     Specify arguments to the buffer_ports call during placement. Only used if DONT_BUFFER_PORTS=0.
   stages:
     - place
+  default: ""
 BALANCE_ROWS:
   description: |
     Balance rows during placement.
@@ -622,6 +661,7 @@ BALANCE_ROWS:
 ADDITIONAL_SITES:
   description: >
     Passed as -additional_sites to initialize_floorplan.
+  default: ""
   stages:
     - floorplan
 PLACE_SITE:
@@ -635,6 +675,7 @@ LAYER_PARASITICS_FILE:
   description: |
     Path to per layer parasitics file. Defaults to $(PLATFORM_DIR)/setRC.tcl.
   type: string
+  default: ""
 WIRE_LOAD_MODEL:
   description: |
     Name of a Liberty wire_load group applied with set_wire_load_model
@@ -644,6 +685,7 @@ WIRE_LOAD_MODEL:
     unknown name is an error. Empty, the default, applies none. A platform
     whose libraries define no wire_load group can supply one in a Liberty
     file listed in ADDITIONAL_LIBS.
+  default: ""
   type: string
 TAPCELL_TCL:
   description: |
@@ -652,6 +694,7 @@ TAPCELL_TCL:
     - floorplan
   type: file
   platform: true
+  default: ""
 MACRO_PLACEMENT_TCL:
   description: |
     Specifies the path of a TCL file on how to place macros manually.
@@ -665,6 +708,7 @@ MACRO_PLACEMENT_TCL:
   stages:
     - floorplan
   type: file
+  default: ""
 PDN_TCL:
   description: >
     File path which has a set of power grid policies used by pdn to be applied
@@ -686,6 +730,7 @@ GLOBAL_CONNECT_TCL:
     - floorplan
   type: file
   platform: true
+  default: ""
 MAKE_TRACKS:
   description: |
     Tcl file that defines add routing tracks to a floorplan.
@@ -693,6 +738,7 @@ MAKE_TRACKS:
     - floorplan
   type: file
   platform: true
+  default: ""
 IO_CONSTRAINTS:
   description: |
     File path to the IO constraints .tcl file. Also used for manual placement.
@@ -724,9 +770,11 @@ FILL_CELLS:
     insertion is skipped.
   stages:
     - route
+  default: ""
 TAP_CELL_NAME:
   description: |
     Name of the cell to use in tap cell insertion.
+  default: ""
 CELL_PAD_IN_SITES_GLOBAL_PLACEMENT:
   description: >
     Cell padding on both sides in site widths to ease routability during global
@@ -748,6 +796,7 @@ DETAIL_PLACEMENT_ARGS:
     - place
     - cts
     - grt
+  default: ""
 CELL_PAD_IN_SITES_DETAIL_PLACEMENT:
   description: >
     Cell padding on both sides in site widths to ease routability in detail
@@ -765,6 +814,7 @@ PLACE_PINS_ARGS:
     Arguments to place_pins
   stages:
     - place
+  default: ""
 PLACE_DENSITY:
   description: >
     The desired average placement density of cells: 1.0 = dense, 0.0 = widely spread.
@@ -783,6 +833,7 @@ PLACE_DENSITY_LB_ADDON:
   description: >
     Check the lower boundary of the PLACE_DENSITY and add
     PLACE_DENSITY_LB_ADDON if it exists.
+  default: ""
   stages:
     - floorplan
     - place
@@ -791,12 +842,14 @@ PLACE_DENSITY_LB_ADDON:
 REPAIR_PDN_VIA_LAYER:
   description: |
     Remove power grid vias which generate DRC violations after detailed routing.
+  default: ""
 GLOBAL_PLACEMENT_ARGS:
   description: >
     Use additional tuning parameters during global placement other than default
     args defined in global_place.tcl.
   stages:
     - place
+  default: ""
 ENABLE_DPO:
   description: |
     Enable detail placement with improve_placement feature.
@@ -812,6 +865,7 @@ DPO_MAX_DISPLACEMENT:
 GPL_RANDOM_SEED:
   description: |
     Specifies a random seed for global placement.  Useful for perturbation studies.
+  default: ""
   stages:
     - place
 GPL_TIMING_DRIVEN:
@@ -820,6 +874,13 @@ GPL_TIMING_DRIVEN:
   stages:
     - place
   default: 1
+REBUFFER_SIZE_DRIVER:
+  description: >
+    Size the driver together with the buffer tree during timing-driven global
+    placement. Only used when GPL_TIMING_DRIVEN is enabled.
+  stages:
+    - place
+  default: 0
 GPL_ROUTABILITY_DRIVEN:
   description: |
     Specifies whether the placer should use routability driven placement.
@@ -836,6 +897,7 @@ GPL_KEEP_OVERFLOW:
   description: >
     Passed as -keep_resize_below_overflow to global_placement.
     Only used when GPL_TIMING_DRIVEN is enabled.
+  default: ""
   stages:
     - place
 MIN_PLACE_STEP_COEF:
@@ -866,17 +928,20 @@ CAP_MARGIN:
   description: >
     Specifies a capacitance margin when fixing max capacitance violations. This
     option allows you to overfix.
+  default: ""
   tunable: 1
 SLEW_MARGIN:
   description: >
     Specifies a slew margin when fixing max slew violations. This option allows
     you to overfix.
+  default: ""
   tunable: 1
 CTS_ARGS:
   description: |
     Override `clock_tree_synthesis` arguments.
   stages:
     - cts
+  default: ""
 HOLD_SLACK_MARGIN:
   description: >
     Specifies a time margin for the slack when fixing hold violations.
@@ -917,6 +982,7 @@ HOLD_SLACK_MARGIN:
   stages:
     - cts
     - floorplan
+    - place
     - grt
   default: 0
 SETUP_SLACK_MARGIN:
@@ -928,6 +994,7 @@ SETUP_SLACK_MARGIN:
   stages:
     - cts
     - floorplan
+    - place
     - grt
   default: 0
   tunable: 1
@@ -935,9 +1002,11 @@ SETUP_MOVE_SEQUENCE:
   description: >
     Passed as -sequence to repair_timing. This should be a string of move
     keywords separated by commas.
+  default: ""
   stages:
     - cts
     - floorplan
+    - place
     - grt
 SETUP_REPAIR_PHASES:
   description: >
@@ -945,6 +1014,7 @@ SETUP_REPAIR_PHASES:
     repair phase names separated by spaces. Set to PARALLEL_EVAL to repair
     setup timing with the experimental parallel evaluation policy. When
     unset, repair_timing runs its default phases.
+  default: ""
   stages:
     - cts
     - floorplan
@@ -957,7 +1027,9 @@ SKIP_GATE_CLONING:
   stages:
     - cts
     - floorplan
+    - place
     - grt
+  default: 0
 SKIP_LAST_GASP:
   description: >
     Do not use last gasp optimization to fix timing violations (default: use
@@ -965,7 +1037,9 @@ SKIP_LAST_GASP:
   stages:
     - cts
     - floorplan
+    - place
     - grt
+  default: 0
 SKIP_BUFFER_REMOVAL:
   description: >
     Passed as -skip_buffer_removal to repair_timing. Do not remove buffers
@@ -973,7 +1047,9 @@ SKIP_BUFFER_REMOVAL:
   stages:
     - cts
     - floorplan
+    - place
     - grt
+  default: 0
 SKIP_PIN_SWAP:
   description: >
     Do not use pin swapping as a transform to fix timing violations (default:
@@ -981,14 +1057,18 @@ SKIP_PIN_SWAP:
   stages:
     - cts
     - floorplan
+    - place
     - grt
+  default: 0
 SKIP_VT_SWAP:
   description: >
     Do not perform VT swap to improve QoR (default: do VT swap).
   stages:
     - cts
     - floorplan
+    - place
     - grt
+  default: 0
 SKIP_CRIT_VT_SWAP:
   description: >
     Do not perform VT swap on critical cells to improve QoR (default: do critical
@@ -999,7 +1079,9 @@ SKIP_CRIT_VT_SWAP:
   stages:
     - cts
     - floorplan
+    - place
     - grt
+  default: 0
 SKIP_CTS_REPAIR_TIMING:
   description: >
     Skipping CTS repair, which can take a long time, can be useful in
@@ -1056,12 +1138,14 @@ MIN_CLK_ROUTING_LAYER:
 VIA_IN_PIN_MIN_LAYER:
   description: >
     Passed as -via_in_pin_bottom_layer to pin_access and detailed_route.
+  default: ""
   stages:
     - grt
     - route
 VIA_IN_PIN_MAX_LAYER:
   description: >
     Passed as -via_in_pin_top_layer to pin_access and detailed_route.
+  default: ""
   stages:
     - grt
     - route
@@ -1070,11 +1154,13 @@ DETAILED_ROUTE_ARGS:
     Add additional arguments for debugging purposes during detail route.
   stages:
     - route
+  default: ""
 DISABLE_VIA_GEN:
   description: >
     Passed as -disable_via_gen to detailed_route.
   stages:
     - route
+  default: 0
 DETAILED_ROUTE_END_ITERATION:
   description: >
     Maximum number of iterations.
@@ -1084,11 +1170,13 @@ DETAILED_ROUTE_END_ITERATION:
 OR_K:
   description: >
     Passed as -or_k to detailed routing.
+  default: ""
   stages:
     - route
 OR_SEED:
   description: >
     Passed as -or_seed to detailed routing.
+  default: ""
   stages:
     - route
 RCX_RULES:
@@ -1096,6 +1184,7 @@ RCX_RULES:
     RC Extraction rules file path.
   type: file
   platform: true
+  default: ""
 FILL_CONFIG:
   description: |
     JSON rule file for metal fill during chip finishing.
@@ -1128,7 +1217,9 @@ PLATFORM:
 DESIGN_NAME:
   required: true
   description: |
-    The name of the top-level module of the design.
+    The name of the top-level module of the design. In the 3D flow, where
+    there is no top-level module, the name of the design: it names the
+    directories the flow writes to and the data set YAP simulates.
 VERILOG_FILES:
   required: true
   description: >
@@ -1143,6 +1234,7 @@ VERILOG_DEFINES:
     Example: `-D HPDCACHE_ASSERT_OFF`
   stages:
     - synth
+  default: ""
 SDC_FILE:
   required: true
   description: |
@@ -1156,7 +1248,9 @@ ADDITIONAL_CDLS:
     platform CDL_FILE.
   stages:
     - final
+    - generate_abstract
   type: file
+  default: ""
 ADDITIONAL_FILES:
   description: |
     Additional files to be added to `make issue` archive.
@@ -1167,10 +1261,12 @@ ADDITIONAL_LEFS:
     Hardened macro LEF view files listed here. The LEF information of the
     macros is immutable and used throughout all stages. Stored in the .odb file.
   type: file
+  default: ""
 ADDITIONAL_LIBS:
   description: >
     Hardened macro library files listed here. The library information is
     immutable and used throughout all stages. Not stored in the .odb file.
+  default: ""
 ADDITIONAL_TYP_LIBS:
   description: >
     Hardened macro library files for the typical corner, on a platform that keeps
@@ -1199,6 +1295,7 @@ VERILOG_INCLUDE_DIRS:
     Specifies the include directories for the Verilog input files.
   stages:
     - synth
+  default: ""
 DESIGN_NICKNAME:
   description: >
     DESIGN_NICKNAME just changes the directory name that ORFS outputs to be
@@ -1217,22 +1314,26 @@ ABC_SCRIPT:
     is set: abc_new then maps each arithmetic operator with its own script.
   stages:
     - synth
+  default: ""
 PWR_NETS_VOLTAGES:
   description: |
     Used for IR Drop calculation.
   stages:
     - final
+  default: ""
 GND_NETS_VOLTAGES:
   description: |
     Used for IR Drop calculation.
   stages:
     - final
+  default: ""
 BLOCKS:
   description: >
     Blocks used as hard macros in a hierarchical flow. Do note that you have to
     specify block-specific inputs file in the directory mentioned by Makefile.
   stages:
     - synth
+  default: ""
 DFF_LIB_FILE:
   description: >
     Single Liberty file for flip-flop technology mapping (dfflibmap) during
@@ -1241,6 +1342,7 @@ DFF_LIB_FILE:
     - synth
   type: file
   platform: true
+  default: ""
 SYNTH_KEEP_MODULES:
   description: |
     Mark modules to keep from getting removed in flattening.
@@ -1250,17 +1352,20 @@ SYNTH_KEEP_MODULES:
     the partition's checkpoint, and its name is skipped.
   stages:
     - synth
+  default: ""
 SYNTH_ARGS:
   description: |
     Optional synthesis variables for yosys.
   stages:
     - synth
+  default: ""
 SYNTH_OPERATIONS_ARGS:
   description: >
     Extra arguments appended to the Yosys synth command operations list.
     When set, replaces the default Kogge-Stone adder extra-map.
   stages:
     - synth
+  default: ""
 SYNTH_HIER_SEPARATOR:
   description: |
     Separator used for the synthesis flatten stage.
@@ -1291,9 +1396,8 @@ CORE_ASPECT_RATIO:
 CORE_MARGIN:
   description: >
     The margin between the core area and die area, specified in microns.
-    Allowed values are either one value for all margins or a set of four
-    values, one for each margin. The order of the four values are:
-    `{bottom top left right}`.
+    Either one value for all four margins, or four values separated by
+    spaces, in the order bottom, top, left, right (for example `1 2 3 4`).
     This variable is only used when `CORE_UTILIZATION` is set.
   stages:
     - floorplan
@@ -1308,6 +1412,7 @@ DIE_AREA:
   stages:
     - floorplan
   tunable: 1
+  default: ""
 MACRO_ROWS_HALO_X:
   description: >
     Horizontal distance between the edge of the macro and the beginning of the
@@ -1328,9 +1433,11 @@ MACRO_WRAPPERS:
   stages:
     - floorplan
   type: file
+  default: ""
 CTS_BUF_DISTANCE:
   description: |
     Distance (in microns) between buffers.
+  default: ""
   stages:
     - cts
   tunable: 1
@@ -1338,6 +1445,7 @@ CTS_BUF_DISTANCE:
 CTS_BUF_LIST:
   description: |
     List of cells used to construct the clock tree. Overrides buffer inference.
+  default: ""
   stages:
     - cts
 CLUSTER_FLOPS:
@@ -1357,6 +1465,7 @@ CLUSTER_FLOPS_ARGS:
 CTS_CLUSTER_DIAMETER:
   description: >
     Maximum diameter (in microns) of sink cluster.
+  default: ""
   stages:
     - cts
   tunable: 1
@@ -1364,6 +1473,7 @@ CTS_CLUSTER_DIAMETER:
 CTS_CLUSTER_SIZE:
   description: >
     Maximum number of sinks per cluster.
+  default: ""
   stages:
     - cts
   tunable: 1
@@ -1371,6 +1481,7 @@ CTS_CLUSTER_SIZE:
 CTS_LIB_NAME:
   description: |
     Name of the Liberty library to use in selecting the clock buffers.
+  default: ""
   stages:
     - cts
 CTS_USEFUL_SKEW:
@@ -1547,6 +1658,7 @@ FASTROUTE_TCL:
     Specifies a Tcl script with commands to run before FastRoute.
   type: file
   platform: true
+  default: ""
 USE_FILL:
   description: >
     Whether to perform metal density filling.
@@ -1557,8 +1669,19 @@ SEAL_GDS:
 ABSTRACT_SOURCE:
   description: |
     Which .odb file to use to create abstract
+  default: 6_final
   stages:
     - generate_abstract
+ABSTRACT_LEF_ARGS:
+  description: >
+    Replaces the arguments write_abstract_lef writes the abstract LEF with.
+    The default covers every layer the design has shapes on with one
+    obstruction; `-bloat_factor 0` writes the shapes themselves as
+    obstructions, for a macro whose neighbours abut it or route over its
+    free tracks.
+  stages:
+    - generate_abstract
+  default: -bloat_occupied_layers
 PRE_GLOBAL_ROUTE_TCL:
   description: |
     Specifies a Tcl script with commands to run before global route.
@@ -1577,8 +1700,8 @@ GLOBAL_ROUTE_ARGS:
 GLOBAL_ROUTE_USE_CUGR:
   description: >
     Passed as -use_cugr to global_route. Uses CUGR as the global routing
-    solver instead of FastRoute. FastRoute is the default; the gt2n,
-    ihp-sg13g2, nangate45, sky130hd and sky130hs platforms use CUGR.
+    solver instead of FastRoute. FastRoute is the default; the gf180,
+    gt2n, ihp-sg13g2, nangate45, sky130hd and sky130hs platforms use CUGR.
   stages:
     - grt
   default: 0
@@ -1598,6 +1721,7 @@ ENABLE_RESISTANCE_AWARE:
     Passed as -resistance_aware to global_route.
   stages:
     - grt
+  default: 0
 MATCH_CELL_FOOTPRINT:
   description: >
     Enforce sizing operations to only swap cells that have the same layout
@@ -1606,6 +1730,7 @@ MATCH_CELL_FOOTPRINT:
     - floorplan
     - place
     - cts
+    - grt
     - route
   default: 0
 RTLMP_MAX_LEVEL:
@@ -1618,30 +1743,35 @@ RTLMP_MAX_INST:
   description: >
     Maximum number of standard cells in a cluster. If unset, rtl_macro_placer
     will calculate a value based on the design attributes.
+  default: ""
   stages:
     - floorplan
 RTLMP_MIN_INST:
   description: >
     Minimum number of standard cells in a cluster. If unset, rtl_macro_placer
     will calculate a value based on the design attributes.
+  default: ""
   stages:
     - floorplan
 RTLMP_MAX_MACRO:
   description: >
     Maximum number of macros in a cluster. If unset, rtl_macro_placer will
     calculate a value based on the design attributes.
+  default: ""
   stages:
     - floorplan
 RTLMP_MIN_MACRO:
   description: >
     Minimum number of macros in a cluster. If unset, rtl_macro_placer will
     calculate a value based on the design attributes.
+  default: ""
   stages:
     - floorplan
 RTLMP_MIN_CHANNEL_SIZE:
   description: >
     Minimum channel width and height between macros (microns), given as one
     value for both, or two values "width height".
+  default: ""
   stages:
     - floorplan
 RTLMP_PIN_AWARE_CHANNELS:
@@ -1695,6 +1825,7 @@ RTLMP_NOTCH_WT:
 RTLMP_RPT_DIR:
   description: >
     Path to the directory where reports are saved.
+  default: $(OBJECTS_DIR)/rtlmp
   stages:
     - floorplan
 RTLMP_FENCE_LX:
@@ -1730,10 +1861,20 @@ RTLMP_ARGS:
     Overrides all other RTL macro placer arguments.
   stages:
     - floorplan
+  default: ""
 RTLMP_KEEP_CLUSTERING:
   description: >
     Set to 1 to store the RTL macro placer's clustering hierarchy in the ODB as
     nested dbGroups.
+  default: 0
+  stages:
+    - floorplan
+RTLMP_SNAP_TO_SITE_GRID:
+  description: >
+    Set to 1 to snap macros to the site/row grid instead of the routing
+    track grid of their lowest signal pin layer, so that hardened blocks
+    land on the fin/gate grid while their pins stay on track. Only single-height
+    rows are supported; the placer falls back to track snapping otherwise.
   default: 0
   stages:
     - floorplan
@@ -1762,7 +1903,9 @@ FOOTPRINT:
     Custom footprint definition file for ICeWall-based floorplan initialization. Mutually exclusive with FLOORPLAN_DEF or DIE_AREA/CORE_AREA or CORE_UTILIZATION.
   stages:
     - floorplan
+    - place
   type: file
+  default: ""
 SIG_MAP_FILE:
   description: |
     Signal map file for ICeWall-based floorplan initialization: the signal
@@ -1775,7 +1918,9 @@ FOOTPRINT_TCL:
     Specifies a Tcl script with custom footprint-related commands for floorplan setup.
   stages:
     - floorplan
+    - place
   type: file
+  default: ""
 FLOW_INPUT_VARIANT:
   description: >
     Flow variant a stage reads the previous stage's result from, the
@@ -1895,6 +2040,22 @@ SEC_CHECK:
   stages:
     - synth
     - final
+REMOVE_LIBS_FOR_LEC:
+  description: >
+    Liberty files, as named in LIB_FILES, that are not passed to
+    kepler-formal for lec checks.
+  stages:
+    - cts
+    - final
+  default: ""
+KEPLER_FORMAL_EXE:
+  description: >
+    The kepler-formal executable that runs the LEC_CHECK and SEC_CHECK
+    equivalence checks. Defaults to the one built into tools/install.
+  stages:
+    - synth
+    - cts
+    - final
 LEC_AUX_VERILOG_FILES:
   description: >
     Additional Verilog files (e.g. blackbox stubs) to include in generated
@@ -1903,11 +2064,13 @@ LEC_AUX_VERILOG_FILES:
     - synth
     - cts
     - final
+  default: ""
 REMOVE_CELLS_FOR_LEC:
   description: >
     String patterns directly passed to write_verilog -remove_cells <> for
     lec checks.
   type: string
+  default: ""
 ASAP7_USE_VT:
   description: >
     A space separated list of VT options to use with the ASAP7 standard cell library:
@@ -1922,6 +2085,7 @@ CACHED_REPORTS:
     SYNTH_NETLIST_FILES.
   stages:
     - synth
+  default: ""
 CDL_FILE:
   description: >
     CDL master netlist file used as the -masters argument to write_cdl
@@ -1940,6 +2104,7 @@ OPT_POST_GRT_WNS:
 GRT_SEED:
   description: >
     Specifies a random seed for global routing.  Useful for perturbation studies.
+  default: ""
   stages:
     - grt
   tunable: 1
@@ -1949,13 +2114,137 @@ SAIF_FILE:
     Specifies the Switching Activity Interchange Format (SAIF) file containing pin
     activities and duty cycles for use in power calculation.
   type: string
+  default: ""
 POWER_FILE_SCOPE:
   description: >
     The SAIF or VCD scope of the current design. Typically the test bench name and
     design under the test instance name. Scope levels are separated with '/'.
+  default: ""
   type: string
 VCD_FILE:
   description: >
     Specifies the Value Change Dump (VCD) file containing pin activities and duty
     cycles for use in power calculation.
   type: string
+  default: ""
+FLOW_TYPE:
+  description: >
+    Selects the flow a design runs. Unset, the design gets the RTL-to-GDS flow.
+    Set to `3d`, it gets the 3D hybrid bonding yield flow of
+    `flow/scripts/3d.mk` instead, which has steps of its own and reads only
+    the variables listed for those steps. See docs/user/ThreeDFlow.md.
+STACK_CONFIG:
+  description: >
+    3D flow: the `.3dbx` file that describes the chiplet stack. OpenROAD reads
+    it in `check_3dblox` and `prepare` stages it for YAP.
+  stages:
+    - check_3dblox
+    - prepare
+  type: file
+CHIPLET_DEFS:
+  description: >
+    3D flow: the `.3dbv` file with the chiplet definitions that STACK_CONFIG
+    includes. OpenROAD reads it in `check_3dblox` and `prepare` stages it for
+    YAP.
+  stages:
+    - check_3dblox
+    - prepare
+  type: file
+BMAP_FILES:
+  description: >
+    3D flow: the `*_From_*.bmap` bump maps, one for each bonding interface that
+    YAP simulates. OpenROAD reads them in `check_3dblox` and `prepare` stages
+    them for YAP. An interface whose bump map is not listed is not simulated.
+  stages:
+    - check_3dblox
+    - prepare
+  type: file
+STACK_EXTRA_FILES:
+  description: >
+    3D flow: the files CHIPLET_DEFS names that only OpenROAD reads: the bump
+    map of the other side of each interface (the `*_To_*.bmap` files) and the
+    LEF. OpenROAD finds them next to CHIPLET_DEFS; they are listed here so that
+    a change to one of them reruns `check_3dblox`.
+  default: ""
+  stages:
+    - check_3dblox
+  type: file
+THREEDBF_FILES:
+  description: >
+    3D flow: the `.3dbf` files of the chiplets. `prepare` stages them for YAP,
+    the only tool that reads them.
+  stages:
+    - prepare
+  type: file
+YAP_CONFIG:
+  description: >
+    3D flow: the YAP `.yaml` file with the simulation parameters. `prepare`
+    copies it and sets the output directory and the sample count in the copy;
+    the original is never modified. With YAP_FLOW set to `D2W`, its file name
+    is part of the names of the files YAP writes.
+  stages:
+    - prepare
+    - yap_simulate
+    - generate_risk_map
+  type: file
+YAP_FLOW:
+  description: >
+    3D flow: the YAP simulator a design runs through. `W2W` is wafer-to-wafer,
+    whole wafers bonded to each other. `D2W` is die-to-wafer, individual dies
+    placed onto a base wafer or substrate.
+  default: W2W
+  stages:
+    - prepare
+    - generate_criticality
+    - yap_simulate
+    - generate_risk_map
+  type: string
+YAP_MODE:
+  description: >
+    3D flow: the section of YAP_CONFIG that `yap_simulate` runs. Unset, it is
+    `w2w_simulation` when YAP_FLOW is `W2W` and `d2w_simulation` when it is
+    `D2W`.
+  stages:
+    - yap_simulate
+  type: string
+NUM_WAFERS:
+  description: >
+    3D flow, YAP_FLOW `W2W`: the number of wafer stacks the Monte Carlo
+    simulation samples. `prepare` writes it to `NUM_WAFER_STACKS` in its copy
+    of YAP_CONFIG.
+  default: 1
+  stages:
+    - prepare
+  type: int
+NUM_DIE_STACKS:
+  description: >
+    3D flow, YAP_FLOW `D2W`: the number of die stacks the Monte Carlo
+    simulation samples. `prepare` writes it to `NUM_DIE_STACKS` in its copy of
+    YAP_CONFIG.
+  default: 1000
+  stages:
+    - prepare
+  type: int
+YAP_CRITICALITY_PROFILE:
+  description: >
+    3D flow, YAP_FLOW `D2W`: the criticality profile. With `default`, a
+    replicated net tolerates all but one of its bumps failing from ESD or
+    mechanical stress. With `esd_strict`, a replicated signal net tolerates no
+    ESD failure. See `D2W/utils/generate_criticality.py` in YAP.
+  default: default
+  stages:
+    - generate_criticality
+    - yap_simulate
+    - generate_risk_map
+  type: string
+YAP_ASSIGN_BUMP_NAMES_ARGS:
+  description: >
+    3D flow: arguments to YAP's `D2W/utils/assign_bump_names.py`, for `.bmap`
+    files that have `-` in place of every port and net name. When set,
+    `prepare` names the bumps in its copies of BMAP_FILES by these ratios, for
+    example `--critical-ratio 0.30 --redundant-ratio 0 --pg-ratio 0.50
+    --dummy-ratio 0.20`. Empty, the names in the `.bmap` files are used as
+    they are.
+  default: ""
+  stages:
+    - prepare
