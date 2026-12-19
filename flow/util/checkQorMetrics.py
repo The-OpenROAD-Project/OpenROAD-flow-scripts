@@ -53,6 +53,23 @@ run, which is not the same as failing it.
 --strict turns those into exit 2 (inconclusive) and 3 (unreachable) for a CI
 caller that wants to tell them apart. The last line of the report is
 `QoR check: PASS`, `FAIL`, `INCONCLUSIVE`, or `ERROR`.
+
+Offline use, for a site with no network access. Not the normal path:
+
+    # With network access: check as usual, and save each run's baseline and
+    # limits to DIR/<platform>/<design>/<variant>.json.
+    ./util/checkQorMetrics.py --save-cache DIR
+
+    # Without network access: judge the runs against the saved limits.
+    ./util/checkQorMetrics.py --offline-cache DIR
+
+The dashboard derives each limit from the baseline build and the rule alone,
+never from the metrics it was sent, so a saved limit gives the same verdict
+for any later run. The baseline and rules stay as they were when the cache was
+saved. Save from a full metadata.json: the dashboard returns only the rules
+for the metrics it receives. DASHBOARD_SAVE_CACHE and DASHBOARD_OFFLINE_CACHE
+set the same options for `make metadata-check`. A failure to save the cache
+exits 1.
 """
 
 import argparse
@@ -68,12 +85,19 @@ import time
 import urllib.error
 import urllib.request
 
+# Bazel can launch this script with runpy, which omits its directory from sys.path.
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+
+import qorCache
+
 # Run from flow/ the way the other report scripts do (genReport.py,
 # genReportTable.py, uploadMetadata.py), so the walk root below is theirs.
 # A path the caller passed on the command line is relative to where the
 # caller was, not to flow/, so keep that directory to resolve it.
 INVOCATION_DIR = os.getcwd()
-os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+os.chdir(os.path.join(SCRIPT_DIR, ".."))
 
 REPORTS_FOLDER = "reports"
 METADATA_FILENAME = "metadata.json"
@@ -411,8 +435,7 @@ def post_check(endpoint, api_key, payload):
 
 def check_run(
     run,
-    endpoint,
-    api_key,
+    send,
     base_commit,
     job_name,
     only_prefix=None,
@@ -423,6 +446,8 @@ def check_run(
 ):
     """Checks one (platform, design, variant) and returns a result dict.
 
+    send takes the check payload and returns (reply, error_message), like
+    post_check. It may raise CacheError for an unusable offline cache.
     commit replaces the one metadata.json records. branch is sent only with a
     job_name: without one the dashboard ignores it and resolves the baseline
     from the commit alone. merge_base_ref, when set, pins a commit that no
@@ -438,6 +463,7 @@ def check_run(
         "response": None,
         "error": None,
         "metric_count": 0,
+        "sent_metrics": [],
         "dropped": [],
         # How an automatic merge-base pin went: the pinned sha and its ref, the
         # pin dropped because it had no build, or why no pin was made.
@@ -448,7 +474,7 @@ def check_run(
     }
 
     def ask(payload):
-        response, error = post_check(endpoint, api_key, payload)
+        response, error = send(payload)
         # render_run reads the response as a mapping. A well-formed endpoint
         # always sends one, but a proxy error page or a bare JSON list would
         # not, so reject it here instead of raising a level up.
@@ -472,6 +498,7 @@ def check_run(
             result["error"] = str(error)
             return result
         result["metric_count"] = len(metrics)
+        result["sent_metrics"] = sorted(metrics)
         result["dropped"] = dropped
         commit = commit or recorded_commit
         result["commit"] = commit
@@ -507,11 +534,17 @@ def check_run(
         if base_commit:
             payload["BaseCommitSha"] = base_commit
 
-        response, error = ask(payload)
+        # An unusable cache is a local file problem, like a bad metadata.json.
+        try:
+            response, error = ask(payload)
+        except qorCache.CacheError as cache_error:
+            result["status"] = "invalid"
+            result["error"] = str(cache_error)
+            return result
         # An automatic pin is a guess, and the merge base often has no build of
         # the design. Ask again without it, so the dashboard falls back to the
         # latest master build as it does for any commit. An explicit
-        # --base-commit stays exact.
+        # --base-commit stays exact. An offline check makes no pin.
         if automatic_pin and error is None and response.get("status") == "no_baseline":
             del payload["BaseCommitSha"]
             result["merge_base"] = None
@@ -630,7 +663,24 @@ def render_run(result, verbose):
             )
     lines.extend(dropped_lines(result))
 
-    if result["status"] == "inconclusive":
+    unjudged = response.get("unjudged")
+    if unjudged and verbose:
+        lines.append(
+            "[WARN] The cache cannot judge these metrics, which the saved run "
+            "did not send: " + ", ".join(unjudged) + ". Save the cache again."
+        )
+    elif unjudged:
+        lines.append(
+            f"[WARN] The cache cannot judge {len(unjudged)} metric(s), which the "
+            "saved run did not send. Save the cache again. Use --verbose to list "
+            "them."
+        )
+    elif result["status"] == "inconclusive" and response.get("offline"):
+        lines.append(
+            "[WARN] Nothing was evaluated. The cache holds no rule for the "
+            "metrics sent; save it again from a full metadata.json."
+        )
+    elif result["status"] == "inconclusive":
         lines.append(
             "[WARN] Nothing was evaluated. The design may not be ingested yet, "
             "or the platform is private and no DASHBOARD_API_KEY was set."
@@ -820,7 +870,8 @@ def parse_args(argv):
         "Default: the upstream/master remote-tracking ref if it names a commit, "
         "else origin/master. Set to none to turn off local pinning. When local "
         "pinning applies, an explicit REF with no merge base is an error. "
-        "Ignored with --base-commit or --job-name. Env: DASHBOARD_MERGE_BASE.",
+        "Ignored with --base-commit, --job-name or --offline-cache. "
+        "Env: DASHBOARD_MERGE_BASE.",
     )
     parser.add_argument(
         "--api-url",
@@ -898,9 +949,59 @@ def parse_args(argv):
         help="Report every rule-checked metric, not only the failing ones, "
         "and name the metrics absent from the baseline build.",
     )
+    parser.add_argument(
+        "--save-cache",
+        metavar="DIR",
+        default=os.environ.get("DASHBOARD_SAVE_CACHE") or None,
+        help="Also save each run's baseline and limits under DIR for a later "
+        "--offline-cache check. Env: DASHBOARD_SAVE_CACHE.",
+    )
+    parser.add_argument(
+        "--offline-cache",
+        metavar="DIR",
+        default=os.environ.get("DASHBOARD_OFFLINE_CACHE") or None,
+        help="Judge the runs against the limits saved under DIR, without "
+        "contacting the dashboard. --job-name, --branch and --merge-base are "
+        "ignored. Env: DASHBOARD_OFFLINE_CACHE.",
+    )
     args = parser.parse_args(argv)
     if args.metadata and not (args.platform and args.design):
         parser.error("--metadata requires --platform and --design")
+    if args.offline_cache and args.save_cache:
+        parser.error(
+            "--offline-cache (DASHBOARD_OFFLINE_CACHE) and "
+            "--save-cache (DASHBOARD_SAVE_CACHE) cannot be used together"
+        )
+    # The dashboard returns rules only for the metrics it was sent, and the
+    # cache file has no prefix in its name, so a prefixed save would replace a
+    # full cache with a partial one.
+    if args.save_cache and args.only_prefix:
+        parser.error("--save-cache needs every metric; drop --only-prefix")
+    if args.offline_cache and args.base_commit:
+        parser.error(
+            "--offline-cache uses the saved baseline. "
+            "Remove --base-commit or unset DASHBOARD_BASE_COMMIT."
+        )
+    if args.offline_cache and args.beta:
+        parser.error("--offline-cache contacts no dashboard; drop --beta")
+    if args.offline_cache and args.api_url:
+        parser.error(
+            "--offline-cache contacts no dashboard. "
+            "Remove --api-url or unset DASHBOARD_API_URL."
+        )
+    # An empty value, such as an unset shell variable, would otherwise turn
+    # the option off and send the metrics to the dashboard.
+    for flag, value in (
+        ("--offline-cache", args.offline_cache),
+        ("--save-cache", args.save_cache),
+    ):
+        if value == "":
+            parser.error(f"{flag} needs a directory")
+    # The cache fixes the baseline, so an offline check resolves no pipeline.
+    # CI often exports DASHBOARD_JOB_NAME and DASHBOARD_BRANCH, so they are
+    # ignored, not refused.
+    if args.offline_cache:
+        args.job_name = args.branch = None
     return args
 
 
@@ -968,6 +1069,7 @@ def run_check(argv=None):
             return 1
     # A pipeline run follows its CI branch rules, and CI checkouts often fetch
     # no remote branches, so every commit there would look unpushed.
+    # Offline, the cache fixes the baseline, so there is nothing to resolve.
     # The flag and the variable are read apart so an error can name the one the
     # user set.
     merge_base_ref = None
@@ -978,7 +1080,7 @@ def run_check(argv=None):
         merge_base_ref = os.environ["DASHBOARD_MERGE_BASE"]
         merge_base_source = "DASHBOARD_MERGE_BASE"
     pin_off = (merge_base_ref or "").lower() == "none"
-    if base_commit or args.job_name or pin_off:
+    if base_commit or args.job_name or args.offline_cache or pin_off:
         merge_base_ref = merge_base_source = None
     elif not merge_base_ref:
         merge_base_ref = default_merge_base_ref()
@@ -986,6 +1088,18 @@ def run_check(argv=None):
     branch = ""
     if args.job_name:
         branch = (args.branch if args.branch is not None else current_branch()).strip()
+
+    # Cache paths are the caller's, like --metadata, not relative to flow/.
+    offline_cache = args.offline_cache and os.path.join(
+        INVOCATION_DIR, args.offline_cache
+    )
+    save_cache_dir = args.save_cache and os.path.join(INVOCATION_DIR, args.save_cache)
+    if offline_cache and not os.path.isdir(offline_cache):
+        line = f"[ERROR] No cache directory at {offline_cache}."
+        print(line)
+        if not args.metadata and os.path.isdir(REPORTS_FOLDER):
+            write_log([line])
+        return 1
 
     if args.metadata:
         # Single-run mode: the caller (make metadata-check) names the run and
@@ -1006,8 +1120,24 @@ def run_check(argv=None):
     # Printed now so a long sweep is not silent, and kept for the log file: a
     # saved report is unreadable without knowing which deployment answered it and
     # whether the caller had a key.
-    header.append(f"[INFO] Checking {len(runs)} run(s) against {endpoint}")
-    if not api_key:
+    if offline_cache:
+        header.append(
+            f"[INFO] Checking {len(runs)} run(s) offline against the cache in "
+            f"{offline_cache}. The dashboard was not contacted."
+        )
+
+        def send(payload):
+            return qorCache.replay_cache(offline_cache, payload)
+
+    else:
+        header.append(f"[INFO] Checking {len(runs)} run(s) against {endpoint}")
+
+        def send(payload):
+            return post_check(endpoint, api_key, payload)
+
+    if save_cache_dir:
+        header.append(f"[INFO] Saving the baselines and limits to {save_cache_dir}")
+    if not api_key and not offline_cache:
         header.append(
             "[INFO] No DASHBOARD_API_KEY set — checking public data only. "
             "Private platforms will report as inconclusive, not as an auth error."
@@ -1029,7 +1159,7 @@ def run_check(argv=None):
             f"[WARN] Checking as a build of {args.job_name} with no branch (git "
             "could not name one, and no --branch): resolved as a feature branch."
         )
-    else:
+    elif not offline_cache:
         header.append(
             "[INFO] Baseline from the dashboard's default pipelines, resolved "
             "from " + (f"commit {commit}" if commit else "each run's recorded commit")
@@ -1058,8 +1188,7 @@ def run_check(argv=None):
             pool.map(
                 lambda run: check_run(
                     run,
-                    endpoint,
-                    api_key,
+                    send,
                     base_commit,
                     args.job_name,
                     args.only_prefix,
@@ -1075,6 +1204,13 @@ def run_check(argv=None):
     body = []
     for result in results:
         body.extend(render_run(result, args.verbose))
+    saved = True
+    if save_cache_dir:
+        cache_lines, saved = qorCache.save_cache(
+            results, save_cache_dir, endpoint, args.job_name
+        )
+        body.append(BANNER)
+        body.extend(cache_lines)
     body.extend(summarize(results))
 
     for line in body:
@@ -1083,7 +1219,9 @@ def run_check(argv=None):
     if not args.metadata:
         write_log(header + body)
 
-    return exit_code(results, args.strict)
+    # The verdict still describes the check, but a caller that asked for a
+    # cache must not mistake a failed save for success.
+    return exit_code(results, args.strict) if saved else 1
 
 
 if __name__ == "__main__":
