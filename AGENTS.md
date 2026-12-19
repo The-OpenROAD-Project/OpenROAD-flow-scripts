@@ -32,15 +32,15 @@ For changes to `claude.sh`, `env.sh`, or `docker/*claude*.sh`, run `bash docker/
 
 ## Formatting and lint checks
 
-Match the pinned tool versions from `.github/workflows/` and `.github/requirements/requirements.in`:
+Match the pinned tool versions in `.github/workflows/black.yaml` and `.github/requirements/requirements.in`:
 
-- Python formatting (`black==26.12.0`, `.github/workflows/black.yaml`): `black --check .`
-- Tcl formatting and lint (`tclint==0.9.0`, config `tclint.toml`, `.github/workflows/github-actions-lint-tcl.yml`): `tclfmt --check .` and `tclint .`
-- Flow variables YAML and docs sync (`yamlfix==1.19.1`, config `yamlfix.toml`, `.github/workflows/github-actions-yaml-test.yml`): `python3 flow/scripts/generate-variables-docs.py && git diff --exit-code docs/user/FlowVariables.md` and `yamlfix --check -c yamlfix.toml flow/scripts/variables.yaml`
+- Python formatting (`black` pinned in `.github/workflows/black.yaml`): `black --check .`
+- Tcl formatting and lint (`tclint` pinned in `.github/requirements/requirements.in`, config `tclint.toml`, workflow `.github/workflows/github-actions-lint-tcl.yml`): `tclfmt --check .` and `tclint .`
+- Flow variables YAML and docs sync (`yamlfix` pinned in `.github/requirements/requirements.in`, config `yamlfix.toml`, workflow `.github/workflows/github-actions-yaml-test.yml`): `python3 flow/scripts/generate-variables-docs.py && git diff --exit-code docs/user/FlowVariables.md` and `yamlfix --check -c yamlfix.toml flow/scripts/variables.yaml`
 
 ## Bazel and submodules
 
-`.bazelversion` pins Bazel `8.6.0` (used via `bazelisk`, including `etc/kepler-formal/.bazelversion`).
+`.bazelversion` and `etc/kepler-formal/.bazelversion` pin the Bazel version used via `bazelisk`.
 
 `tools/OpenROAD`, `tools/yosys`, and `tools/YAP` are git submodules declared in `.gitmodules`.
 Fresh worktrees leave submodules uninitialized until you initialize them explicitly.
