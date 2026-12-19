@@ -372,6 +372,8 @@ class CacheTest(unittest.TestCase):
                 self.assertEqual(status, 1, lines)
                 self.assertEqual(lines[-1], "QoR check: ERROR")
                 self.assertTrue(any("Save the cache again" in l for l in lines))
+                if reason != "an old format" and sys.version_info >= (3, 11):
+                    self.assertTrue(any(" is damaged: " in l for l in lines), lines)
 
     def test_too_deeply_nested_cache_is_error(self):
         # Only some Python versions raise RecursionError for a deeply nested
@@ -555,24 +557,6 @@ class CacheTest(unittest.TestCase):
                 REPLY, status="fail", baseBuildId=None
             ),
         }
-        # A metric with no baseline value and no limit replays as missing from
-        # the baseline, so a failed metric in that form would replay as PASS.
-        for source in (None, "none"):
-            unruled = {
-                "metricName": AREA,
-                "status": "fail",
-                "baseValue": None,
-                "targetValue": 1050,
-                "thresholdValue": None,
-                "thresholdPct": None,
-                "deltaPct": None,
-                "comparisonType": None,
-                "mode": None,
-                "ruleSource": source,
-            }
-            replies[f"a failed metric with no rule from {source!r}"] = dict(
-                REPLY, status="fail", metrics=[unruled, *REPLY["metrics"][1:]]
-            )
         for reason, reply in replies.items():
             with self.subTest(reason=reason):
                 status, lines, _ = self.run_check(
@@ -587,6 +571,43 @@ class CacheTest(unittest.TestCase):
                     lines,
                 )
                 self.assertEqual(cache_file.read_bytes(), previous)
+
+    def test_judged_metric_without_a_rule_fails_the_save(self):
+        # The cache keeps no per-metric status, and replay reports a metric
+        # with no baseline value and no limit as missing from the baseline. A
+        # failed metric in that form would replay as PASS, so the save fails
+        # and keeps the earlier file.
+        self.save()
+        cache_file = Path(self.cache_file())
+        previous = cache_file.read_bytes()
+        for verdict in ("pass", "fail"):
+            for source in (None, "none"):
+                unruled = {
+                    "metricName": AREA,
+                    "status": verdict,
+                    "baseValue": None,
+                    "targetValue": 1050,
+                    "thresholdValue": None,
+                    "thresholdPct": None,
+                    "deltaPct": None,
+                    "comparisonType": None,
+                    "mode": None,
+                    "ruleSource": source,
+                }
+                reply = dict(
+                    REPLY, status=verdict, metrics=[unruled, *REPLY["metrics"][1:]]
+                )
+                with self.subTest(verdict=verdict, source=source):
+                    status, lines, _ = self.run_check(
+                        ["--save-cache", self.cache_dir], reply=reply
+                    )
+                    self.assertEqual(status, 1, lines)
+                    self.assertIn(
+                        f"[ERROR] asap7/gcd/base: not cached: {AREA} is"
+                        f" {verdict!r} with no baseline value or limit",
+                        lines,
+                    )
+                    self.assertEqual(cache_file.read_bytes(), previous)
 
     def test_outage_keeps_the_previous_cache(self):
         self.save()
