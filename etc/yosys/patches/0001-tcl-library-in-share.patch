@@ -1,0 +1,85 @@
+Tcl_Init() finds Tcl's script library in Yosys's share directory.
+
+The Tcl that the Bazel Central Registry builds has no script library
+compiled in, so Tcl_Init() fails and Yosys warns "Tcl_Init() call failed"
+on every Tcl script, and the procedures and packages init.tcl sets up
+(unknown, auto_load, clock, msgcat, ...) are missing. Set TCL_LIBRARY and
+it works, but every caller would have to.
+
+This patch puts Tcl's library/ directory into Yosys's share directory as
+share/tcl, and sets tcl_library to it before Tcl_Init() when TCL_LIBRARY
+is not set. The share directory is found relative to the yosys binary,
+so an install can move.
+
+Not upstreamed. It retires when the Bazel Central Registry's yosys
+overlay ships Tcl's script library itself: delete this file and its
+line in ../MODULE.bazel.
+
+diff --git a/BUILD.bazel b/BUILD.bazel
+--- a/BUILD.bazel
++++ b/BUILD.bazel
+@@ -1527,6 +1527,11 @@
+         # an sdc file from cmds is in share
+         "passes/cmds/sdc/graph-stubs.sdc:sdc/graph-stubs.sdc",
+     ],
++    # The Tcl script library, which Tcl_Init() reads init.tcl from.
++    trees = select({
++        ":tcl_enabled": {"@tcl_lang//:tcl_core": "library:tcl"},
++        "//conditions:default": {},
++    }),
+     visibility = ["//visibility:public"],
+ )
+ 
+diff --git a/kernel/tclapi.cc b/kernel/tclapi.cc
+--- a/kernel/tclapi.cc
++++ b/kernel/tclapi.cc
+@@ -539,6 +539,12 @@
+ 
+ int yosys_tcl_interp_init(Tcl_Interp *interp)
+ {
++	// A Tcl script library installed in the share directory takes the
++	// place of the one Tcl was configured with, unless TCL_LIBRARY says
++	// otherwise.
++	std::string tcl_library = proc_share_dirname() + "tcl";
++	if (getenv("TCL_LIBRARY") == nullptr && check_file_exists(tcl_library + "/init.tcl"))
++		Tcl_SetVar(interp, "tcl_library", tcl_library.c_str(), TCL_GLOBAL_ONLY);
+ 	if (Tcl_Init(interp)!=TCL_OK)
+ 		log_warning("Tcl_Init() call failed - %s\n",Tcl_ErrnoMsg(Tcl_GetErrno()));
+ 	Tcl_CreateCommand(interp, "yosys", tcl_yosys_cmd, NULL, NULL);
+diff --git a/yosys_utils.bzl b/yosys_utils.bzl
+--- a/yosys_utils.bzl
++++ b/yosys_utils.bzl
+@@ -48,6 +48,19 @@
+         ctx.actions.symlink(output = out, target_file = src_file)
+         share_outputs.append(out)
+ 
++    # --- Whole directory trees of other repositories ---
++    for target, mapping in ctx.attr.trees.items():
++        src_dir, dst = mapping.split(":", 1)
++        for src_file in target.files.to_list():
++            path = src_file.short_path
++            if path.startswith("../"):
++                path = path.split("/", 2)[2]
++            if not path.startswith(src_dir + "/"):
++                fail("yosys_share_tree: {} is not under {}".format(path, src_dir))
++            out = ctx.actions.declare_file(ctx.attr.dir_name + "/" + dst + path[len(src_dir):])
++            ctx.actions.symlink(output = out, target_file = src_file)
++            share_outputs.append(out)
++
+     return [DefaultInfo(files = depset(share_outputs))]
+ 
+ yosys_share_tree = rule(
+@@ -65,6 +78,13 @@
+             doc = "Primary 1:1 mappings: {source_label: destination_within_share}",
+             allow_files = True,
+         ),
++        "trees": attr.label_keyed_string_dict(
++            doc = (
++                "Whole directory trees: {files: 'src_dir:dst_dir'}. Each file\n" +
++                "under src_dir, relative to its repository, goes under dst_dir."
++            ),
++            allow_files = True,
++        ),
+         "renames": attr.string_list(
+             doc = (
+                 "Extra rename mappings for files needing multiple destinations.\n" +

@@ -7,8 +7,9 @@ build --cxxopt=-std=c++20
 build --host_cxxopt=-std=c++20
 build -c opt
 
-# As kepler-formal's own .bazelrc: link statically on Linux. The clang
-# toolchain is chosen by register_toolchains in MODULE.bazel, on x86-64
-# Linux only.
+# As kepler-formal's own .bazelrc: link statically on Linux, and never
+# fall back to a compiler on the host there. The clang toolchain is
+# chosen by register_toolchains in MODULE.bazel.
 common --enable_platform_specific_config
+common:linux --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
 build:linux --dynamic_mode=off
