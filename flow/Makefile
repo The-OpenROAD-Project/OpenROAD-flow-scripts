@@ -198,12 +198,27 @@ $(1) $(2) &:
 endif
 endef
 
+# A block's 6_final.cdl is built by the block's own make, which names it
+# $(RESULTS_DIR)/6_final.cdl, the same path as BLOCK_CDL. It waits for the
+# block's abstract so the two sub-makes never run on one tree at once.
+define BLOCK_CDL_RULE
+ifeq ($(wildcard $(3)),)
+block := $(patsubst ./designs/$(PLATFORM)/$(DESIGN_NICKNAME)/%,%,$(dir $(3)))
+$(1): $(2)
+	$$(UNSET_AND_MAKE) DESIGN_NAME=${block} DESIGN_NICKNAME=$$(DESIGN_NICKNAME)_${block} DESIGN_CONFIG=$$(shell dirname $$(DESIGN_CONFIG))/block.mk $(1)
+else
+$(1): $(2)
+	$$(UNSET_AND_MAKE) DESIGN_CONFIG=$(3) $(1)
+endif
+endef
+
 # Targets to harden Blocks in case of hierarchical flow is triggered
 .PHONY: build_macros
 build_macros: $(BLOCK_LEFS) $(BLOCK_TYP_LIBS)
 
 $(foreach block,$(BLOCKS),$(eval $(call GENERATE_ABSTRACT_RULE,$(WORK_HOME)/results/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/${block}.lef,$(WORK_HOME)/results/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/${block}_typ.lib,$(shell dirname $(DESIGN_CONFIG))/${block}/config.mk)))
 $(foreach block,$(BLOCKS),$(eval $(WORK_HOME)/results/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/6_final.gds: $(WORK_HOME)/results/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/${block}.lef))
+$(foreach block,$(BLOCKS),$(eval $(call BLOCK_CDL_RULE,$(WORK_HOME)/results/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/6_final.cdl,$(WORK_HOME)/results/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/${block}.lef,$(shell dirname $(DESIGN_CONFIG))/${block}/config.mk)))
 
 # Pre-process KLayout tech
 # ==============================================================================

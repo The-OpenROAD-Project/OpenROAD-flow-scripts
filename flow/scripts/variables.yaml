@@ -1248,7 +1248,6 @@ ADDITIONAL_CDLS:
     platform CDL_FILE.
   stages:
     - final
-    - generate_abstract
   type: file
   default: ""
 ADDITIONAL_FILES:
