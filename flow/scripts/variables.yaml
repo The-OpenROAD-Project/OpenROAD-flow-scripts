@@ -107,8 +107,18 @@ REPORT_ENDPOINT_SLACK:
   default: 0
 SKIP_REPORT_METRICS:
   description: >
-    If set to 1, then metrics, report_metrics does nothing. Useful to speed up
-    builds.
+    If set to 1, report_metrics returns without reporting, write_ref_sdc.tcl and
+    the final images (save_images.tcl) are skipped, and parasitics estimates
+    read only by these reports are skipped. Useful to speed up builds and when
+    reports are made on demand, in parallel, from the stages' .odb files.
+    OpenROAD does not estimate parasitics on demand: timing reports and
+    repair commands use what the last estimate_parasitics or read_spef left,
+    so the estimates that repair, cluster_flops and REPORT_ENDPOINT_SLACK read
+    are kept. A POST_*_TCL hook that queries timing in a stage whose estimate
+    was skipped (not after OpenRCX extraction in final) must call
+    estimate_parasitics itself when this is set. No make target writes the
+    final images afterwards; make gui_final or web_final opens the design with
+    its parasitics, or rerun the final stage with SKIP_REPORT_METRICS=0.
   stages:
     - synth
     - floorplan
