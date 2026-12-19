@@ -64,7 +64,7 @@ _setup() {
     fi
     case "${target}" in
         "builder" | "master")
-            fromImage="${FROM_IMAGE_OVERRIDE:-"${org}/flow-${os}-dev"}:${imageTag}"
+            fromImage="${FROM_IMAGE_OVERRIDE:-"${org}/flow-${os}-dev"}:${FROM_IMAGE_TAG_OVERRIDE:-${imageTag}}"
             context="."
             buildArgs+=" --build-arg numThreads=${numThreads}"
             # Git can otherwise find the ORFS repository above a tool directory.
@@ -89,7 +89,7 @@ _setup() {
             cp tools/OpenROAD/etc/DependencyInstaller.sh etc/InstallerOpenROAD.sh
             context="etc"
             local yosys_ver
-            yosys_ver=v$(grep 'yosys_ver =' tools/yosys/docs/source/conf.py | awk -F'"' '{print $2}')
+            yosys_ver="${YOSYS_VERSION_OVERRIDE:-v$(grep 'yosys_ver =' tools/yosys/docs/source/conf.py | awk -F'"' '{print $2}')}"
             options+=" -yosys-ver=${yosys_ver}"
             buildArgs+=" --build-arg \"options=${options}\" ${noConstantBuildDir}"
             ;;
@@ -99,7 +99,7 @@ _setup() {
             ;;
     esac
     imagePath="${imageName}:${imageTag}"
-    buildArgs+=" ${buildArgs} --build-arg fromImage=${fromImage}"
+    buildArgs+=" --build-arg fromImage=${fromImage}"
     file="docker/Dockerfile.${target}"
 }
 

@@ -1,0 +1,12 @@
+@Library('utils@main') _
+
+boolean k8s = utilDefaultK8s()
+if (k8s) {
+    k8sPodTemplate(coordinator: true, cloud: utilPickCloud()) {
+        pipelineORFS(installer: true, k8s: true, suite: 'minimal')
+    }
+} else {
+    utilGetNode() {
+        pipelineORFS(installer: true, k8s: false, suite: 'minimal')
+    }
+}
