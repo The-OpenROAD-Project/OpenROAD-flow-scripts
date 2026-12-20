@@ -87,8 +87,6 @@ Options for `./build_openroad.sh` script
 | `--no_init`                   | Skip initializing submodules.                                                         |
 | `-t N` or `--threads N`       | Use N cpus when compiling software.                                                   |
 | `-n` or `--nice`              | Nice all jobs. Use all cpus unless `--threads` is also given, then use N threads.     |
-| `--yosys-args-overwrite`      | Do not use default flags set by this scrip during Yosys compilation.                  |
-| `--yosys-args STRING`         | Aditional compilation flags for Yosys compilation.                                    |
 | `--openroad-args-overwrite`   | Do not use default flags set by this script during OpenROAD app compilation.          |
 | `--openroad-args STRING`      | Aditional compilation flags for OpenROAD app compilation.                             |
 | `--install-path PATH`         | Path to install tools. Default is `${INSTALL_PATH}`.                                  |

@@ -1,0 +1,1 @@
+mock non-vdb license marker; must never be installed by //:install

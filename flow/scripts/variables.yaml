@@ -353,9 +353,11 @@ SYNTH_KEEP_MOCKED_MEMORIES:
     - synth
 SYNTH_HDL_FRONTEND:
   description: >
-    Select an alternative language frontend to ingest the design. Available option
-    is "slang". If the variable is empty, design is read with the Yosys read_verilog
-    command.
+    Select an alternative language frontend to ingest the design. Available options
+    are "slang" and "verific". If the variable is empty, design is read with the
+    Yosys read_verilog command. "verific" requires a Yosys built with the Verific
+    frontend and also reads VHDL files (.vhd, .vhdl) in VERILOG_FILES when Verific
+    includes its VHDL component.
   stages:
     - synth
   tunable: 1
