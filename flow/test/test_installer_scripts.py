@@ -370,6 +370,17 @@ class TestInstallerScripts(unittest.TestCase):
             self.assertEqual(wt_res.returncode, 2)
             self.assertIn("worktree", wt_res.stderr)
 
+    def test_build_openroad_darwin_and_cmake_rejection(self):
+        script = REPO_ROOT / "test" / "installer" / "test-build-openroad-darwin.sh"
+        res = subprocess.run(
+            ["bash", str(script)],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

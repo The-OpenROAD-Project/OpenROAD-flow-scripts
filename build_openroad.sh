@@ -294,9 +294,9 @@ __args_setup() {
 
         if [ ! -z "${OPENROAD_APP_OVERWRITE_ARGS+x}" ]; then
                 echo "[INFO FLW-0015] Overwriting OpenROAD build arguments."
-                OPENROAD_APP_ARGS=("${OPENROAD_APP_USER_ARGS[@]}")
+                OPENROAD_APP_ARGS=(${OPENROAD_APP_USER_ARGS[@]+"${OPENROAD_APP_USER_ARGS[@]}"})
         else
-                OPENROAD_APP_ARGS+=("${OPENROAD_APP_USER_ARGS[@]}")
+                OPENROAD_APP_ARGS+=(${OPENROAD_APP_USER_ARGS[@]+"${OPENROAD_APP_USER_ARGS[@]}"})
         fi
 }
 
@@ -313,7 +313,7 @@ __docker_build()
                 options=("-buildArgs=--build-arg verificPath=tools/verific")
         fi
         ./etc/DockerHelper.sh create -target=dev -os="${DOCKER_OS_NAME}" -threads="${PROC}"
-        ./etc/DockerHelper.sh create -target=builder -os="${DOCKER_OS_NAME}" -threads="${PROC}" "${options[@]}"
+        ./etc/DockerHelper.sh create -target=builder -os="${DOCKER_OS_NAME}" -threads="${PROC}" ${options[@]+"${options[@]}"}
         rm -rf tools/verific
         if [ ! -z "${DOCKER_COPY_PLATFORMS+x}" ]; then
                 mv .dockerignore{.bak,}
@@ -322,25 +322,8 @@ __docker_build()
 
 __local_build()
 {
-        # EL8: the default GCC 8 is too old for Yosys, which needs C++20.
-        # It stays active for kepler-formal, which uses the host compiler
-        # where no downloaded clang is registered (aarch64).
-        if [[ -f "/opt/rh/gcc-toolset-13/enable" ]]; then
-                set +u
-                source /opt/rh/gcc-toolset-13/enable
-                set -u
-        fi
-
-        if [ -z "${SKIP_OPENROAD+x}" ]; then
-                echo "[INFO FLW-0018] Compiling OpenROAD."
-                ${NICE} ./tools/OpenROAD/etc/Build.sh "${OPENROAD_APP_ARGS[@]}"
-        fi
-
-        if [ ! -z "${OPENROAD_ONLY+x}" ]; then
-                return
-        fi
-
-        if [[ "$OSTYPE" == "darwin"* ]]; then
+        local _darwin_yosys_path=""
+        if [[ "$OSTYPE" == "darwin"* && -z "${OPENROAD_ONLY+x}" ]]; then
                 _bison=$(brew --prefix bison 2>/dev/null || true)
                 _flex=$(brew --prefix flex 2>/dev/null || true)
 
@@ -352,8 +335,29 @@ __local_build()
                         echo "[ERROR] flex not found or broken. Run: brew install flex" >&2
                         exit 1
                 fi
+                _darwin_yosys_path="$_bison/bin:$_flex/bin"
+        fi
 
-                export PATH="$_bison/bin:$_flex/bin:$PATH"
+        # EL8: the default GCC 8 is too old for Yosys, which needs C++20.
+        # It stays active for kepler-formal, which uses the host compiler
+        # where no downloaded clang is registered (aarch64).
+        if [[ -f "/opt/rh/gcc-toolset-13/enable" ]]; then
+                set +u
+                source /opt/rh/gcc-toolset-13/enable
+                set -u
+        fi
+
+        if [ -z "${SKIP_OPENROAD+x}" ]; then
+                echo "[INFO FLW-0018] Compiling OpenROAD."
+                ${NICE} ./tools/OpenROAD/etc/Build.sh ${OPENROAD_APP_ARGS[@]+"${OPENROAD_APP_ARGS[@]}"}
+        fi
+
+        if [ ! -z "${OPENROAD_ONLY+x}" ]; then
+                return
+        fi
+
+        if [[ -n "$_darwin_yosys_path" ]]; then
+                export PATH="${_darwin_yosys_path}:${PATH}"
         fi
 
         YOSYS_ABC_PATH=tools/yosys/abc
