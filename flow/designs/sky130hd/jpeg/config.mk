@@ -13,3 +13,7 @@ export SETUP_REPAIR_PHASES = PARALLEL_EVAL
 export REBUFFER_SIZE_DRIVER = 1
 
 export FASTROUTE_TCL = $(DESIGN_HOME)/$(PLATFORM)/$(DESIGN_NICKNAME)/fastroute.tcl
+
+# Retimed netlists require sequential equivalence checking.
+export PLACE_RETIME = 1
+export LEC_CHECK = 0
