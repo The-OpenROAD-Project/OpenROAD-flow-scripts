@@ -367,13 +367,8 @@ Usage: $0 [-all|-base|-common] [-<ARGS>]
                                 #     (-base must be executed in another
                                 #     command).
        $0 -bazel
-                                # Default. Installs the dependencies to
+                                # Default (no-op). Installs the dependencies to
                                 #     build OpenROAD with Bazel.
-       $0 -cmake
-                                # Installs the dependencies to build
-                                #     OpenROAD with CMake instead of Bazel,
-                                #     e.g. for build_openroad.sh
-                                #     --openroad-args -cmake-build.
        $0 -prefix=DIR
                                 # Installs common dependencies in an existing
                                 #     user-specified directory. Only used
@@ -408,8 +403,6 @@ option="none"
 isLocal="false"
 constantBuildDir="false"
 CI="no"
-# OpenROAD build system to install dependencies for: bazel or cmake
-buildSystem="bazel"
 
 # default values, can be overwritten by cmdline args
 while [ "$#" -gt 0 ]; do
@@ -436,10 +429,10 @@ while [ "$#" -gt 0 ]; do
             option="common"
             ;;
         -bazel)
-            buildSystem="bazel"
             ;;
         -cmake)
-            buildSystem="cmake"
+            echo "ERROR: -cmake: the CMake build was removed. OpenROAD builds with Bazel." >&2
+            exit 1
             ;;
         -local)
             OR_INSTALLER_ARGS="${OR_INSTALLER_ARGS} -local"
@@ -481,13 +474,10 @@ if [[ "${option}" == "none"  ]]; then
 fi
 
 OR_INSTALLER_ARGS="${OR_INSTALLER_ARGS} -${option}"
-# build_openroad.sh builds OpenROAD with Bazel by default. The Bazel runtime
-# libraries need root, and -common may run unprivileged, so they ride along
-# with -base only; -common installs bazelisk. -cmake asks for the OpenROAD
-# CMake dependencies instead.
-if [[ "${buildSystem}" == "cmake" ]]; then
-    OR_INSTALLER_ARGS="${OR_INSTALLER_ARGS} -cmake"
-elif [[ "${option}" == "base" || "${option}" == "all" ]]; then
+# build_openroad.sh builds OpenROAD with Bazel. The Bazel runtime libraries
+# need root, and -common may run unprivileged, so they ride along with -base
+# only; -common installs bazelisk.
+if [[ "${option}" == "base" || "${option}" == "all" ]]; then
     OR_INSTALLER_ARGS="${OR_INSTALLER_ARGS} -bazel"
 fi
 

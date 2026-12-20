@@ -9,7 +9,6 @@ function __setpaths() {
     export CMAKE_INSTALL_RPATH=$DIR/dependencies/lib:$DIR/dependencies/lib64
 
     if [[ "$OSTYPE" == "darwin"* ]]; then
-        export CMAKE_PREFIX_PATH="$(brew --prefix or-tools)"
         export QT_QPA_PLATFORM=cocoa
     fi
 }
