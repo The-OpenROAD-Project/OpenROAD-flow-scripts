@@ -22,13 +22,9 @@ class TestDockerHelper(unittest.TestCase):
             repo = root / "repo"
             (repo / "etc").mkdir(parents=True)
             (repo / "tools" / "OpenROAD" / "etc").mkdir(parents=True)
-            (repo / "tools" / "yosys" / "docs" / "source").mkdir(parents=True)
             shutil.copy2(DOCKER_HELPER, repo / "etc" / "DockerHelper.sh")
             (repo / "tools" / "OpenROAD" / "etc" / "DependencyInstaller.sh").write_text(
                 "#!/bin/sh\n"
-            )
-            (repo / "tools" / "yosys" / "docs" / "source" / "conf.py").write_text(
-                'yosys_ver = "0.49"\n'
             )
             tag_script = repo / "etc" / "DockerTag.sh"
             tag_script.write_text("#!/bin/sh\necho dev123\n")
@@ -49,7 +45,6 @@ class TestDockerHelper(unittest.TestCase):
                 "IMAGE_NAME_OVERRIDE",
                 "FROM_IMAGE_OVERRIDE",
                 "FROM_IMAGE_TAG_OVERRIDE",
-                "YOSYS_VERSION_OVERRIDE",
             ):
                 env.pop(key, None)
             if extra_env:
@@ -90,15 +85,23 @@ class TestDockerHelper(unittest.TestCase):
         self.assertIn("fromImage=reg/flow-ubuntu24.04-dev:dev-custom", docker_args)
         self.assertIn("reg/flow-ubuntu24.04-builder:inst-1", docker_args)
 
-    def test_dev_supports_yosys_version_override(self):
-        for raw, expected in (("v0.99", "v0.99"), ("0.99", "v0.99")):
-            with self.subTest(raw=raw):
+    def test_dev_builds_without_yosys_submodule_and_forwards_ci_option(self):
+        for extra_args, expected_options in (
+            (["-ci"], "options=-ci"),
+            ([], "options="),
+        ):
+            with self.subTest(extra_args=extra_args):
                 res, docker_args = self._run_helper(
-                    ["create", "-os=ubuntu26.04", "-target=dev", "-tag=inst-2", "-ci"],
-                    extra_env={"YOSYS_VERSION_OVERRIDE": raw},
+                    [
+                        "create",
+                        "-os=ubuntu26.04",
+                        "-target=dev",
+                        "-tag=inst-2",
+                        *extra_args,
+                    ]
                 )
                 self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
-                self.assertIn(f"options=-ci -yosys-ver={expected}", docker_args)
+                self.assertIn(expected_options, docker_args)
                 self.assertEqual(
                     docker_args.count("fromImage=ubuntu:26.04"), 1, docker_args
                 )
@@ -138,7 +141,7 @@ class TestInstallerScripts(unittest.TestCase):
                 "#!/bin/sh\n"
                 "set -eu\n"
                 'if [ "$#" -eq 1 ] && [ "$1" = "-help" ]; then exit 0; fi\n'
-                'if [ "$#" -eq 2 ] && [ "$1" = "-p" ] && [ "$2" = "slang_version" ]; then\n'
+                'if [ "$#" -eq 2 ] && [ "$1" = "-p" ] && [ "$2" = "plugin -i slang; slang_version" ]; then\n'
                 f"    exit {1 if fail_slang else 0}\n"
                 "fi\n"
                 'echo "unexpected yosys args: $*" >&2\n'

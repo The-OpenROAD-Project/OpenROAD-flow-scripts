@@ -1,0 +1,70 @@
+"""Pins the Yosys that build_openroad.sh installs.
+
+ORFS is not a Bazel project: this module exists only to install Yosys
+and its slang plugin into tools/install/yosys. See README.md.
+"""
+
+module(name = "orfs-yosys")
+
+# To bump Yosys, update yosys, abc, and sv-elab together (see README.md).
+bazel_dep(name = "yosys", version = "0.68.bcr.6")
+
+# Direct dep so .bazelrc can pass --@abc//:use_readline=false.
+bazel_dep(name = "abc", version = "0.68-yosyshq.bcr.1")
+
+# The slang plugin: sv-elab, the SystemVerilog frontend behind read_slang.
+# Closest BCR release to Yosys 0.68's bundled sv-elab (3dddccd4).
+bazel_dep(name = "sv-elab", version = "2026-07-07")
+bazel_dep(name = "rules_shell", version = "0.8.0")
+
+single_version_override(
+    module_name = "yosys",
+    patch_strip = 1,
+    patches = [
+        "//patches:0001-tcl-library-in-share.patch",
+        "//patches:0002-bazel-verific-option.patch",
+        "//patches:0003-bazel-proc-self-dirname-path-lookup.patch",
+    ],
+)
+
+single_version_override(
+    module_name = "sv-elab",
+    patch_strip = 1,
+    patches = [
+        "//patches:0004-sv-elab-archive-checksums.patch",
+    ],
+)
+
+bazel_dep(name = "platforms", version = "1.1.0")
+bazel_dep(name = "rules_cc", version = "0.2.28")
+
+# Verific, for a Yosys with the Verific frontend: --config=verific with
+# VERIFIC_DIR set. Fetched only then. See verific.bzl and README.md.
+verific_repository = use_repo_rule("//:verific.bzl", "verific_repository")
+
+verific_repository(name = "verific")
+
+# A downloaded clang builds everything, with a hermetic sysroot, so the
+# build needs no compiler on the host.
+bazel_dep(name = "llvm", version = "0.8.26")
+
+llvm_toolchains = use_extension("@llvm//extensions:toolchain.bzl", "toolchain")
+llvm_toolchains.exec(
+    arch = "x86_64",
+    os = "linux",
+)
+llvm_toolchains.target(
+    arch = "x86_64",
+    os = "linux",
+)
+llvm_toolchains.exec(
+    arch = "aarch64",
+    os = "linux",
+)
+llvm_toolchains.target(
+    arch = "aarch64",
+    os = "linux",
+)
+use_repo(llvm_toolchains, "llvm_toolchains")
+
+register_toolchains("@llvm_toolchains//:all")

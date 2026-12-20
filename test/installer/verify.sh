@@ -50,5 +50,5 @@ fi
 
 openroad -help >/dev/null
 yosys -help >/dev/null
-yosys -p "slang_version"
+yosys -p "plugin -i slang; slang_version"
 make -C flow DESIGN_CONFIG=./designs/nangate45/gcd/config.mk

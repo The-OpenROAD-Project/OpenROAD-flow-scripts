@@ -8,11 +8,12 @@ the definition's name blackboxes the memory; any other name must stop
 the flow right after the sources are read, naming the module.
 
 Skipped when no yosys with read_slang is available: YOSYS_EXE or yosys on
-PATH, with the plugin from SLANG_PLUGIN_PATH when read_slang is not built
-in.
+PATH, with the plugin from SLANG_PLUGIN_PATH, or else the slang plugin
+installed with yosys, when read_slang is not built in.
 """
 
 import os
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -53,15 +54,29 @@ endmodule
 
 
 def yosys_command():
-    yosys = os.environ.get("YOSYS_EXE") or shutil.which("yosys")
-    if not yosys:
-        return None
-    cmd = [yosys, "-q"]
-    plugin = os.environ.get("SLANG_PLUGIN_PATH")
-    if plugin:
-        cmd += ["-m", plugin]
-    probe = subprocess.run(cmd + ["-p", "help read_slang"], capture_output=True)
-    return cmd if probe.returncode == 0 else None
+    yosys = os.environ.get("YOSYS_EXE")
+    if yosys:
+        base = shlex.split(yosys)
+        if not base:
+            return None
+    else:
+        which = shutil.which("yosys")
+        if not which:
+            return None
+        base = [which]
+    plugin_path = os.environ.get("SLANG_PLUGIN_PATH")
+    for plugin in [plugin_path] if plugin_path else [None, "slang"]:
+        cmd = base + (["-m", plugin] if plugin else [])
+        try:
+            probe = subprocess.run(
+                cmd + ["-p", "help read_slang"], capture_output=True, text=True
+            )
+        except FileNotFoundError:
+            return None
+        # yosys exits 0 from `help` on an unknown command.
+        if probe.returncode == 0 and "No such command" not in probe.stdout:
+            return cmd + ["-q"]
+    return None
 
 
 class TestAutoMemoriesBlackboxed(unittest.TestCase):
