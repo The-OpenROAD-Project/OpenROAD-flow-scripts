@@ -7,11 +7,6 @@ Run all commands from the `flow` directory.
 
 ## Pack a run with report_issue
 
-<!--
-If you change this section, check the internal pack-a-run section and update it if needed:
-https://github.com/The-OpenROAD-Project-private/internal-documentation/blob/master/development/debugging.md#pack-a-run
--->
-
 The `<script>_issue` make targets pack a run into one tar file.
 `<script>` is the name of a Tcl script in `flow/scripts`, without `.tcl`.
 For example:
@@ -59,11 +54,6 @@ Check the content of the tar file before you share it.
 Remove any file that you may not publish.
 
 ## Replay a packed run
-
-<!--
-If you change this section or its subsections, check the internal replay-a-run section and update it if needed:
-https://github.com/The-OpenROAD-Project-private/internal-documentation/blob/master/development/debugging.md#replay-a-run
--->
 
 Unpack the tar file in an empty directory and enter the directory that it
 creates:
@@ -133,11 +123,6 @@ Without it, the measured time includes time spent at the Tcl prompt.
 
 ## Open a result in the GUI
 
-<!--
-If you change this section, check the internal open-a-result section and update it if needed:
-https://github.com/The-OpenROAD-Project-private/internal-documentation/blob/master/development/debugging.md#open-a-result
--->
-
 You do not need a packed run to look at the result of a finished step.
 Use the `gui_` targets in the `flow` directory:
 
@@ -159,11 +144,6 @@ To keep several runs of one design side by side, set `FLOW_VARIANT`.
 See the `FLOW_VARIANT` entry in [Flow Variables](FlowVariables.md).
 
 ## Clean up
-
-<!--
-If you change this section, check the internal clean-up section and update it if needed:
-https://github.com/The-OpenROAD-Project-private/internal-documentation/blob/master/development/debugging.md#clean-up
--->
 
 | Target | Removes |
 | --- | --- |

@@ -19,11 +19,6 @@ Available features (navigation instructions are available
 
 ## OpenROAD Flow
 
-<!--
-If you change these jobs or branch rules, check the internal public-ci section and update it if needed:
-https://github.com/The-OpenROAD-Project-private/internal-documentation/blob/master/ci/README.md#public-ci
--->
-
 Open the job, then select your branch or pull request and its build number.
 A GitHub check also links to its Jenkins build.
 
@@ -41,11 +36,6 @@ The synchronization workflow opens or updates its public pull request, which Pub
 Private-platform builds run on the separate secure CI.
 
 ## Failing tests
-
-<!--
-If you change this section, check the internal diagnose-a-failure section and update it if needed:
-https://github.com/The-OpenROAD-Project-private/internal-documentation/blob/master/ci/README.md#diagnose-a-failure
--->
 
 A red check is not always caused by your change.
 Find out what failed before you change code.
@@ -79,11 +69,6 @@ Find out what failed before you change code.
         See [Reproduce and Debug a Run](../user/ReportIssue.md).
 
 ## Merge order for a change in both repositories
-
-<!--
-If you change this section, check the internal changes-in-both-repositories section and update it if needed:
-https://github.com/The-OpenROAD-Project-private/internal-documentation/blob/master/ci/README.md#changes-in-both-repositories
--->
 
 OpenROAD-flow-scripts uses OpenROAD as the submodule `tools/OpenROAD`.
 When a change needs a pull request in both repositories, merge them in
