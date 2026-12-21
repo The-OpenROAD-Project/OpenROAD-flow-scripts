@@ -90,6 +90,11 @@
 # Default design
 DESIGN_CONFIG ?= ./designs/nangate45/gcd/config.mk
 export DESIGN_CONFIG
+# Without this check, make skips the missing include and stops later
+# with a misleading "PLATFORM variable not set" error.
+ifeq ($(wildcard $(DESIGN_CONFIG)),)
+  $(error DESIGN_CONFIG file not found: $(DESIGN_CONFIG) (relative to $(CURDIR)))
+endif
 include $(DESIGN_CONFIG)
 
 export DESIGN_DIR ?= $(patsubst %/,%,$(dir $(DESIGN_CONFIG)))
@@ -113,13 +118,12 @@ ifneq ($(BLOCKS),)
   $(foreach block,$(BLOCKS),$(eval BLOCK_LOG_FOLDERS += $(WORK_HOME)/logs/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/))
   export ADDITIONAL_LEFS += $(BLOCK_LEFS)
   export ADDITIONAL_LIBS += $(BLOCK_TYP_LIBS)
+  export SYNTH_MACRO_LIBS += $(BLOCK_TYP_LIBS)
   export ADDITIONAL_TYP_LIBS += $(BLOCK_TYP_LIBS)
   export ADDITIONAL_FAST_LIBS += $(BLOCK_FAST_LIBS)
   export ADDITIONAL_SLOW_LIBS += $(BLOCK_SLOW_LIBS)
   export ADDITIONAL_GDS += $(BLOCK_GDS)
-  ifneq ($(CDL_FILES),)
-    export CDL_FILES += $(BLOCK_CDL)
-  endif
+  export ADDITIONAL_CDLS += $(BLOCK_CDL)
 endif
 
 # ==============================================================================
@@ -155,6 +159,23 @@ ifeq ($(origin FLOW_HOME), undefined)
 endif
 export FLOW_HOME
 
+# ==============================================================================
+# Flow selection
+#
+# A design config opts into the 3D hybrid bonding yield flow by setting
+# FLOW_TYPE=3d. That flow has no platform, no synthesis and no place and route,
+# so it shares none of the setup or targets below - including variables.mk,
+# which errors out without a PLATFORM. Everything 3D lives in scripts/3d.mk and
+# scripts/3d/; see docs/user/ThreeDFlow.md.
+#
+# Designs that do not set FLOW_TYPE get the RTL-to-GDS flow, unchanged.
+# ==============================================================================
+ifeq ($(FLOW_TYPE),3d)
+
+include $(FLOW_HOME)/scripts/3d.mk
+
+else
+
 include $(FLOW_HOME)/scripts/variables.mk
 
 define GENERATE_ABSTRACT_RULE
@@ -177,12 +198,32 @@ $(1) $(2) &:
 endif
 endef
 
+# A block's 6_final.cdl is built by the block's own make, which names it
+# $(RESULTS_DIR)/6_final.cdl, the same path as BLOCK_CDL. FORCE always enters
+# that make, which alone knows the block's CDL inputs (CDL_FILE, its own
+# ADDITIONAL_CDLS); the parent rebuilds only if the file changes. It waits
+# for the block's abstract so the two sub-makes never run on one tree at once.
+define BLOCK_CDL_RULE
+ifeq ($(wildcard $(3)),)
+block := $(patsubst ./designs/$(PLATFORM)/$(DESIGN_NICKNAME)/%,%,$(dir $(3)))
+$(1): $(2) FORCE
+	$$(UNSET_AND_MAKE) DESIGN_NAME=${block} DESIGN_NICKNAME=$$(DESIGN_NICKNAME)_${block} DESIGN_CONFIG=$$(shell dirname $$(DESIGN_CONFIG))/block.mk $(1)
+else
+$(1): $(2) FORCE
+	$$(UNSET_AND_MAKE) DESIGN_CONFIG=$(3) $(1)
+endif
+endef
+
+.PHONY: FORCE
+FORCE:
+
 # Targets to harden Blocks in case of hierarchical flow is triggered
 .PHONY: build_macros
 build_macros: $(BLOCK_LEFS) $(BLOCK_TYP_LIBS)
 
 $(foreach block,$(BLOCKS),$(eval $(call GENERATE_ABSTRACT_RULE,$(WORK_HOME)/results/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/${block}.lef,$(WORK_HOME)/results/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/${block}_typ.lib,$(shell dirname $(DESIGN_CONFIG))/${block}/config.mk)))
 $(foreach block,$(BLOCKS),$(eval $(WORK_HOME)/results/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/6_final.gds: $(WORK_HOME)/results/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/${block}.lef))
+$(foreach block,$(BLOCKS),$(eval $(call BLOCK_CDL_RULE,$(WORK_HOME)/results/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/6_final.cdl,$(WORK_HOME)/results/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/${block}.lef,$(shell dirname $(DESIGN_CONFIG))/${block}/config.mk)))
 
 # Pre-process KLayout tech
 # ==============================================================================
@@ -784,10 +825,10 @@ else
 	echo "DRC not supported on this platform" > $@
 endif
 
-$(RESULTS_DIR)/6_final.cdl: $(RESULTS_DIR)/6_final.v
+$(RESULTS_DIR)/6_final.cdl: $(RESULTS_DIR)/6_final.v $(CDL_FILE) $(ADDITIONAL_CDLS)
 	$(RUN_CMD) --log $(abspath $(LOG_DIR)/6_cdl.log) --tee -- $(OPENROAD_CMD) $(SCRIPTS_DIR)/cdl.tcl
 
-$(OBJECTS_DIR)/6_final_concat.cdl: $(RESULTS_DIR)/6_final.cdl $(CDL_FILE)
+$(OBJECTS_DIR)/6_final_concat.cdl: $(RESULTS_DIR)/6_final.cdl $(CDL_FILE) $(ADDITIONAL_CDLS)
 	cat $^ > $@
 
 .PHONY: lvs
@@ -923,3 +964,5 @@ run:
 include $(UTILS_DIR)/utils.mk
 export PRIVATE_DIR ?= ../../private_tool_scripts
 -include $(PRIVATE_DIR)/private.mk
+
+endif # FLOW_TYPE != 3d

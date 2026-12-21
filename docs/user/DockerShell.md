@@ -47,6 +47,9 @@ you might want to source custom paths for your modules as follows.
 OR_IMAGE=openroad_prebuilt_image YOSYS_EXE=/oss-cad-suite/bin/yosys util/docker_shell make
 ```
 
+To build and mount your own Yosys installation (for example with a
+commercial frontend), see [Run the Flow with Your Own Yosys](OwnYosys.md).
+
 Using `docker_shell` from outside of `OpenROAD-flow-scripts/flow` folder
 ------------------------------------------------------------------------
 
@@ -68,9 +71,25 @@ Two ways to use `docker_shell`
 Run your own or new designs with `docker_shell`
 ---------------------------------------------
 
-If you run a custom design using docker_shell, the files in your local flow/designs/<platform>/<your_design>/ directory are not present in the container's built-in flow directory. Since your local flow directory is mounted at /work inside the container, you must use the /work prefix and set DESIGN_HOME to /work/designs as shown below:
+`docker_shell` mounts your current directory at `/work` inside the container, but runs `make` in the image's built-in flow directory.
+When you pass `DESIGN_CONFIG` as a relative path to a file on the host, `docker_shell` changes it to the `/work` path.
+For a config under `designs/` in the current directory, it also sets `DESIGN_HOME=/work/designs`, unless your command sets `DESIGN_HOME`.
+`docker_shell` prints each change.
+Run it from a directory that contains the design, because the container sees only that directory:
+
+```
+util/docker_shell make DESIGN_CONFIG=./designs/<platform>/<your_design>/config.mk
+```
+
+This is the same as:
 
 ```
 util/docker_shell make DESIGN_CONFIG=/work/designs/<platform>/<your_design>/config.mk DESIGN_HOME=/work/designs
 ```
+
+`docker_shell` changes only a `DESIGN_CONFIG=<path>` argument that is a separate word.
+It does not change an absolute path, or a relative path that does not exist on the host.
+From an ORFS `flow` directory, a built-in design such as `./designs/nangate45/gcd/config.mk` also exists on the host.
+The run then reads the config and the `$(DESIGN_HOME)` files from the host, and the platform files from the image.
+A path in the config that is relative to the flow directory, such as `./designs/src/...`, still points into the image.
 

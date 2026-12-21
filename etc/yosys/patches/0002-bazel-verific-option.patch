@@ -1,0 +1,75 @@
+An optional Verific frontend in the Bazel build of Yosys.
+
+The Bazel Central Registry's Yosys builds the Verific frontend without
+Verific: the verific command reports that Yosys was built without it.
+This patch adds `--@yosys//:enable_verific`, off by default like every
+build with no Verific, and `--@yosys//:verific_library=<label>`, the
+library with Verific's headers, its libraries and the
+VERIFIC_*_SUPPORT defines of the components it has. With both set, the
+build links the Verific library into frontend_verific and defines
+YOSYS_ENABLE_VERIFIC everywhere, as Yosys's CMake build does when
+YOSYS_VERIFIC_DIR is set.
+
+Not upstreamed. It retires when the Bazel Central Registry's yosys
+overlay has the same options: delete this file and its line in
+../MODULE.bazel.
+
+diff --git a/BUILD.bazel b/BUILD.bazel
+--- a/BUILD.bazel
++++ b/BUILD.bazel
+@@ -119,6 +119,16 @@
+         "deps": [],
+         "toggles": ["THREADS"],
+     },
++    "verific": {
++        # The Verific frontend (the verific command, read -sv/-vhdl through
++        # it). Verific is commercial: off by default, and the library comes
++        # from `--@yosys//:verific_library=<label>` on `frontend_verific`
++        # only so out-of-tree plugins (such as slang.so) inherit only the
++        # YOSYS_ENABLE_VERIFIC toggle and never link Verific archives.
++        "default": False,
++        "deps": [],
++        "toggles": ["VERIFIC"],
++    },
+     "zlib": {
+         # Transparent gzip decompression and FST waveform support.
+         "deps": ["@zlib"],
+@@ -130,7 +140,7 @@
+     (
+         bool_flag(
+             name = "enable_" + _feature,
+-            build_setting_default = True,
++            build_setting_default = _info.get("default", True),
+             visibility = ["//visibility:public"],
+         ),
+         config_setting(
+@@ -153,6 +163,17 @@
+     for _feature, _info in FEATURES.items()
+ ]
+ 
++# The Verific libraries, headers and VERIFIC_*_SUPPORT defines, set with
++# `--@yosys//:verific_library=<label>` together with
++# `--@yosys//:enable_verific`. Empty by default: Yosys has no Verific.
++label_flag(
++    name = "verific_library",
++    build_setting_default = ":no_verific",
++    visibility = ["//visibility:public"],
++)
++
++cc_library(name = "no_verific")
++
+ # Everything depends on this through :kernel or :hdrs, so the toggles reach
+ # every source and every out-of-tree plugin as defines.
+ cc_library(
+@@ -532,7 +553,10 @@
+     cxxopts = COMMON_CXXOPTS,
+     local_defines = COMMON_DEFINES,
+     visibility = ["//visibility:public"],
+-    deps = [":kernel"],
++    deps = [":kernel"] + select({
++        ":verific_enabled": [":verific_library"],
++        "//conditions:default": [],
++    }),
+     # The `read` command lives in verific.cc outside the YOSYS_ENABLE_VERIFIC
+     # guards. Nothing references the object, so without this the linker drops
+     # it and both `read` and the top-level `-D` flag are gone.

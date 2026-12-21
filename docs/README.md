@@ -57,11 +57,11 @@ It exits non-zero when any link is unreachable.
 
 ### Notes
 
-- The build needs network access: `docs/conf.py` downloads three files from the
+- The build needs network access: `docs/conf.py` downloads two files from the
   OpenROAD repository at build time.
 - Building writes generated pages into the source tree: `index2.md`,
-  `SupportedOS.md`, `Manpage.md`, `mainREADME.md`, and — because it is fetched
-  rather than authored here — the tracked file `contrib/GitGuide.md`. Do not
+  `SupportedOS.md`, `mainREADME.md`, and (because it is fetched rather than
+  authored here) the tracked file `contrib/GitGuide.md`. Do not
   commit those changes; `git checkout docs/contrib/GitGuide.md` after a build.
 - Always `rm -rf docs/build` before rebuilding. The output directory is
   `build/`, but `conf.py`'s `exclude_patterns` only excludes `_build`, so a

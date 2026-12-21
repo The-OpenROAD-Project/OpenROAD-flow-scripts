@@ -4,3 +4,7 @@
 [submodule "tools/OpenROAD"]
 	path = tools/OpenROAD
 	url = ../OpenROAD.git
+[submodule "tools/YAP"]
+	path = tools/YAP
+	url = https://github.com/The-OpenROAD-Project/YAP.git
+	branch = yap-stack
