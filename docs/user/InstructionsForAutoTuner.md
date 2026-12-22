@@ -24,7 +24,7 @@ User-defined coefficient values (`coeff_perform`, `coeff_power`, `coeff_area`) o
 ## Setting up AutoTuner
 
 We have provided two convenience scripts, `./installer.sh` and `./setup.sh`
-that works in Python3.8 for installation and configuration of AutoTuner,
+that install and configure AutoTuner with Python 3.12 or newer,
 as shown below:
 
 ```shell
