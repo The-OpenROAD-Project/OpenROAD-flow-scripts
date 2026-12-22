@@ -30,7 +30,11 @@ proc get_power_file_scope_args { } {
   return $args
 }
 
-proc report_metrics { stage when { include_erc true } { include_clock_skew true } } {
+source $::env(SCRIPTS_DIR)/check_power.tcl
+
+proc report_metrics {
+  stage when { include_erc true } { include_clock_skew true } { include_power_check false }
+} {
   if { $::env(SKIP_REPORT_METRICS) } {
     return
   }
@@ -272,11 +276,17 @@ proc report_metrics { stage when { include_erc true } { include_clock_skew true 
       report_puts "Corner: $corner"
       report_power -scene $corner >> $filename
       report_power_metric -corner $corner
+      if { $include_power_check } {
+        check_power -scene $corner -report_file $filename
+      }
     }
     unset corner
   } else {
     report_power >> $filename
     report_power_metric
+    if { $include_power_check } {
+      check_power -report_file $filename
+    }
   }
 
   # TODO these only work to stdout, whereas we want to append to the $filename
