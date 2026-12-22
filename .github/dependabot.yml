@@ -25,10 +25,10 @@ updates:
     open-pull-requests-limit: 5
     cooldown:
       default-days: 7
-    # A dependency joins the first group it matches, so the packages that
-    # tclint pins stay out of the "python" group and cannot block the other
-    # updates. tclint is here too, so a new release arrives in the same PR as
-    # the packages it pins. Delete this group when that PR passes CI.
+    # A dependency joins the first group it matches, so the packages in
+    # "python-blocked" cannot block the updates in the "python" group. They
+    # still get updates, in a PR of their own. Move a package back to "python"
+    # when its update works.
     groups:
       python-blocked:
         patterns:
@@ -39,6 +39,9 @@ updates:
           - "pathspec"
           - "pygls"
           - "voluptuous"
+          # Ray 2.61.0 cannot use ax-platform 1.3. CI does not run AutoTuner, so
+          # test an update with "tune --algorithm ax".
+          - "ax-platform"
       python:
         patterns:
           - "*"
