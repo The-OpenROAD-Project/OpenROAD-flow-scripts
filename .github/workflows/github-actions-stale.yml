@@ -35,5 +35,7 @@ jobs:
             it open.
           close-issue-reason: not_planned
           exempt-issue-labels: pinned,security
-          exempt-pr-labels: pinned,security
+          # Dependabot adds the dependencies label. A blocked update must stay
+          # open, because its PR shows when the block is gone.
+          exempt-pr-labels: pinned,security,dependencies
           operations-per-run: 100
