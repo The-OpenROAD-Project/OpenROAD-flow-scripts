@@ -31,9 +31,9 @@
           pkgs.python3
           pkgs.python3Packages.pandas
           pkgs.python3Packages.numpy
-          pkgs.python3Packages.firebase-admin
           pkgs.python3Packages.click
           pkgs.python3Packages.pyyaml
+          pkgs.python3Packages.requests
           pkgs.python3Packages.yamlfix
         ];
         OPENROAD_EXE = "${openroad.packages.${system}.default}/bin/openroad";
