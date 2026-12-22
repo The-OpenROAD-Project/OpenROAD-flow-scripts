@@ -14,18 +14,18 @@ if sys.version_info < (3, 12):
 '
 }
 
+check_python python3 || exit 1
+
 # Define the virtual environment name
 venv_name="autotuner_env"
-venv_python="$script_dir/$venv_name/bin/python3"
-# venv keeps the interpreter of an existing environment, so check that one.
-if [[ ! -e "$venv_python" && ! -L "$venv_python" ]]; then
-    check_python python3 || exit 1
-    python3 -m venv "$script_dir/$venv_name" || exit 1
-elif ! check_python "$venv_python"; then
-    echo "Remove $script_dir/$venv_name and run this script again with Python 3.12 or newer." >&2
+# venv completes a partial environment, but it keeps the interpreter of an
+# existing one. Check the Python version again after the activation.
+if ! { python3 -m venv "$script_dir/$venv_name" &&
+    source "$script_dir/$venv_name/bin/activate" &&
+    check_python python3; }; then
+    echo "Failed to set up $script_dir/$venv_name. Remove it and run this script again." >&2
     exit 1
 fi
-source "$script_dir/$venv_name/bin/activate"
 
 retry_count=0
 max_retries=5
