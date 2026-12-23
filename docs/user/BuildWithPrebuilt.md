@@ -54,13 +54,16 @@ sudo dnf install ./openroad-<rpm-version>.x86_64.rpm
 
 ### Other Linux x86_64 systems (`.tar.gz`)
 
-Extract the `.tar.gz` archive into `/`:
+Extract the `.tar.gz` archive into `~/.local` without `sudo`:
 
 ```shell
-sudo tar --no-overwrite-dir -xzf openroad-<version>-linux-x86_64.tar.gz -C /
+mkdir -p ~/.local
+tar --no-overwrite-dir --strip-components=1 -xzf openroad-<version>-linux-x86_64.tar.gz -C ~/.local
+export PATH="$HOME/.local/bin:$PATH"
 ```
 
-This archive requires runtime X11/XCB, D-Bus, Fontconfig, and xkbcommon libraries on the host, even for CLI commands.
+Add `$HOME/.local/bin` to your shell `PATH` so `openroad` is available in new shells without `sudo`.
+This archive still requires runtime X11/XCB, D-Bus, Fontconfig, and xkbcommon libraries on the host, even for CLI commands.
 See [OpenROAD Build with Prebuilt Binaries](https://github.com/The-OpenROAD-Project/OpenROAD/blob/master/docs/user/Build.md#build-with-prebuilt-binaries) for details.
 
 ## Verify Installation

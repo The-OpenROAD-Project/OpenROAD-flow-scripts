@@ -40,17 +40,19 @@ docker run -it ubuntu:26.04
 ```
 
 A clean `ubuntu:26.04` container runs as `root` and does not include `sudo`, `curl`, `ca-certificates`, or a populated `apt` package cache.
-Inside the container, install `curl` and `ca-certificates`, download the `.deb` package and `SHA256SUMS` for a release tag, verify the checksum, install OpenROAD, and check the version:
+Inside the container, install `curl` and `ca-certificates`, resolve the latest release tag from GitHub Releases, download the `.deb` package and `SHA256SUMS`, verify the checksum, install OpenROAD, and check the version:
 
 ```shell
 apt-get update && apt-get install -y curl ca-certificates
-VERSION=<release-tag>  # set from GitHub Releases (for example 26Q4 or a daily pre-release tag)
+VERSION=$(curl -fsSL "https://api.github.com/repos/The-OpenROAD-Project/OpenROAD/releases?per_page=1" | grep -oE '"tag_name": *"[^"]+"' | cut -d'"' -f4 | sed -n '1p')
 curl -fSLO "https://github.com/The-OpenROAD-Project/OpenROAD/releases/download/${VERSION}/openroad_${VERSION}_amd64.deb"
 curl -fSLO "https://github.com/The-OpenROAD-Project/OpenROAD/releases/download/${VERSION}/SHA256SUMS"
 sha256sum -c --ignore-missing SHA256SUMS
-apt-get install -y ./openroad_${VERSION}_amd64.deb
+apt-get install -y "./openroad_${VERSION}_amd64.deb"
 openroad -version
 ```
+
+To pin a specific release, set `VERSION=<tag>` instead.
 
 For `.rpm`, `.tar.gz`, and host installation steps, see [Using Pre-built Binaries](./BuildWithPrebuilt.md).
 
