@@ -40,7 +40,10 @@ metadata-generate:
 # to pin the baseline, DASHBOARD_API_KEY for a private platform and
 # DASHBOARD_JOB_NAME to check as a build of one pipeline instead. A failed
 # rule fails the target; an unreachable dashboard or a design without a
-# baseline only warns.
+# baseline only warns. For a site without network access,
+# DASHBOARD_SAVE_CACHE=<dir> saves the baseline and limits on a connected
+# machine, and DASHBOARD_OFFLINE_CACHE=<dir> checks against them offline
+# (see docs/contrib/Metrics.md).
 .PHONY: metadata-check
 metadata-check:
 	$(PYTHON_EXE) $(UTILS_DIR)/checkQorMetrics.py \
@@ -92,10 +95,10 @@ write_rc: $(RESULTS_DIR)/6_nets_rc.csv $(RESULTS_DIR)/6_segments_rc.csv
 %_nets_rc.csv %_segments_rc.csv:
 	$(UNSET_AND_MAKE) do-write_rc
 
-# The do- sibling, following do-synth-report and the do-step/do-copy
-# families: the file target above decides *whether* to run and delegates
-# here, and this rule is the only place the invocation lives. A caller
-# doing its own dependency checking asks for this one directly.
+# The do- sibling, following the do-step/do-copy families: the file
+# target above decides *whether* to run and delegates here, and this
+# rule is the only place the invocation lives. A caller doing its own
+# dependency checking asks for this one directly.
 .PHONY: do-write_rc
 do-write_rc:
 	$(RUN_CMD) --log $(LOG_DIR)/6_write_rc.log --tee -- $(OPENROAD_CMD) $(UTILS_DIR)/write_rc.tcl

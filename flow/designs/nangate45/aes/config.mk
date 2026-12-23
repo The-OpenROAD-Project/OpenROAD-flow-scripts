@@ -10,6 +10,7 @@ export FLOORPLAN_DEF = $(DESIGN_HOME)/$(PLATFORM)/$(DESIGN_NICKNAME)/aes_ng45_fp
 export PLACE_DENSITY_LB_ADDON = 0.20
 export TNS_END_PERCENT        = 100
 export SETUP_REPAIR_PHASES = PARALLEL_EVAL
+export REBUFFER_SIZE_DRIVER = 1
 # workaround for high congestion in post-grt repair
 export SKIP_INCREMENTAL_REPAIR = 1
 

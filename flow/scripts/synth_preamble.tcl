@@ -54,10 +54,7 @@ proc read_auto_memories_inline { } {
     # declaration for, which hierarchy refuses. The netlist is that module
     # at the instance's widths, as regfile_ram.py's port check has
     # confirmed: drop the parameters from its instances.
-    set dump [tee -q -s result.string dump t:$m]
-    foreach {- name} [regexp -all -inline -- {parameter \\(\S+)} $dump] {
-      setparam -unset $name t:$m
-    }
+    auto_memories_drop_parameters [list $m]
     read_verilog -overwrite "$::env(AUTO_MEMORIES_DIR)/$m.v"
   }
 }
@@ -74,11 +71,10 @@ proc read_design_sources { } {
   set vIdirsArgs [join $vIdirsArgs]
 
   if { $::env(SYNTH_HDL_FRONTEND) eq "slang" } {
-    # read_slang is built into Yosys >= 0.67, which vendors the frontend
-    # under frontends/slang. Older Yosys needs the same code loaded as an
-    # out-of-tree plugin; `plugin -i` finds it on YOSYS_PLUGIN_PATH. The
-    # guard makes this a no-op on a Yosys that has the frontend built in,
-    # so a build system is free to supply either one.
+    # Yosys >= 0.67 can build read_slang in (frontends/slang), while the
+    # Bazel Central Registry Yosys installed by etc/yosys ships it as a
+    # plugin in share/yosys/plugins/slang.so. `plugin -i` loads it when
+    # read_slang is not built in, so a build system can supply either one.
     if { [info commands read_slang] eq "" } {
       plugin -i slang
     }
@@ -140,14 +136,32 @@ proc read_design_sources { } {
     # Workaround for yosys-slang#119
     setattr -unset init
   } elseif { $::env(SYNTH_HDL_FRONTEND) eq "verific" } {
-    if { [env_var_exists_and_non_empty VERILOG_INCLUDE_DIRS] } {
-      verific -vlog-incdir {*}$::env(VERILOG_INCLUDE_DIRS)
+    # VERILOG_FILES may hold VHDL, read by its extension. Prepare sources once
+    # so SYNTH_VERILOG_SURGERY runs a single time.
+    set verilog_files [synth_verilog_files]
+    set vhdl_files [lsearch -all -inline -nocase -regexp $verilog_files {\.vhdl?$}]
+    set sv_files [lsearch -all -inline -not -nocase -regexp $verilog_files {\.vhdl?$}]
+    if { [llength $vhdl_files] > 0 } {
+      log_cmd verific -vhdl {*}$vhdl_files
     }
-    if { $::env(VERILOG_DEFINES) ne "" } {
-      verific -vlog-define {*}$::env(VERILOG_DEFINES)
+    if { [llength $sv_files] > 0 } {
+      if { $::env(VERILOG_INCLUDE_DIRS) ne "" } {
+        log_cmd verific -vlog-incdir {*}$::env(VERILOG_INCLUDE_DIRS)
+      }
+      if { $::env(VERILOG_DEFINES) ne "" } {
+        set vlog_defines {}
+        foreach tok $::env(VERILOG_DEFINES) {
+          if { $tok ne "-D" } {
+            lappend vlog_defines [regsub {^-D} $tok {}]
+          }
+        }
+        if { [llength $vlog_defines] > 0 } {
+          log_cmd verific -vlog-define {*}$vlog_defines
+        }
+      }
+      log_cmd verific -sv2012 {*}$sv_files
     }
-    verific -sv2012 {*}[synth_verilog_files]
-    verific -import -no-split-complex-ports $::env(DESIGN_NAME)
+    log_cmd verific -import -no-split-complex-ports $::env(DESIGN_NAME)
 
     dict for {key value} [env_var_or_empty VERILOG_TOP_PARAMS] {
       # Apply top-level parameters
@@ -225,6 +239,22 @@ foreach lib $::env(LIB_FILES) {
   append lib_args "-liberty $lib "
 }
 
+# Technology mapping reads each liberty file whole, every time it runs.
+# A macro's timing model is no mapping target: leave SYNTH_MACRO_LIBS out.
+set all_libs [lmap lib $::env(LIB_FILES) { file normalize $lib }]
+set macro_libs [lmap lib $::env(SYNTH_MACRO_LIBS) { file normalize $lib }]
+foreach lib $macro_libs {
+  if { $lib ni $all_libs } {
+    error "SYNTH_MACRO_LIBS: $lib is not in LIB_FILES"
+  }
+}
+set map_lib_args ""
+foreach lib $::env(LIB_FILES) {
+  if { [file normalize $lib] ni $macro_libs } {
+    append map_lib_args "-liberty $lib "
+  }
+}
+
 # Exclude dont_use cells. This includes macros that are specified via
 # LIB_FILES and ADDITIONAL_LIBS that are included in LIB_FILES.
 set lib_dont_use_args ""
@@ -239,7 +269,7 @@ foreach block $::env(BLOCKS) {
 
 # Technology mapping for cells
 set abc_args [list -script $abc_script \
-  {*}$lib_args {*}$lib_dont_use_args -constr $::env(OBJECTS_DIR)/abc.constr]
+  {*}$map_lib_args {*}$lib_dont_use_args -constr $::env(OBJECTS_DIR)/abc.constr]
 
 set constr [open $::env(OBJECTS_DIR)/abc.constr w]
 puts $constr "set_driving_cell $::env(ABC_DRIVER_CELL)"

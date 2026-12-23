@@ -1,0 +1,14 @@
+@Library('utils@main') _
+
+// Follow Jenkinsfile's pod/VM selection so the coordinator and installer stages
+// agree on the controller's agent mode.
+boolean k8s = utilDefaultK8s()
+if (k8s) {
+    k8sPodTemplate(coordinator: true, cloud: utilPickCloud()) {
+        pipelineORFS(installer: true, k8s: true)
+    }
+} else {
+    utilGetNode() {
+        pipelineORFS(installer: true, k8s: false)
+    }
+}

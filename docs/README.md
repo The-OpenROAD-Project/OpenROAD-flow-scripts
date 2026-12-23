@@ -11,8 +11,8 @@ repository and is published at
 
 ### Requires
 
-- Python 3.12 or newer — Read the Docs builds with 3.12 (see `.readthedocs.yaml`).
-  The pinned Sphinx release needs Python 3.12 or newer.
+- Python 3.13 or newer — Read the Docs builds with 3.13 (see `.readthedocs.yaml`).
+  The pinned Sphinx release needs Python 3.13 or newer.
 - `pip`
 - `virtualenv` (or the standard-library `venv`)
 - `uv`, only to regenerate the lock file
@@ -30,10 +30,10 @@ pip install -r docs/requirements_lock.txt
 `docs/requirements_lock.txt` is the hash-pinned lock file that Read the Docs
 installs, so a local build matches the published one. The direct dependencies
 are listed in `docs/requirements.in`; after editing that file, regenerate the
-lock with `uv` for Python 3.12:
+lock with `uv` for Python 3.13:
 
 ``` shell
-uv pip compile --generate-hashes --python-version 3.12 --output-file=docs/requirements_lock.txt docs/requirements.in
+uv pip compile --generate-hashes --python-version 3.13 --output-file=docs/requirements_lock.txt docs/requirements.in
 ```
 
 ### Build
@@ -57,11 +57,11 @@ It exits non-zero when any link is unreachable.
 
 ### Notes
 
-- The build needs network access: `docs/conf.py` downloads three files from the
+- The build needs network access: `docs/conf.py` downloads two files from the
   OpenROAD repository at build time.
 - Building writes generated pages into the source tree: `index2.md`,
-  `SupportedOS.md`, `Manpage.md`, `mainREADME.md`, and — because it is fetched
-  rather than authored here — the tracked file `contrib/GitGuide.md`. Do not
+  `SupportedOS.md`, `mainREADME.md`, and (because it is fetched rather than
+  authored here) the tracked file `contrib/GitGuide.md`. Do not
   commit those changes; `git checkout docs/contrib/GitGuide.md` after a build.
 - Always `rm -rf docs/build` before rebuilding. The output directory is
   `build/`, but `conf.py`'s `exclude_patterns` only excludes `_build`, so a
