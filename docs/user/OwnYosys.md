@@ -65,7 +65,7 @@ Build it outside ORFS, following Yosys's own instructions:
 [Building from Source](https://github.com/YosysHQ/yosys#building-from-source)
 and the frontend vendor's notes on building it into Yosys.
 Use the upstream release tag that matches the `yosys` dependency in `etc/yosys/MODULE.bazel`.
-Omit the `.bcr.N` registry suffix when you look up the tag.
+To get the tag, remove the `.bcr.N` registry suffix and add a `v` prefix.
 Check out that tag and install Yosys with a prefix.
 
 ``` shell
