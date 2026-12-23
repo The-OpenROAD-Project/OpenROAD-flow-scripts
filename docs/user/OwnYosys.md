@@ -12,7 +12,7 @@ frontend.
 - Tcl support built in: the flow runs Yosys with `-c`. Verify that
   `with_tcl` is enabled in the CMake feature summary, or that `yosys -h`
   lists `-c`.
-- The Yosys version that `etc/yosys/MODULE.bazel` pins (0.68).
+- The Yosys version that `etc/yosys/MODULE.bazel` pins.
   The flow scripts are tested with that version only.
 - `YOSYS_EXE` is a command line, so a wrapper can come first, as in
   `YOSYS_EXE="valgrind /opt/yosys/bin/yosys"`.

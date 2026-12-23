@@ -120,9 +120,13 @@ The setup consists of three files:
 Extends the `openroad/flow-ubuntu26.04-dev` base image (which has all
 OpenROAD build dependencies) with:
 
-- Java 21 and Bazelisk (for Bazel 8.x builds)
+- Java and Bazelisk
 - Node.js 22 LTS and Claude Code CLI
 - VS Code CLI, sudo, and other convenience tools
+
+The OpenJDK package in `docker/Dockerfile.claude` sets the Java version.
+Bazelisk reads the Bazel version from `.bazelversion` for builds at the ORFS root.
+For builds in the OpenROAD submodule, it reads `tools/OpenROAD/.bazelversion`.
 
 No source code is copied into the image. Everything comes from the
 volume mount.
