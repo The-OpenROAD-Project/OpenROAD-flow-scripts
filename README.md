@@ -89,8 +89,7 @@ You can download, set up and run ORFS easily with pre-built
 binaries, including OpenROAD, Yosys and Klayout. See instructions
 [here](./docs/user/BuildWithPrebuilt.md).
 
-> **Thanks** to [Precision Innovations](https://precisioninno.com/) for
-> providing and supporting OpenROAD based binaries.
+Pre-built Linux x86_64 binaries of OpenROAD are published on `The-OpenROAD-Project/OpenROAD` [GitHub Releases](https://github.com/The-OpenROAD-Project/OpenROAD/releases).
 
 > **Note** Only the latest version of OpenROAD is guaranteed to work with
 > the latest version of ORFS.
