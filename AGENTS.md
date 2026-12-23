@@ -11,7 +11,7 @@ A change to `flow/Makefile`, `flow/scripts/*.mk`, `flow/scripts/*.tcl`, `flow/sc
 
 ## Fast local tests
 
-Run the flow Python test suite (`.github/workflows/github-actions-cron-util-test.yml`):
+Run the flow Python test suite (the `utils` test on public Jenkins):
 
 ```bash
 (cd flow/test && for f in test_*.py; do python3 "$f" || exit 1; done)
@@ -32,11 +32,12 @@ For changes to `claude.sh`, `env.sh`, or `docker/*claude*.sh`, run `bash docker/
 
 ## Formatting and lint checks
 
-Match the pinned tool versions in `.github/workflows/black.yaml` and `.github/requirements/requirements.in`:
+Jenkins runs these checks in the `Source checks` stage.
+Match the pinned tool versions in `.github/requirements/black.in` and `.github/requirements/requirements.in`:
 
-- Python formatting (`black` pinned in `.github/workflows/black.yaml`): `black --check .`
-- Tcl formatting and lint (`tclint` pinned in `.github/requirements/requirements.in`, config `tclint.toml`, workflow `.github/workflows/github-actions-lint-tcl.yml`): `tclfmt --check .` and `tclint .`
-- Flow variables YAML and docs sync (`yamlfix` pinned in `.github/requirements/requirements.in`, config `yamlfix.toml`, workflow `.github/workflows/github-actions-yaml-test.yml`): `python3 flow/scripts/generate-variables-docs.py && git diff --exit-code docs/user/FlowVariables.md` and `yamlfix --check -c yamlfix.toml flow/scripts/variables.yaml`
+- Python formatting (`black` pinned in `.github/requirements/black.in`): `black --check .`
+- Tcl formatting and lint (`tclint` pinned in `.github/requirements/requirements.in`, config `tclint.toml`): `tclfmt --check .` and `tclint .`
+- Flow variables YAML and docs sync (`yamlfix` pinned in `.github/requirements/requirements.in`, config `yamlfix.toml`): `python3 flow/scripts/generate-variables-docs.py && git diff --exit-code docs/user/FlowVariables.md` and `yamlfix --check -c yamlfix.toml flow/scripts/variables.yaml`
 
 ## Bazel and submodules
 
