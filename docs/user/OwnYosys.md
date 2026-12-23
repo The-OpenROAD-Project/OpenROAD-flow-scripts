@@ -63,8 +63,10 @@ that it finds its shared libraries there.
 
 Build it outside ORFS, following Yosys's own instructions:
 [Building from Source](https://github.com/YosysHQ/yosys#building-from-source)
-and the frontend vendor's notes on building it into Yosys. Check out the
-Yosys release tag of the version above and install with a prefix:
+and the frontend vendor's notes on building it into Yosys.
+Use the upstream release tag that matches the `yosys` dependency in `etc/yosys/MODULE.bazel`.
+Omit the `.bcr.N` registry suffix when you look up the tag.
+Check out that tag and install Yosys with a prefix.
 
 ``` shell
 git clone --recurse-submodules https://github.com/YosysHQ/yosys

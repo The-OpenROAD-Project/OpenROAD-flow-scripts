@@ -125,8 +125,9 @@ OpenROAD build dependencies) with:
 - VS Code CLI, sudo, and other convenience tools
 
 The OpenJDK package in `docker/Dockerfile.claude` sets the Java version.
-Bazelisk reads the Bazel version from `.bazelversion` for builds at the ORFS root.
-For builds in the OpenROAD submodule, it reads `tools/OpenROAD/.bazelversion`.
+At the ORFS root, Bazelisk reads the Bazel version from `.bazelversion`.
+The `bazel build //...` example runs in the OpenROAD submodule, so Bazelisk reads `tools/OpenROAD/.bazelversion`.
+`build_openroad.sh --local` runs Bazelisk in `etc/yosys` and `etc/kepler-formal`, each with its own `.bazelversion`.
 
 No source code is copied into the image. Everything comes from the
 volume mount.
