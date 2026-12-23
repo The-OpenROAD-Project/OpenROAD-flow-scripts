@@ -64,21 +64,25 @@ class TestSyncBazelVersion(unittest.TestCase):
             self.assertEqual((self.repo / pin).read_text(), "10.0.0\n")
         self.assertEqual(self.run_script("--check").returncode, 0)
 
-    def test_missing_openroad_version_fails(self):
+    def test_missing_or_blank_openroad_version_fails_and_changes_nothing(self):
+        self.write("blank", "\n")
         (self.repo / "tools/OpenROAD/.bazelversion").unlink()
-        for args in ([], ["--check"]):
-            res = self.run_script(*args)
-            self.assertEqual(res.returncode, 1)
-            self.assertIn("git submodule update --init tools/OpenROAD", res.stderr)
+        for source in ([], ["--source", str(self.repo / "blank")]):
+            for args in ([], ["--check"]):
+                res = self.run_script(*args, *source)
+                self.assertEqual(res.returncode, 1)
+                self.assertIn("found no Bazel version", res.stderr)
+        self.assertEqual((self.repo / PINS[0]).read_text(), "9.3.2\n")
 
-    def test_deleted_file_of_a_bazel_module_fails_and_is_restored(self):
+    def test_deleted_required_file_fails_and_is_restored(self):
         self.track("etc/yosys/MODULE.bazel")
-        subprocess.run(["git", "rm", "-qf", PINS[1]], cwd=self.repo, check=True)
-        res = self.run_script("--check")
-        self.assertEqual(res.returncode, 1)
-        self.assertIn(f"ERROR: {PINS[1]} has Bazel (no version)", res.stderr)
-        self.assertEqual(self.run_script().returncode, 0)
-        self.assertEqual((self.repo / PINS[1]).read_text(), "9.3.2\n")
+        for pin in PINS[:2]:
+            subprocess.run(["git", "rm", "-qf", pin], cwd=self.repo, check=True)
+            res = self.run_script("--check")
+            self.assertEqual(res.returncode, 1)
+            self.assertIn(f"ERROR: {pin} has Bazel (no version)", res.stderr)
+            self.assertEqual(self.run_script().returncode, 0)
+            self.assertEqual((self.repo / pin).read_text(), "9.3.2\n")
 
     def test_missing_final_newline_is_not_a_difference(self):
         self.write(PINS[0], "9.3.2")
