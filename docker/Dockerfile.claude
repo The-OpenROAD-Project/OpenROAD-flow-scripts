@@ -1,5 +1,5 @@
 # Docker image for running Claude Code with --dangerously-skip-permissions
-# inside a container that can build/test OpenROAD (CMake + Bazel) and run ORFS.
+# inside a container that can build/test OpenROAD with Bazel and run ORFS.
 #
 # Usage: see claude.sh at the repo root.
 
@@ -9,7 +9,7 @@ FROM ${fromImage}
 
 # --- Bazel support ---
 
-# Java 21 (required by Bazel 8.x)
+# Java 21 for Bazel
 RUN apt-get update \
     && apt-get install -y --no-install-recommends openjdk-21-jre-headless \
     && rm -rf /var/lib/apt/lists/*
