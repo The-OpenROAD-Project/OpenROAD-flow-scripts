@@ -1,0 +1,36 @@
+name: Bazel version
+# All the flow tools build with the Bazel version that OpenROAD pins.
+# See etc/sync-bazel-version.sh.
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  bazelVersion:
+    name: Bazel version matches OpenROAD
+    # A private repository cannot read its private OpenROAD with its own token,
+    # and a fork can lack an OpenROAD repository.
+    if: github.repository_owner == 'The-OpenROAD-Project'
+    runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && 'self-hosted-ubuntu-26.04' || 'ubuntu-26.04' }}
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test the script
+        run: python3 flow/test/test_sync_bazel_version.py
+      - name: Get the Bazel version of the pinned OpenROAD
+        # One file, instead of a checkout of the whole submodule.
+        run: |
+          commit="$(git rev-parse HEAD:tools/OpenROAD)"
+          curl -fsSL --retry 3 --create-dirs -o tools/OpenROAD/.bazelversion \
+            "https://raw.githubusercontent.com/The-OpenROAD-Project/OpenROAD/${commit}/.bazelversion"
+      - name: Compare the versions
+        run: etc/sync-bazel-version.sh --check
