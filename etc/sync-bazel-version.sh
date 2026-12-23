@@ -18,7 +18,8 @@ The root folder and each folder with a MODULE.bazel file must have one.
 EOF
 }
 
-repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# With CDPATH set, cd can print the path or go to another folder.
+repo="$(CDPATH='' cd -- "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source_file="${repo}/tools/OpenROAD/.bazelversion"
 check=0
 while [ "$#" -gt 0 ]; do

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests for etc/sync-bazel-version.sh."""
 
+import os
 import shutil
 import subprocess
 import tempfile
@@ -97,6 +98,20 @@ class TestSyncBazelVersion(unittest.TestCase):
         source.write_text("10.0.0\n")
         res = self.run_script("--check", "--source", str(source))
         self.assertEqual(res.returncode, 1)
+
+    def test_exported_cdpath_is_ignored(self):
+        with tempfile.TemporaryDirectory() as other:
+            (Path(other) / "etc").mkdir()
+            for cdpath in (".", other):
+                res = subprocess.run(
+                    ["bash", f"etc/{SCRIPT.name}", "--check"],
+                    cwd=self.repo,
+                    env={**os.environ, "CDPATH": cdpath},
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                self.assertEqual(res.returncode, 0, res.stderr)
 
     def test_bad_arguments_fail(self):
         for args in (["--chekc"], ["--check", "extra"], ["", "--check"], ["--source"]):
