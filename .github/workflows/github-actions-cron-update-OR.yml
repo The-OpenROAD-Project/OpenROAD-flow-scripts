@@ -27,7 +27,8 @@ jobs:
           echo "::set-output name=has_update::$(git --no-pager diff --name-only origin/master..HEAD)"
           git checkout master
           git pull
-      - name: Use the Bazel version of the new OpenROAD
+      - if: "steps.remote-update.outputs.has_update != ''"
+        name: Use the Bazel version of the new OpenROAD
         run: etc/sync-bazel-version.sh
       - if: "steps.remote-update.outputs.has_update != ''"
         name: Create Draft PR

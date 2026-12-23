@@ -23,6 +23,10 @@ class TestSyncBazelVersion(unittest.TestCase):
         subprocess.run(["git", "add", "."], cwd=self.repo, check=True)
         self.write("tools/OpenROAD/.bazelversion", "9.3.2\n")
 
+    def track(self, name):
+        self.write(name, "")
+        subprocess.run(["git", "add", name], cwd=self.repo, check=True)
+
     def write(self, name, text):
         path = self.repo / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -67,8 +71,32 @@ class TestSyncBazelVersion(unittest.TestCase):
             self.assertEqual(res.returncode, 1)
             self.assertIn("git submodule update --init tools/OpenROAD", res.stderr)
 
-    def test_unknown_option_fails(self):
-        self.assertEqual(self.run_script("--chekc").returncode, 2)
+    def test_deleted_file_of_a_bazel_module_fails_and_is_restored(self):
+        self.track("etc/yosys/MODULE.bazel")
+        subprocess.run(["git", "rm", "-qf", PINS[1]], cwd=self.repo, check=True)
+        res = self.run_script("--check")
+        self.assertEqual(res.returncode, 1)
+        self.assertIn(f"ERROR: {PINS[1]} has Bazel (no version)", res.stderr)
+        self.assertEqual(self.run_script().returncode, 0)
+        self.assertEqual((self.repo / PINS[1]).read_text(), "9.3.2\n")
+
+    def test_missing_final_newline_is_not_a_difference(self):
+        self.write(PINS[0], "9.3.2")
+        self.assertEqual(self.run_script("--check").returncode, 0)
+
+    def test_source_replaces_the_submodule_file(self):
+        (self.repo / "tools/OpenROAD/.bazelversion").unlink()
+        source = self.repo / "downloaded"
+        source.write_text("9.3.2\n")
+        res = self.run_script("--check", "--source", str(source))
+        self.assertEqual(res.returncode, 0, res.stderr)
+        source.write_text("10.0.0\n")
+        res = self.run_script("--check", "--source", str(source))
+        self.assertEqual(res.returncode, 1)
+
+    def test_bad_arguments_fail(self):
+        for args in (["--chekc"], ["--check", "extra"], ["", "--check"], ["--source"]):
+            self.assertEqual(self.run_script(*args).returncode, 2, args)
 
 
 if __name__ == "__main__":
