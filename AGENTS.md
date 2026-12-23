@@ -41,6 +41,8 @@ Match the pinned tool versions in `.github/workflows/black.yaml` and `.github/re
 ## Bazel and submodules
 
 `.bazelversion`, `etc/kepler-formal/.bazelversion`, and `etc/yosys/.bazelversion` pin the Bazel version used via `bazelisk`.
+They must match `tools/OpenROAD/.bazelversion`.
+Run `etc/sync-bazel-version.sh` after you change the `tools/OpenROAD` submodule commit.
 
 `tools/OpenROAD`, `tools/yosys`, and `tools/YAP` are git submodules declared in `.gitmodules`.
 Fresh worktrees leave submodules uninitialized until you initialize them explicitly.
