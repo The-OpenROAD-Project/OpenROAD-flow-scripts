@@ -11,3 +11,4 @@ SQLAlchemy==2.0.58
 urllib3>=2.8.0
 matplotlib==3.10.9
 pyyaml==6.0.4
+klayout==0.30.14
