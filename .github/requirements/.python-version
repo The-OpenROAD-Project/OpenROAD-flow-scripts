@@ -1,2 +1,2 @@
-# Dependabot reads this version. Keep it equal to the version in the Tclint workflow.
+# Dependabot reads this version. Keep it equal to the Python version of the Jenkins `Source checks` image.
 3.12
