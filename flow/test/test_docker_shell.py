@@ -157,6 +157,91 @@ class TestDockerShell(unittest.TestCase):
         )
         self.assertNotIn("run --rm", result.stdout)
 
+    def exec_docker_command(self, *args, **env):
+        result = self.docker_shell(*args, **env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        docker_cmd = shlex.split(result.stdout.splitlines()[-1])
+        self.assertIn(f"{self.host}:/work:Z", docker_cmd)
+        self.stderr = result.stderr
+        return docker_cmd
+
+    def run_container_script(self, *args):
+        """Exercise the emitted shell command locally with temporary setup paths."""
+        docker_cmd = self.exec_docker_command(*args)
+        shell = docker_cmd[docker_cmd.index("openroad/orfs:latest") + 1 :]
+        self.assertEqual(shell[:2], ["bash", "-c"])
+        setup = "mkdir /tmp/xdg-run; cd /OpenROAD-flow-scripts/flow;"
+        self.assertIn(setup, shell[2])
+        shell[2] = shell[2].replace(
+            setup,
+            f"mkdir {shlex.quote(os.path.join(self.tmp, 'xdg-run'))};"
+            f" cd {shlex.quote(self.host)};",
+            1,
+        )
+        return subprocess.run(
+            shell,
+            env=self.env,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_shell_syntax_still_works_by_default(self):
+        result = self.run_container_script("printf first && printf second")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "firstsecond")
+
+    def test_exec_preserves_literal_arguments(self):
+        result = self.run_container_script(
+            "--exec", "--", "printf", "[%s]", "two words", "$HOME", ";", ""
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "[two words][$HOME][;][]")
+
+    def test_exec_preserves_config_mapping(self):
+        self.add_file("host/designs/my design/config.mk")
+        command = self.exec_docker_command(
+            "--exec", "make", "DESIGN_CONFIG=designs/my design/config.mk"
+        )
+        self.assertEqual(
+            command[-4:],
+            [
+                "--",
+                "make",
+                "DESIGN_CONFIG=/work/designs/my design/config.mk",
+                "DESIGN_HOME=/work/designs",
+            ],
+        )
+
+    def test_exec_keeps_user_design_home(self):
+        self.add_file("host/designs/my design/config.mk")
+        command = self.exec_docker_command(
+            "--exec",
+            "make",
+            "DESIGN_HOME=/work/my designs",
+            "DESIGN_CONFIG=designs/my design/config.mk",
+        )
+        self.assertEqual(
+            command[-4:],
+            [
+                "--",
+                "make",
+                "DESIGN_HOME=/work/my designs",
+                "DESIGN_CONFIG=/work/designs/my design/config.mk",
+            ],
+        )
+
+    def test_exec_without_command_launches_bash(self):
+        command = self.exec_docker_command("--exec")
+        self.assertEqual(command[-2:], ["--", "bash"])
+
+    def test_exec_explicit_shell_and_exit_status(self):
+        result = self.run_container_script(
+            "--exec", "bash", "-c", "printf first && printf second; exit 19"
+        )
+        self.assertEqual(result.returncode, 19, result.stderr)
+        self.assertEqual(result.stdout, "firstsecond")
+
 
 if __name__ == "__main__":
     unittest.main()

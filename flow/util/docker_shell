@@ -11,6 +11,7 @@ set -ex
 #   -p, --port SPEC   Forward a port, e.g. --port 8265:8265 (repeatable)
 #   --pids-limit N    Container PID limit: -1 = unlimited (default: -1)
 #   --dry-run         Print the commands (xauth setup + docker run) without executing them
+#   --exec            Pass command and arguments literally (default command: bash)
 #   -h|--help         Show this help and exit
 
 #
@@ -39,6 +40,7 @@ DRY_RUN=false
 PORTS=()
 IMAGE=""
 CMD_ARGS=()
+LITERAL_ARGS=false
 
 usage() {
     sed -n '3,/^$/s/^# \{0,1\}//p' "$0"
@@ -53,6 +55,7 @@ while [[ $# -gt 0 ]]; do
         --pids-limit) PIDS_LIMIT="$2"; shift 2 ;;
         --dry-run)    DRY_RUN=true; shift ;;
         -h|--help)    usage ;;
+        --exec)       LITERAL_ARGS=true; shift ;;
         --)           shift; CMD_ARGS=("$@"); break ;;
         -*)           echo "Unknown option: $1" >&2; exit 1 ;;
         *)            CMD_ARGS=("$@"); break ;;
@@ -182,8 +185,17 @@ DOCKER_CMD=(
     --network host
     "${PORT_ARGS[@]}"
     "$IMAGE"
-    bash -c "set -ex; mkdir /tmp/xdg-run; cd ${FLOW_DIR}; ${ENV_SH_CMD}$CMD_STR"
 )
+
+if $LITERAL_ARGS; then
+    [[ ${#MAPPED_ARGS[@]} -gt 0 ]] || MAPPED_ARGS=(bash)
+    DOCKER_CMD+=(
+        bash -c "set -ex; mkdir /tmp/xdg-run; cd ${FLOW_DIR}; ${ENV_SH_CMD}exec -- \"\$@\"" --
+        "${MAPPED_ARGS[@]}"
+    )
+else
+    DOCKER_CMD+=(bash -c "set -ex; mkdir /tmp/xdg-run; cd ${FLOW_DIR}; ${ENV_SH_CMD}$CMD_STR")
+fi
 
 if $DRY_RUN; then
     echo "# Run both lines; the first creates $XAUTH for X forwarding"

@@ -93,3 +93,29 @@ From an ORFS `flow` directory, a built-in design such as `./designs/nangate45/gc
 The run then reads the config and the `$(DESIGN_HOME)` files from the host, and the platform files from the image.
 A path in the config that is relative to the flow directory, such as `./designs/src/...`, still points into the image.
 
+Pass command arguments literally
+--------------------------------
+
+By default, `docker_shell` interprets its command as a shell command in the
+container. This behavior supports existing invocations such as:
+
+```
+util/docker_shell 'make clean_all && make'
+```
+
+Use the opt-in `--exec` flag to preserve command argument boundaries instead,
+including spaces and shell metacharacters:
+
+```
+util/docker_shell --exec -- printf '[%s]' 'two words' '$HOME'
+```
+
+This prints `[two words][$HOME]` without expanding `$HOME` in the container.
+Normal host-shell quoting still applies. The working directory, environment
+setup and `DESIGN_CONFIG` path mapping are unchanged. If no command is
+specified with `--exec`, the launcher starts Bash. To use shell syntax with
+literal argument forwarding, invoke Bash explicitly:
+
+```
+util/docker_shell --exec bash -c 'make clean_all && make'
+```
