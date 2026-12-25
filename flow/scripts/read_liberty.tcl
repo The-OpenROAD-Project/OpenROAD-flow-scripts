@@ -20,9 +20,10 @@ if { $::env(CORNERS) ne "" } {
   unset corner
 } else {
   ## no corner
-  foreach libFile $::env(LIB_FILES) {
-    log_cmd read_liberty [lib_file_to_read $libFile]
-  }
+  # One read_liberty for all of them parses their binary libraries at once.
+  log_cmd read_liberty {*}[lmap libFile $::env(LIB_FILES) {
+    lib_file_to_read $libFile
+  }]
 }
 
 # AUTO_MEMORIES: liberty views generated pre-synthesis by
