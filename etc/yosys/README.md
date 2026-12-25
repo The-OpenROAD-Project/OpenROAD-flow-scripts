@@ -35,8 +35,10 @@ The install can be moved or copied.
 ## Carried patches
 
 `patches/` holds the patches ORFS applies on top of the registry's
-Yosys, abc, and `sv-elab`, one file per patch.
-A `NNNN-abc-*.patch` or `NNNN-sv-elab-*.patch` file applies to abc or `sv-elab`.
+Yosys and abc, one file per patch.
+A `NNNN-abc-*.patch` file applies to abc (and is rewritten to `abc/` by
+`flake.nix`), while a `NNNN-bazel-*.patch` file applies only to the
+registry's Bazel build of Yosys and is skipped by `flake.nix`.
 Each says what it fixes and when it can be deleted.
 
 | Patch | Retires when |
@@ -44,7 +46,7 @@ Each says what it fixes and when it can be deleted.
 | `0001-tcl-library-in-share.patch`: `Tcl_Init()` finds Tcl's script library in `share/yosys/tcl` | The registry's Yosys ships Tcl's script library |
 | `0002-bazel-verific-option.patch`: `--@yosys//:enable_verific` and `--@yosys//:verific_library`, for `--config=verific` | The registry's Yosys has the same options |
 | `0003-bazel-proc-self-dirname-path-lookup.patch`: search `PATH` in `proc_self_dirname()` when `argv[0]` has no slash | The registry's `self_dirname_from_argv0.patch` searches `PATH` |
-| `0004-sv-elab-archive-checksums.patch`: pin SHA-256 `integrity` hashes for `sv-elab` 2026-07-07's `tomlplusplus` and `slang` archives | `sv-elab` is bumped to `2026-11-09` or newer (uses checksummed BCR `sv-lang` and `tomlplusplus`) |
+| `0004-abc-reverse-levels-exact.patch`: `src/` hunks of berkeley-abc/abc#630 as merged, applied to abc, reverse levels stay exact across `Aig_ObjReplace` | The registry's abc includes berkeley-abc/abc@564d3abc |
 
 `.bazelrc` also builds abc with `ABC_NO_HISTORY`, as Yosys's own build
 does, so that `yosys-abc` writes no `abc.history` into the working
