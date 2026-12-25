@@ -19,7 +19,7 @@ for flag in \
     "-save-deps-prefixes=/etc/openroad_deps_prefixes.txt" \
     "-bazel" \
     "-threads=4" \
-    "-yosys-ver=v0.68"
+    "-yosys-ver=v0.72"
 do
     out="$(bash "${REPO_ROOT}/etc/DependencyInstaller.sh" "${flag}" -h 2>&1)"
     if ! grep -Fq "WARNING: ${flag} has no effect" <<<"${out}"; then

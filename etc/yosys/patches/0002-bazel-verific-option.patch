@@ -6,7 +6,7 @@ This patch adds `--@yosys//:enable_verific`, off by default like every
 build with no Verific, and `--@yosys//:verific_library=<label>`, the
 library with Verific's headers, its libraries and the
 VERIFIC_*_SUPPORT defines of the components it has. With both set, the
-build links the Verific library into frontend_verific and defines
+build compiles the frontend's remaining sources and defines
 YOSYS_ENABLE_VERIFIC everywhere, as Yosys's CMake build does when
 YOSYS_VERIFIC_DIR is set.
 
@@ -61,7 +61,37 @@ diff --git a/BUILD.bazel b/BUILD.bazel
  # Everything depends on this through :kernel or :hdrs, so the toggles reach
  # every source and every out-of-tree plugin as defines.
  cc_library(
-@@ -532,7 +553,10 @@
+@@ -529,22 +550,37 @@
+ # Frontend libraries
+ cc_library(
+     name = "frontend_verific",
+-    # As upstream without Verific: verific_clocking.cc, verific_extnets.cc,
+-    # verific_importer.cc and verificsva.cc only build with it.
++    # As upstream: verific_clocking.cc, verific_command.cc,
++    # verific_extnets.cc, verific_importer.cc and verificsva.cc only build
++    # with Verific.
+     srcs = [
+         "frontends/verific/read.cc",
+         "frontends/verific/verific.cc",
+         "frontends/verific/verific_pass.cc",
+-    ],
++    ] + select({
++        ":verific_enabled": [
++            "frontends/verific/verific_clocking.cc",
++            "frontends/verific/verific_clocking.h",
++            "frontends/verific/verific_command.cc",
++            "frontends/verific/verific_extnets.cc",
++            "frontends/verific/verific_importer.cc",
++            "frontends/verific/verific_importer.h",
++            "frontends/verific/verificsva.cc",
++        ],
++        "//conditions:default": [],
++    }),
+     hdrs = [
+         "frontends/verific/verific.h",
+         "frontends/verific/verific_command.h",
+     ],
+     conlyopts = COMMON_COPTS,
      cxxopts = COMMON_CXXOPTS,
      local_defines = COMMON_DEFINES,
      visibility = ["//visibility:public"],
@@ -70,6 +100,6 @@ diff --git a/BUILD.bazel b/BUILD.bazel
 +        ":verific_enabled": [":verific_library"],
 +        "//conditions:default": [],
 +    }),
-     # The `read` command lives in verific.cc outside the YOSYS_ENABLE_VERIFIC
+     # The `read` command lives in read.cc outside the YOSYS_ENABLE_VERIFIC
      # guards. Nothing references the object, so without this the linker drops
      # it and both `read` and the top-level `-D` flag are gone.

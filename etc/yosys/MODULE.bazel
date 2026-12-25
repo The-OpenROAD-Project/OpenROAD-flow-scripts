@@ -7,14 +7,14 @@ and its slang plugin into tools/install/yosys. See README.md.
 module(name = "orfs-yosys")
 
 # To bump Yosys, update yosys, abc, and sv-elab together (see README.md).
-bazel_dep(name = "yosys", version = "0.68.bcr.6")
+bazel_dep(name = "yosys", version = "0.72")
 
 # Direct dep so .bazelrc can pass --@abc//:use_readline=false.
-bazel_dep(name = "abc", version = "0.68-yosyshq.bcr.1")
+bazel_dep(name = "abc", version = "0.72-yosyshq")
 
 # The slang plugin: sv-elab, the SystemVerilog frontend behind read_slang.
-# Closest BCR release to Yosys 0.68's bundled sv-elab (3dddccd4).
-bazel_dep(name = "sv-elab", version = "2026-07-07")
+# Matches Yosys 0.72's bundled sv-elab (2cfcfbe3).
+bazel_dep(name = "sv-elab", version = "2026-11-09")
 bazel_dep(name = "rules_shell", version = "0.8.0")
 
 single_version_override(
@@ -27,11 +27,12 @@ single_version_override(
     ],
 )
 
+# flake.nix selects patches for abc/ by matching "-abc-" in the filename.
 single_version_override(
-    module_name = "sv-elab",
+    module_name = "abc",
     patch_strip = 1,
     patches = [
-        "//patches:0004-sv-elab-archive-checksums.patch",
+        "//patches:0004-abc-reverse-levels-exact.patch",
     ],
 )
 
