@@ -156,7 +156,7 @@ See the `FLOW_VARIANT` entry in [Flow Variables](FlowVariables.md).
 | `make clean_place` | `3_*place*.odb`, `3_*place*.sdc`, `3_*.def`, and `3_*.v` in results, plus `3_*` in reports and logs. |
 | `make clean_cts` | `4_*cts*.odb`, `4_*cts*.sdc`, `4_*.v`, and `4_*.def` in results, plus `4_*` in reports and logs. |
 | `make clean_route` | `route.guide`, `output_guide.mod`, `updated_clks.sdc`, `5_*.odb`, `5_*.sdc`, `5_*.def`, and `5_*.v` in results, plus `5_*` in reports and logs. |
-| `make clean_finish` | `6_*.gds`, `6_*.oas`, `6_*.odb`, `6_*.v`, `6_*.def`, `6_*.sdc`, and `6_*.spef` in results, `6_*.rpt` in reports, and `6_*` in logs. |
+| `make clean_finish` | `6_*.gds`, `6_*.oas`, `6_*.odb`, `6_*.v`, `6_*.def`, `6_*.sdc`, `6_*.spef`, and `tightened_clks.sdc` in results, `6_*.rpt` and `clock_tightening.json` in reports, and `6_*` in logs. |
 | `make clean_abstract` | `<DESIGN_NAME>.lib` and `<DESIGN_NAME>.lef` in the run's results directory. |
 | `make clean_all` | Everything selected by `clean_synth`, `clean_floorplan`, `clean_place`, `clean_cts`, `clean_route`, `clean_finish`, `clean_metadata`, and `clean_abstract`, plus `write_binary_libs*.log` in logs and the run's objects directory. |
 | `make nuke` | The `results`, `logs`, `reports`, and `objects` directories in `WORK_HOME`, the files selected by `clean_issues`, and `OBJECTS_DIR/copyright.txt`. |
