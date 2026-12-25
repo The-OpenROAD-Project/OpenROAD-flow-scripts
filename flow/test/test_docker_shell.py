@@ -31,7 +31,10 @@ class TestDockerShell(unittest.TestCase):
         os.makedirs(bin_dir)
         docker = os.path.join(bin_dir, "docker")
         with open(docker, "w") as f:
-            f.write('#!/bin/sh\necho "Docker version 27.0.0, build fake"\n')
+            f.write(
+                "#!/bin/sh\n"
+                'echo "${FAKE_CONTAINER_VERSION:-Docker version 27.0.0, build fake}"\n'
+            )
         os.chmod(docker, 0o755)
         self.env = dict(os.environ, PATH=bin_dir + os.pathsep + os.environ["PATH"])
         self.env.pop("OR_IMAGE", None)
@@ -59,6 +62,68 @@ class TestDockerShell(unittest.TestCase):
         self.assertIn(f"{self.host}:/work:Z", docker_cmd)
         self.stderr = result.stderr
         return docker_cmd[-1]
+
+    def container_command(self, *args, **env):
+        result = self.docker_shell(*args, **env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return shlex.split(result.stdout.splitlines()[-1])
+
+    def test_no_default_cpu_or_memory_limits(self):
+        for version in ("Docker version 27.0.0", "podman version 5.0.0"):
+            with self.subTest(version=version):
+                cmd = self.container_command("make", FAKE_CONTAINER_VERSION=version)
+                self.assertNotIn("--cpus", cmd)
+                self.assertNotIn("--memory", cmd)
+                self.assertEqual(cmd[cmd.index("--pids-limit") + 1], "-1")
+                self.assertEqual(cmd[cmd.index("--network") + 1], "host")
+
+    def test_explicit_cpu_and_memory_limits(self):
+        for version in ("Docker version 27.0.0", "podman version 5.0.0"):
+            with self.subTest(version=version):
+                cmd = self.container_command(
+                    "--cpus",
+                    "2.5",
+                    "--memory",
+                    "4g",
+                    "--pids-limit",
+                    "512",
+                    "make",
+                    FAKE_CONTAINER_VERSION=version,
+                )
+                self.assertEqual(cmd[cmd.index("--cpus") + 1], "2.5")
+                self.assertEqual(cmd[cmd.index("--memory") + 1], "4g")
+                self.assertEqual(cmd[cmd.index("--pids-limit") + 1], "512")
+                self.assertTrue(cmd[-1].endswith("make"))
+
+    def test_limits_individually(self):
+        for option, value, absent in (
+            ("--cpus", "3", "--memory"),
+            ("--memory", "8g", "--cpus"),
+        ):
+            with self.subTest(option=option):
+                cmd = self.container_command(option, value, "make")
+                self.assertEqual(cmd[cmd.index(option) + 1], value)
+                self.assertNotIn(absent, cmd)
+
+    def test_resource_limits_require_values(self):
+        for option in ("--cpus", "--memory"):
+            for args in ((option,), (option, ""), (option, "--dry-run")):
+                with self.subTest(args=args):
+                    result = self.docker_shell(*args)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(
+                        f"Error: {option} requires an argument", result.stderr
+                    )
+                    self.assertNotIn("run --rm", result.stdout)
+
+    def test_legacy_shell_and_user_modes_preserved(self):
+        cmd = self.container_command("make clean_all && make")
+        self.assertTrue(cmd[-1].endswith("make clean_all && make"))
+        self.assertIn("DISPLAY=:0", self.container_command("make", DISPLAY=":0"))
+        # The --user entrypoint must retain the capabilities needed to create a user.
+        cmd = self.container_command("--user", "make")
+        self.assertIn("--entrypoint=entrypoint.sh", cmd)
+        self.assertNotIn("--cap-drop=ALL", cmd)
 
     def test_relative_design_config_maps_to_work(self):
         self.add_file("host/designs/sky130hd/counter/config.mk")
