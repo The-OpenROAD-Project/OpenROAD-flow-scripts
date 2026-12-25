@@ -102,6 +102,7 @@ FROM orfs-base AS orfs-openroad-builder
 
 COPY --link --from=tools /OpenROAD-flow-scripts/tools/install tools/install
 COPY --link tools/OpenROAD tools/OpenROAD
+COPY --link etc/openroad etc/openroad
 ARG numThreads=$(nproc)
 # The OpenROAD version, e.g. 26Q4-1798-g6932b6296c. Without git metadata,
 # OpenROAD reports "unknown" unless this is set.

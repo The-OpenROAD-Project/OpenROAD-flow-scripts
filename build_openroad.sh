@@ -366,9 +366,36 @@ __docker_build()
         trap - EXIT INT TERM
 }
 
+# Apply the patches carried in etc/openroad/patches to tools/OpenROAD, in
+# name order; see etc/openroad/README.md. A patch that is already applied,
+# by an earlier run or because tools/OpenROAD's commit contains it, is
+# skipped. One that neither applies nor is applied stops the build and
+# names the patch. The patches are applied from the ORFS root because in
+# the Docker builder tools/OpenROAD has no git metadata of its own.
+__apply_openroad_patches()
+{
+        local patch
+        for patch in etc/openroad/patches/*.patch; do
+                if [ ! -e "${patch}" ]; then
+                        # No patches carried: the glob matched nothing.
+                        return
+                fi
+                if git apply --check --reverse --directory=tools/OpenROAD "${patch}" 2> /dev/null; then
+                        echo "[INFO FLW-0040] ${patch} is already applied to tools/OpenROAD."
+                        continue
+                fi
+                if ! git apply --directory=tools/OpenROAD "${patch}"; then
+                        echo "[ERROR FLW-0041] ${patch} does not apply to tools/OpenROAD; see etc/openroad/README.md." >&2
+                        exit 1
+                fi
+                echo "[INFO FLW-0042] Applied ${patch} to tools/OpenROAD."
+        done
+}
+
 __local_build()
 {
         if [ -z "${SKIP_OPENROAD+x}" ]; then
+                __apply_openroad_patches
                 echo "[INFO FLW-0018] Compiling OpenROAD."
                 ${NICE} ./tools/OpenROAD/etc/Build.sh ${OPENROAD_APP_ARGS[@]+"${OPENROAD_APP_ARGS[@]}"}
         fi
