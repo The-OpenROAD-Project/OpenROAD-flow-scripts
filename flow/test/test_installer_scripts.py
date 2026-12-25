@@ -373,6 +373,114 @@ class TestInstallerScripts(unittest.TestCase):
             self.assertEqual(wt_res.returncode, 2)
             self.assertIn("worktree", wt_res.stderr)
 
+    def test_local_runner_passes_optional_user_bazelrc(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            clone = root / "clone"
+            (clone / "test" / "installer").mkdir(parents=True)
+            (clone / ".git").mkdir()
+            shutil.copy2(LOCAL_SCRIPT, clone / "test" / "installer" / "local.sh")
+
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            log_file = root / "docker.log"
+            stdin_file = root / "docker.stdin"
+            fake_docker = bin_dir / "docker"
+            fake_docker.write_text(
+                "#!/bin/sh\n"
+                f'printf "%s\\0" "$@" > "{log_file}"\n'
+                f'cat > "{stdin_file}"\n'
+            )
+            fake_docker.chmod(0o755)
+
+            base_env = dict(
+                os.environ,
+                PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+            )
+            base_env.pop("INSTALLER_USER_BAZELRC", None)
+
+            def run_local(rc_value=None, **extra_env):
+                log_file.unlink(missing_ok=True)
+                env = {**base_env, "CDPATH": ".", **extra_env}
+                if rc_value is not None:
+                    env["INSTALLER_USER_BAZELRC"] = rc_value
+                return subprocess.run(
+                    ["bash", "clone/test/installer/local.sh", "ubuntu:24.04", "4"],
+                    cwd=root,
+                    env=env,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+
+            res = run_local()
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            plain_args = log_file.read_text().split("\0")
+            image = plain_args.index("ubuntu:24.04")
+            self.assertIn(f"{clone}:/src:ro", plain_args)
+            self.assertNotIn("--interactive", plain_args)
+            script = plain_args[-2]
+            self.assertLess(
+                script.index("cat >/etc/orfs-installer.bazelrc"),
+                script.index("apt-get update"),
+            )
+            self.assertIn(
+                "install -o orfs -g orfs -m 0600 /etc/orfs-installer.bazelrc /home/orfs/.bazelrc",
+                script,
+            )
+
+            (root / "elsewhere" / "inner").mkdir(parents=True)
+            (root / "link").symlink_to(root / "elsewhere" / "inner")
+            (root / "rc").write_text("common --color=yes\n")
+            names = (
+                "cfg dir/installer.bazelrc",
+                "elsewhere/rc",
+                "a,ro",
+                'a"b',
+                "a\nb",
+                "a\rb",
+                "a\n",
+                "dir\n/rc",
+                "-rc",
+            )
+            for index, name in enumerate(names):
+                path = root / name
+                path.parent.mkdir(exist_ok=True)
+                path.write_text(f"common --test_env=CASE={index}\n")
+
+            for rc_value in (*names, str(root / names[0]), "link/../rc"):
+                with self.subTest(rc_value=rc_value):
+                    res = run_local(rc_value)
+                    self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+                    self.assertEqual(
+                        stdin_file.read_text(), (root / rc_value).read_text()
+                    )
+                    # The arguments must not depend on the path of the file.
+                    self.assertEqual(
+                        log_file.read_text().split("\0"),
+                        plain_args[:image]
+                        + ["--interactive", "-e", "HAS_INSTALLER_USER_BAZELRC=1"]
+                        + plain_args[image:],
+                    )
+
+            for rc_value in ("missing.bazelrc", str(root)):
+                with self.subTest(rc_value=rc_value):
+                    res = run_local(rc_value)
+                    self.assertEqual(res.returncode, 2)
+                    self.assertIn("must be a readable file", res.stderr)
+                    self.assertFalse(log_file.exists())
+
+            # The file opens, but reading it fails.
+            broken_dir = root / "broken-bin"
+            broken_dir.mkdir()
+            (broken_dir / "cat").write_text("#!/bin/sh\nexit 1\n")
+            (broken_dir / "cat").chmod(0o755)
+            res = run_local("rc", PATH=f"{broken_dir}{os.pathsep}{base_env['PATH']}")
+            self.assertEqual(res.returncode, 2)
+            self.assertIn("must be a readable file", res.stderr)
+            self.assertFalse(log_file.exists())
+
     def test_build_openroad_darwin_and_cmake_rejection(self):
         script = REPO_ROOT / "test" / "installer" / "test-build-openroad-darwin.sh"
         res = subprocess.run(
