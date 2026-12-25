@@ -1,7 +1,7 @@
 utl::set_metrics_stage "detailedplace__{}"
 source $::env(SCRIPTS_DIR)/load.tcl
 erase_non_stage_variables place
-load_design 3_4_place_resized.odb
+load_design 3_4_place_resized.odb -liberty $::env(LIBERTY_VIEW)
 source_step_tcl PRE DETAIL_PLACE
 
 proc do_dpl { } {
