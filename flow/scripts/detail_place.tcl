@@ -22,7 +22,7 @@ proc do_dpl { } {
 
   utl::info FLW 12 "Placement violations [check_placement -placeable -verbose]."
 
-  log_cmd estimate_parasitics
+  estimate_parasitics_for_report
 }
 
 do_dpl

@@ -54,7 +54,13 @@ if { [final_extracts_parasitics] } {
   }
 } else {
   puts "OpenRCX is not enabled for this platform or detailed route was skipped."
-  log_cmd estimate_parasitics
+  # write_endpoint_slack reads timing even when SKIP_REPORT_METRICS is set.
+  # save_images.tcl reads timing too, and is skipped with it.
+  if { $::env(REPORT_ENDPOINT_SLACK) } {
+    log_cmd estimate_parasitics
+  } else {
+    estimate_parasitics_for_report
+  }
 }
 write_endpoint_slack 6_final 0
 
@@ -64,7 +70,8 @@ report_metrics 6 "finish"
 
 source_step_tcl POST FINAL_REPORT
 
-# Save a final image if openroad is compiled with the gui
-if { [ord::openroad_gui_compiled] } {
+# Save final images if openroad is compiled with the gui. Images are reports,
+# made on demand like the metrics when SKIP_REPORT_METRICS is set.
+if { !$::env(SKIP_REPORT_METRICS) && [ord::openroad_gui_compiled] } {
   gui::show "source $::env(SCRIPTS_DIR)/save_images.tcl" false
 }

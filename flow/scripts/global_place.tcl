@@ -77,12 +77,12 @@ if { $place_ios } {
   log_cmd reset_placer_config
 }
 
-log_cmd estimate_parasitics
-
 if { $::env(CLUSTER_FLOPS) } {
-  log_cmd cluster_flops {*}$::env(CLUSTER_FLOPS_ARGS)
+  # cluster_flops reads timing, so this estimate is never skipped
   log_cmd estimate_parasitics
+  log_cmd cluster_flops {*}$::env(CLUSTER_FLOPS_ARGS)
 }
+estimate_parasitics_for_report
 
 report_metrics 3 "global place" false false
 
