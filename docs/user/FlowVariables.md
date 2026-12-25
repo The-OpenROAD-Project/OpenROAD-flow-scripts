@@ -94,6 +94,7 @@ configuration file.
 | <a name="ABC_DRIVER_CELL"></a>ABC_DRIVER_CELL| Default driver cell used during ABC synthesis.| |
 | <a name="ABC_LOAD_IN_FF"></a>ABC_LOAD_IN_FF| During synthesis set_load value used.| |
 | <a name="ABC_SCRIPT"></a>ABC_SCRIPT| Replaces the ABC script synthesis runs, so that a design can vendor and change it. Ignored when SYNTH_WRAPPED_OPERATORS or SWAP_ARITH_OPERATORS is set: abc_new then maps each arithmetic operator with its own script.| |
+| <a name="ABSTRACT_BINARY_LIBERTY"></a>ABSTRACT_BINARY_LIBERTY| Write the abstract's timing model as binary liberty, `<DESIGN_NAME>_<corner>.blib`, in place of the Liberty text `<DESIGN_NAME>_<corner>.lib`. write_timing_model encodes the model as it is written, so the text is never written or held, which saves time and disk for a macro with many pins. The OpenROAD stages of a parent read the .blib in ADDITIONAL_LIBS; yosys does not, so a parent that synthesizes against the abstract, such as one built with BLOCKS, needs the text (write_liberty_text in.blib out.lib).| 0|
 | <a name="ABSTRACT_LEF_ARGS"></a>ABSTRACT_LEF_ARGS| Replaces the arguments write_abstract_lef writes the abstract LEF with. The default covers every layer the design has shapes on with one obstruction; `-bloat_factor 0` writes the shapes themselves as obstructions, for a macro whose neighbours abut it or route over its free tracks.| -bloat_occupied_layers|
 | <a name="ABSTRACT_SOURCE"></a>ABSTRACT_SOURCE| Which .odb file to use to create abstract| 6_final|
 | <a name="ADDER_MAP_FILE"></a>ADDER_MAP_FILE| Optional mapping file supplied to Yosys to map adders| |
@@ -733,6 +734,7 @@ configuration file.
 
 ## generate_abstract variables
 
+- [ABSTRACT_BINARY_LIBERTY](#ABSTRACT_BINARY_LIBERTY)
 - [ABSTRACT_LEF_ARGS](#ABSTRACT_LEF_ARGS)
 - [ABSTRACT_SOURCE](#ABSTRACT_SOURCE)
 - [SKIP_DETAILED_ROUTE](#SKIP_DETAILED_ROUTE)
