@@ -9,6 +9,7 @@ set -ex
 #   -i, --image IMAGE Docker image (overrides $OR_IMAGE and default)
 #   --user            Map host UID/GID into the container via entrypoint.sh
 #   -p, --port SPEC   Forward a port, e.g. --port 8265:8265 (repeatable)
+#   --network-none    Use container networking mode none instead of host
 #   --pids-limit N    Container PID limit: -1 = unlimited (default: -1)
 #   --dry-run         Print the commands (xauth setup + docker run) without executing them
 #   -h|--help         Show this help and exit
@@ -37,6 +38,7 @@ FLOW_DIR="/OpenROAD-flow-scripts/flow"
 USE_USER=false
 DRY_RUN=false
 PORTS=()
+NETWORK_MODE=host
 IMAGE=""
 CMD_ARGS=()
 
@@ -49,6 +51,7 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         -i|--image)   IMAGE="$2"; shift 2 ;;
         --user)       USE_USER=true; shift ;;
+        --network-none) NETWORK_MODE=none; shift ;;
         -p|--port)    PORTS+=("$2"); shift 2 ;;
         --pids-limit) PIDS_LIMIT="$2"; shift 2 ;;
         --dry-run)    DRY_RUN=true; shift ;;
@@ -64,6 +67,11 @@ IMAGE="${IMAGE:-${OR_IMAGE:-$DEFAULT_IMAGE}}"
 
 if ! [[ "$PIDS_LIMIT" =~ ^-?[0-9]+$ ]] || [ "$PIDS_LIMIT" -lt -1 ] || [ "$PIDS_LIMIT" -eq 0 ]; then
     echo "Invalid PID limit: $PIDS_LIMIT (expected -1 for unlimited, or a positive integer)" >&2
+    exit 1
+fi
+
+if [[ "$NETWORK_MODE" == none && ${#PORTS[@]} -gt 0 ]]; then
+    echo "Cannot combine --network-none with --port (or -p)." >&2
     exit 1
 fi
 
@@ -179,7 +187,7 @@ DOCKER_CMD=(
     -e "OPENROAD_EXE=$OPENROAD_EXE"
     "${KLAYOUT_ENV[@]}"
     -v "$WORKSPACE:/work:Z"
-    --network host
+    --network "$NETWORK_MODE"
     "${PORT_ARGS[@]}"
     "$IMAGE"
     bash -c "set -ex; mkdir /tmp/xdg-run; cd ${FLOW_DIR}; ${ENV_SH_CMD}$CMD_STR"
