@@ -4,12 +4,13 @@ in the image's flow directory. A relative DESIGN_CONFIG that exists on the
 host is mapped to its /work path, so make reads the host design and not a
 copy in the image.
 
-The tests run docker_shell with --dry-run and a fake docker command, so no
-container runs. They read the command that docker_shell prints.
+The tests use a fake docker command, so no container runs. They read the
+command that docker_shell prints or the arguments received by fake docker.
 """
 
 import os
 import shlex
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -41,9 +42,12 @@ class TestDockerShell(unittest.TestCase):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         open(path, "w").close()
 
-    def docker_shell(self, *args, **env):
+    def docker_shell(self, *args, dry_run=True, **env):
+        command = [DOCKER_SHELL]
+        if dry_run:
+            command.append("--dry-run")
         return subprocess.run(
-            [DOCKER_SHELL, "--dry-run", *args],
+            command + list(args),
             cwd=self.host,
             env=dict(self.env, **env),
             stdin=subprocess.DEVNULL,
@@ -93,6 +97,78 @@ class TestDockerShell(unittest.TestCase):
             ),
             script,
         )
+
+    def setup_fake_container(self):
+        self.bin_dir = os.path.join(self.tmp, "bin")
+        docker = os.path.join(self.bin_dir, "docker")
+        with open(docker, "w") as f:
+            f.write(
+                "#!/bin/sh\n"
+                'if [ "$1" = --version ]; then\n'
+                '    echo "${FAKE_DOCKER_VERSION:-Docker version 27.0.0, build fake}"\n'
+                "else\n"
+                '    printf "%s\\n" "$@"\n'
+                "fi\n"
+            )
+        os.symlink(docker, os.path.join(self.bin_dir, "podman"))
+
+    def test_no_x11_removes_only_x11_arguments(self):
+        self.setup_fake_container()
+        for version in ("Docker version 27.0.0", "podman version 5.0.0"):
+            with self.subTest(engine=version):
+                env = {"DISPLAY": "localhost:10.0", "FAKE_DOCKER_VERSION": version}
+                gui = self.docker_shell("--port", "8265:8265", "make", **env)
+                headless = self.docker_shell(
+                    "--no-x11", "--port", "8265:8265", "make", **env
+                )
+                self.assertEqual(gui.returncode, 0, gui.stderr)
+                self.assertEqual(headless.returncode, 0, headless.stderr)
+                gui_lines = gui.stdout.splitlines()
+                headless_lines = headless.stdout.splitlines()
+                self.assertEqual(len(gui_lines), 3)
+                self.assertIn("xauth nlist 'localhost:10.0'", gui_lines[1])
+                self.assertEqual(len(headless_lines), 1)
+                gui_args = shlex.split(gui_lines[-1])
+
+                # All other arguments, including XDG_RUNTIME_DIR, the user
+                # mapping, port forwarding and the command, stay unchanged.
+                for option, value in (
+                    ("-e", "LIBGL_ALWAYS_SOFTWARE=1"),
+                    ("-e", "QT_X11_NO_MITSHM=1"),
+                    ("-e", "DISPLAY=localhost:10.0"),
+                    ("-e", "QT_XKB_CONFIG_ROOT=/usr/share/X11/xkb"),
+                    ("-v", "/tmp/.X11-unix:/tmp/.X11-unix"),
+                    ("-v", "/tmp/.docker.xauth.dry-run:/tmp/.docker.xauth.dry-run"),
+                    ("-e", "XAUTHORITY=/tmp/.docker.xauth.dry-run"),
+                ):
+                    index = gui_args.index(value)
+                    self.assertEqual(gui_args[index - 1], option)
+                    del gui_args[index - 1 : index + 1]
+                self.assertEqual(shlex.split(headless_lines[0]), gui_args)
+                if version.startswith("podman"):
+                    self.assertIn("--privileged", gui_args)
+                    self.assertIn("--userns=keep-id", gui_args)
+
+    def test_no_x11_launches_without_xauth(self):
+        self.setup_fake_container()
+        # Give the launcher a minimal PATH with no xauth (even if the CI
+        # host has it installed). All other commands are available.
+        for command in ("bash", "mktemp", "sed", "rm", "id"):
+            os.symlink(shutil.which(command), os.path.join(self.bin_dir, command))
+        for version in ("Docker version 27.0.0", "podman version 5.0.0"):
+            with self.subTest(engine=version):
+                env = {"PATH": self.bin_dir, "FAKE_DOCKER_VERSION": version}
+                default = self.docker_shell("make", dry_run=False, **env)
+                self.assertNotEqual(default.returncode, 0)
+                self.assertIn("xauth:", default.stderr)
+                self.assertEqual(default.stdout, "")
+                result = self.docker_shell("--no-x11", "make", dry_run=False, **env)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                dry_run = self.docker_shell("--no-x11", "make", **env)
+                self.assertEqual(dry_run.returncode, 0, dry_run.stderr)
+                self.assertEqual(
+                    result.stdout.splitlines(), shlex.split(dry_run.stdout)[1:]
+                )
 
     def test_config_outside_designs_gets_no_design_home(self):
         self.add_file("host/counter/config.mk")
