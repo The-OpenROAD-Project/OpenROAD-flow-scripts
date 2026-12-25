@@ -31,7 +31,7 @@ proc load_stage_input { design_file } {
   load_design_from $::env(INPUT_RESULTS_DIR) $design_file
 }
 
-proc load_design_from { dir design_file } {
+proc load_design_from { dir design_file { sdc_file "" } } {
   # Do not reload if design is already loaded
   set db [ord::get_db]
   if { [$db getChip] ne "NULL" && [[$db getChip] getBlock] ne "NULL" } {
@@ -62,7 +62,10 @@ proc load_design_from { dir design_file } {
     error "Unrecognized input file $design_file"
   }
 
-  log_cmd read_sdc $dir/[sdc_file_of $design_file]
+  if { $sdc_file eq "" } {
+    set sdc_file $dir/[sdc_file_of $design_file]
+  }
+  log_cmd read_sdc $sdc_file
 
   if { [file exists $::env(PLATFORM_DIR)/derate.tcl] } {
     log_cmd source $::env(PLATFORM_DIR)/derate.tcl

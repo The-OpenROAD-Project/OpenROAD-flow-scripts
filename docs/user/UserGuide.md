@@ -33,6 +33,7 @@ Choose the installation method that fits your environment:
 - [Tips on Building Large Designs](LargeDesigns.md): detect and handle inferred memories that expand to flip-flops during synthesis.
 - [3D Hybrid Bonding Yield Flow](ThreeDFlow.md): run the 3D hybrid bonding flow.
 - [Metrics](../contrib/Metrics.md): check QoR metrics against the CI dashboard baseline with `make metadata`.
+- [Automated Clock Tightening](ClockTightening.md): tighten a clock period from completed-run setup metrics with timing recheck.
 - [AutoTuner](InstructionsForAutoTuner.md): run automated hyperparameter search and sweeps.
 
 ## Additional references

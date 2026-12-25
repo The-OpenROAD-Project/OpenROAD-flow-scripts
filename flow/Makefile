@@ -856,8 +856,8 @@ endif
 
 .PHONY: clean_finish
 clean_finish:
-	rm -rf $(RESULTS_DIR)/6_*.gds $(RESULTS_DIR)/6_*.oas $(RESULTS_DIR)/6_*.odb $(RESULTS_DIR)/6_*.v $(RESULTS_DIR)/6_*.def $(RESULTS_DIR)/6_*.sdc $(RESULTS_DIR)/6_*.spef
-	rm -rf $(REPORTS_DIR)/6_*.rpt
+	rm -rf $(RESULTS_DIR)/6_*.gds $(RESULTS_DIR)/6_*.oas $(RESULTS_DIR)/6_*.odb $(RESULTS_DIR)/6_*.v $(RESULTS_DIR)/6_*.def $(RESULTS_DIR)/6_*.sdc $(RESULTS_DIR)/6_*.spef $(RESULTS_DIR)/tightened_clks.sdc
+	rm -rf $(REPORTS_DIR)/6_*.rpt $(REPORTS_DIR)/clock_tightening.json
 	rm -f  $(LOG_DIR)/6_*
 
 
