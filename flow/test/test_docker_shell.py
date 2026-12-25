@@ -79,6 +79,44 @@ class TestDockerShell(unittest.TestCase):
         )
         self.assertIn("docker_shell: using DESIGN_HOME=/work/designs", self.stderr)
 
+    def test_missing_option_arguments_fail_with_diagnostic(self):
+        for option in ("-i", "--image", "-p", "--port", "--pids-limit"):
+            with self.subTest(option=option):
+                result = self.docker_shell(option)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(f"Error: {option} requires an argument", result.stderr)
+                self.assertNotIn("docker --version", result.stderr)
+                self.assertEqual(result.stdout, "")
+
+    def test_value_options_still_forward_arguments(self):
+        for image_option in ("-i", "--image"):
+            for port_option in ("-p", "--port"):
+                with self.subTest(image_option=image_option, port_option=port_option):
+                    result = self.docker_shell(
+                        image_option,
+                        "openroad/orfs:test",
+                        port_option,
+                        "127.0.0.1:8265:8265",
+                        "--pids-limit",
+                        "-1",
+                        "make",
+                    )
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    docker_cmd = shlex.split(result.stdout.splitlines()[-1])
+                    self.assertIn("openroad/orfs:test", docker_cmd)
+                    self.assertEqual(
+                        docker_cmd[docker_cmd.index("-p") + 1], "127.0.0.1:8265:8265"
+                    )
+                    self.assertEqual(
+                        docker_cmd[docker_cmd.index("--pids-limit") + 1], "-1"
+                    )
+
+    def test_empty_image_value_preserves_environment_fallback(self):
+        result = self.docker_shell("--image", "", OR_IMAGE="openroad/orfs:test")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        docker_cmd = shlex.split(result.stdout.splitlines()[-1])
+        self.assertIn("openroad/orfs:test", docker_cmd)
+
     def test_user_design_home_is_kept(self):
         self.add_file("host/designs/sky130hd/counter/config.mk")
         script = self.container_script(
