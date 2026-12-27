@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests for ORFS installer helper scripts and DockerHelper overrides."""
 
+import base64
 import os
 import shutil
 import stat
@@ -284,9 +285,8 @@ class TestInstallerScripts(unittest.TestCase):
                 "#!/bin/sh\n" f'printf "%s\\n" "$@" > "{log_file}"\n'
             )
             fake_docker.chmod(0o755)
-            env = dict(
-                os.environ,
-                PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+            env = self._clean_installer_env(
+                bin_dir,
                 GIT_MIRRORS_DIR=str(mirrors),
                 LOCAL_INSTALLER_ADD_SYS_RESOURCE="1",
                 LOCAL_INSTALLER_CPUS="12",
@@ -373,6 +373,43 @@ class TestInstallerScripts(unittest.TestCase):
             self.assertEqual(wt_res.returncode, 2)
             self.assertIn("worktree", wt_res.stderr)
 
+    @staticmethod
+    def _clean_installer_env(bin_dir, **extra):
+        env = dict(
+            os.environ,
+            PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+            **extra,
+        )
+        for key in (
+            "INSTALLER_USER_BAZELRC",
+            "INSTALLER_BAZEL_CACHE_CA",
+            "INSTALLER_BAZEL_CACHE_AUTH",
+        ):
+            if key not in extra:
+                env.pop(key, None)
+        return env
+
+    @staticmethod
+    def _run_container_decoder(container_script, stdin_bytes, dest_root, env_flags):
+        start = container_script.index("# BEGIN_STDIN_DECODER")
+        end = container_script.index("# END_STDIN_DECODER")
+        decoder = container_script[start:end]
+        etc_dir = dest_root / "etc"
+        secrets_dir = dest_root / "run" / "secrets"
+        etc_dir.mkdir(parents=True, exist_ok=True)
+        secrets_dir.mkdir(parents=True, exist_ok=True)
+        decoder = decoder.replace(
+            "/etc/orfs-installer.bazelrc", str(etc_dir / "orfs-installer.bazelrc")
+        ).replace("/run/secrets", str(secrets_dir))
+        env = {**os.environ, **env_flags}
+        return subprocess.run(
+            ["bash", "-euo", "pipefail", "-c", decoder],
+            input=stdin_bytes,
+            env=env,
+            capture_output=True,
+            check=False,
+        )
+
     def test_local_runner_passes_optional_user_bazelrc(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
@@ -393,14 +430,11 @@ class TestInstallerScripts(unittest.TestCase):
             )
             fake_docker.chmod(0o755)
 
-            base_env = dict(
-                os.environ,
-                PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
-            )
-            base_env.pop("INSTALLER_USER_BAZELRC", None)
+            base_env = self._clean_installer_env(bin_dir)
 
             def run_local(rc_value=None, **extra_env):
                 log_file.unlink(missing_ok=True)
+                stdin_file.unlink(missing_ok=True)
                 env = {**base_env, "CDPATH": ".", **extra_env}
                 if rc_value is not None:
                     env["INSTALLER_USER_BAZELRC"] = rc_value
@@ -421,8 +455,16 @@ class TestInstallerScripts(unittest.TestCase):
             self.assertIn(f"{clone}:/src:ro", plain_args)
             self.assertNotIn("--interactive", plain_args)
             script = plain_args[-2]
+            syntax = subprocess.run(
+                ["bash", "-n"],
+                input=script,
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(syntax.returncode, 0, syntax.stderr)
             self.assertLess(
-                script.index("cat >/etc/orfs-installer.bazelrc"),
+                script.index("# END_STDIN_DECODER"),
                 script.index("apt-get update"),
             )
             self.assertIn(
@@ -449,18 +491,32 @@ class TestInstallerScripts(unittest.TestCase):
                 path.parent.mkdir(exist_ok=True)
                 path.write_text(f"common --test_env=CASE={index}\n")
 
-            for rc_value in (*names, str(root / names[0]), "link/../rc"):
+            for idx, rc_value in enumerate(
+                (*names, str(root / names[0]), "link/../rc")
+            ):
                 with self.subTest(rc_value=rc_value):
                     res = run_local(rc_value)
                     self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+                    # Execute the real container-side bash decoder against the bundle.
+                    decode_dir = root / f"decode-rc-{idx}"
+                    dec = self._run_container_decoder(
+                        script,
+                        stdin_file.read_bytes(),
+                        decode_dir,
+                        {"HAS_INSTALLER_USER_BAZELRC": "1"},
+                    )
                     self.assertEqual(
-                        stdin_file.read_text(), (root / rc_value).read_text()
+                        dec.returncode, 0, dec.stderr.decode("utf-8", "replace")
+                    )
+                    self.assertEqual(
+                        (decode_dir / "etc" / "orfs-installer.bazelrc").read_text(),
+                        (root / rc_value).read_text(),
                     )
                     # The arguments must not depend on the path of the file.
                     self.assertEqual(
                         log_file.read_text().split("\0"),
                         plain_args[:image]
-                        + ["--interactive", "-e", "HAS_INSTALLER_USER_BAZELRC=1"]
+                        + ["-e", "HAS_INSTALLER_USER_BAZELRC=1", "--interactive"]
                         + plain_args[image:],
                     )
 
@@ -479,6 +535,264 @@ class TestInstallerScripts(unittest.TestCase):
             res = run_local("rc", PATH=f"{broken_dir}{os.pathsep}{base_env['PATH']}")
             self.assertEqual(res.returncode, 2)
             self.assertIn("must be a readable file", res.stderr)
+            self.assertFalse(log_file.exists())
+
+    def test_local_runner_passes_optional_tls_ca_and_cache_auth_secrets(self):
+        cred_helper = REPO_ROOT / "docker" / "bazel-cache-cred-helper"
+        self.assertTrue(cred_helper.exists(), f"missing {cred_helper}")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            clone = root / "clone"
+            (clone / "test" / "installer").mkdir(parents=True)
+            (clone / "docker").mkdir(parents=True)
+            (clone / ".git").mkdir()
+            shutil.copy2(LOCAL_SCRIPT, clone / "test" / "installer" / "local.sh")
+            shutil.copy2(cred_helper, clone / "docker" / "bazel-cache-cred-helper")
+
+            bin_dir = root / "bin"
+            bin_dir.mkdir()
+            log_file = root / "docker.log"
+            stdin_file = root / "docker.stdin"
+            fake_docker = bin_dir / "docker"
+            fake_docker.write_text(
+                "#!/bin/sh\n"
+                f'printf "%s\\0" "$@" > "{log_file}"\n'
+                f'cat > "{stdin_file}"\n'
+            )
+            fake_docker.chmod(0o755)
+
+            base_env = self._clean_installer_env(bin_dir)
+
+            rc_path = root / "cfg dir" / "installer.bazelrc"
+            rc_path.parent.mkdir()
+            rc_text = (
+                "common --remote_cache=grpcs://cache.example.internal:443\n"
+                "common --tls_certificate=/run/secrets/bazel-cache-ca\n"
+                "common --credential_helper=cache.example.internal="
+                "/usr/local/bin/bazel-cache-cred-helper\n"
+            )
+            rc_path.write_text(rc_text)
+
+            ca_path = root / "a,b" / "ca.pem"
+            ca_path.parent.mkdir()
+            ca_text = (
+                "-----BEGIN CERTIFICATE-----\n"
+                "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtest\n"
+                "-----END CERTIFICATE-----\n"
+            )
+            ca_path.write_text(ca_text)
+
+            auth_path = root / 'q"dir' / "token.jwt"
+            auth_path.parent.mkdir()
+            auth_token = "eyJhbGciOiJFZERTQSJ9.eyJzdWIiOiJkZXYifQ.sigvalue"
+            auth_path.write_text(auth_token)
+
+            def run_local(**extra_env):
+                log_file.unlink(missing_ok=True)
+                stdin_file.unlink(missing_ok=True)
+                return subprocess.run(
+                    ["bash", "clone/test/installer/local.sh", "ubuntu:24.04", "4"],
+                    cwd=root,
+                    env={**base_env, **extra_env},
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+
+            # All three files plus SHELLOPTS=xtrace must not leak the token.
+            res = run_local(
+                INSTALLER_USER_BAZELRC=str(rc_path),
+                INSTALLER_BAZEL_CACHE_CA=str(ca_path),
+                INSTALLER_BAZEL_CACHE_AUTH=str(auth_path),
+                SHELLOPTS="xtrace",
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertNotIn(auth_token, res.stdout)
+            self.assertNotIn(auth_token, res.stderr)
+            b64_token = base64.b64encode(auth_token.encode("utf-8")).decode("ascii")
+            self.assertNotIn(b64_token, res.stdout)
+            self.assertNotIn(b64_token, res.stderr)
+
+            args = log_file.read_text().split("\0")
+            for secret_or_path in (
+                auth_token,
+                str(rc_path),
+                str(ca_path),
+                str(auth_path),
+            ):
+                self.assertFalse(
+                    any(secret_or_path in arg for arg in args),
+                    f"leaked {secret_or_path!r} in docker args",
+                )
+            self.assertIn("--interactive", args)
+            self.assertIn("--tmpfs", args)
+            self.assertIn("/run/secrets:mode=0755", args)
+            self.assertIn("HAS_INSTALLER_USER_BAZELRC=1", args)
+            self.assertIn("HAS_INSTALLER_BAZEL_CACHE_CA=1", args)
+            self.assertIn("HAS_INSTALLER_BAZEL_CACHE_AUTH=1", args)
+
+            script = args[-2]
+            self.assertIn("chmod 0444 /run/secrets/bazel-cache-ca", script)
+            self.assertIn("chown orfs:orfs /run/secrets/bazel-cache-auth", script)
+            self.assertIn("chmod 0400 /run/secrets/bazel-cache-auth", script)
+            self.assertIn(
+                "install -o root -g root -m 0755 /src/docker/bazel-cache-cred-helper /usr/local/bin/bazel-cache-cred-helper",
+                script,
+            )
+
+            # Execute the real bash decoder from container_script on the emitted bundle.
+            dec_all = root / "decode-all"
+            dec_res = self._run_container_decoder(
+                script,
+                stdin_file.read_bytes(),
+                dec_all,
+                {
+                    "HAS_INSTALLER_USER_BAZELRC": "1",
+                    "HAS_INSTALLER_BAZEL_CACHE_CA": "1",
+                    "HAS_INSTALLER_BAZEL_CACHE_AUTH": "1",
+                },
+            )
+            self.assertEqual(
+                dec_res.returncode, 0, dec_res.stderr.decode("utf-8", "replace")
+            )
+            self.assertEqual(
+                (dec_all / "etc" / "orfs-installer.bazelrc").read_text(), rc_text
+            )
+            self.assertEqual(
+                (dec_all / "run" / "secrets" / "bazel-cache-ca").read_text(), ca_text
+            )
+            self.assertEqual(
+                (dec_all / "run" / "secrets" / "bazel-cache-auth").read_text(),
+                auth_token,
+            )
+            self.assertEqual(
+                (dec_all / "run" / "secrets" / "bazel-cache-auth").stat().st_mode
+                & 0o777,
+                0o600,
+            )
+
+            # Decoder fails fast on empty, truncated (missing END), missing item, or unknown item.
+            b64_ca = base64.b64encode(ca_text.encode("utf-8")).decode("ascii")
+            for label, payload, flags, expected_err in (
+                (
+                    "empty",
+                    b"",
+                    {"HAS_INSTALLER_BAZEL_CACHE_AUTH": "1"},
+                    "Truncated installer stdin bundle",
+                ),
+                (
+                    "truncated-no-end",
+                    f"auth {b64_token}\n".encode("ascii"),
+                    {"HAS_INSTALLER_BAZEL_CACHE_AUTH": "1"},
+                    "Truncated installer stdin bundle",
+                ),
+                (
+                    "missing-declared-item",
+                    b"END\n",
+                    {"HAS_INSTALLER_BAZEL_CACHE_CA": "1"},
+                    "Missing ca in installer stdin bundle",
+                ),
+                (
+                    "unknown-item",
+                    f"ca {b64_ca}\nbogus Zm9v\nEND\n".encode("ascii"),
+                    {"HAS_INSTALLER_BAZEL_CACHE_CA": "1"},
+                    "Unexpected installer stdin item: bogus",
+                ),
+            ):
+                with self.subTest(decoder_error=label):
+                    bad_dec = self._run_container_decoder(
+                        script, payload, root / f"decode-err-{label}", flags
+                    )
+                    self.assertEqual(bad_dec.returncode, 2)
+                    self.assertIn(
+                        expected_err, bad_dec.stderr.decode("utf-8", "replace")
+                    )
+
+            # Auth-only works without bazelrc or CA.
+            auth_only = run_local(INSTALLER_BAZEL_CACHE_AUTH=str(auth_path))
+            self.assertEqual(
+                auth_only.returncode, 0, auth_only.stdout + auth_only.stderr
+            )
+            ao_args = log_file.read_text().split("\0")
+            self.assertIn("HAS_INSTALLER_BAZEL_CACHE_AUTH=1", ao_args)
+            self.assertNotIn("HAS_INSTALLER_BAZEL_CACHE_CA=1", ao_args)
+            self.assertNotIn("HAS_INSTALLER_USER_BAZELRC=1", ao_args)
+            self.assertIn("/run/secrets:mode=0755", ao_args)
+            ao_dec = self._run_container_decoder(
+                ao_args[-2],
+                stdin_file.read_bytes(),
+                root / "decode-auth-only",
+                {"HAS_INSTALLER_BAZEL_CACHE_AUTH": "1"},
+            )
+            self.assertEqual(ao_dec.returncode, 0)
+            self.assertEqual(
+                (
+                    root / "decode-auth-only" / "run" / "secrets" / "bazel-cache-auth"
+                ).read_text(),
+                auth_token,
+            )
+
+            # Auth inside the repository checkout (direct file or symlink, including
+            # trailing-newline names) is rejected.
+            in_repo_auth = clone / "leaked-token.jwt"
+            in_repo_auth.write_text(auth_token)
+            ext_link_to_repo = root / "link-into-repo.jwt"
+            ext_link_to_repo.symlink_to(in_repo_auth)
+            ext_nl_link_to_repo = root / "link-into-repo\n"
+            ext_nl_link_to_repo.symlink_to(in_repo_auth)
+            repo_link_to_ext = clone / "link-out.jwt"
+            repo_link_to_ext.symlink_to(auth_path)
+            for label, bad_auth in (
+                ("inside-repo", in_repo_auth),
+                ("symlink-into-repo", ext_link_to_repo),
+                ("newline-symlink-into-repo", ext_nl_link_to_repo),
+                ("symlink-inside-repo", repo_link_to_ext),
+            ):
+                with self.subTest(rejected_auth=label):
+                    bad = run_local(INSTALLER_BAZEL_CACHE_AUTH=str(bad_auth))
+                    self.assertEqual(bad.returncode, 2)
+                    self.assertIn("repository checkout", bad.stderr)
+                    self.assertFalse(log_file.exists())
+
+            # Missing or directory CA/auth paths fail fast before invoking docker.
+            for env_var in ("INSTALLER_BAZEL_CACHE_CA", "INSTALLER_BAZEL_CACHE_AUTH"):
+                for label, bad_path in (
+                    ("missing", root / "missing-file"),
+                    ("directory", root),
+                ):
+                    with self.subTest(var=env_var, kind=label):
+                        bad = run_local(**{env_var: str(bad_path)})
+                        self.assertEqual(bad.returncode, 2)
+                        self.assertIn("must be a readable file", bad.stderr)
+                        self.assertFalse(log_file.exists())
+
+            # CA-only works even when docker/bazel-cache-cred-helper is absent.
+            (clone / "docker" / "bazel-cache-cred-helper").unlink()
+            ca_only = run_local(INSTALLER_BAZEL_CACHE_CA=str(ca_path))
+            self.assertEqual(ca_only.returncode, 0, ca_only.stdout + ca_only.stderr)
+            co_args = log_file.read_text().split("\0")
+            self.assertIn("HAS_INSTALLER_BAZEL_CACHE_CA=1", co_args)
+            self.assertNotIn("HAS_INSTALLER_BAZEL_CACHE_AUTH=1", co_args)
+            self.assertIn("/run/secrets:mode=0755", co_args)
+            co_dec = self._run_container_decoder(
+                co_args[-2],
+                stdin_file.read_bytes(),
+                root / "decode-ca-only",
+                {"HAS_INSTALLER_BAZEL_CACHE_CA": "1"},
+            )
+            self.assertEqual(co_dec.returncode, 0)
+            self.assertEqual(
+                (
+                    root / "decode-ca-only" / "run" / "secrets" / "bazel-cache-ca"
+                ).read_text(),
+                ca_text,
+            )
+
+            # Missing docker/bazel-cache-cred-helper still fails when auth is requested.
+            missing_helper = run_local(INSTALLER_BAZEL_CACHE_AUTH=str(auth_path))
+            self.assertEqual(missing_helper.returncode, 2)
+            self.assertIn("bazel-cache-cred-helper", missing_helper.stderr)
             self.assertFalse(log_file.exists())
 
     def test_build_openroad_darwin_and_cmake_rejection(self):
