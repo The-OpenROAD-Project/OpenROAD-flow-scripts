@@ -35,7 +35,7 @@
 import unittest
 import subprocess
 import os
-from .autotuner_test_utils import AutoTunerTestUtils
+from .autotuner_test_utils import AutoTunerTestUtils, accepted_rc
 
 cur_dir = os.path.dirname(os.path.abspath(__file__))
 src_dir = os.path.join(cur_dir, "../src")
@@ -62,13 +62,21 @@ class RefFileCheck(unittest.TestCase):
         cmd = f"{self._exec} --design {design} --platform {platform} --config {full_path} tune --samples 1"
 
         out = subprocess.run(cmd, shell=True, text=True, capture_output=True)
-        failed = out.returncode != 0
-        self.assertTrue(failed, f"AT run with {config_file} passed")
-        if error_code:
-            self.assertTrue(
-                error_code in out.stdout,
+        if error_code is not None:
+            self.assertNotEqual(out.returncode, 0, f"AT run with {config_file} passed")
+            self.assertIn(
+                error_code,
+                out.stdout,
                 f"Didn't find error code {error_code} in output '{out.stdout}'",
             )
+        else:
+            self.assertIn(
+                out.returncode,
+                accepted_rc,
+                f"AT run with {config_file} failed with rc={out.returncode}: "
+                f"stdout='{out.stdout}', stderr='{out.stderr}'",
+            )
+        return out
 
     def test_asap_gcd_no_sdc(self):
         """
@@ -85,17 +93,19 @@ class RefFileCheck(unittest.TestCase):
     def test_asap_gcd_no_fr(self):
         """
         Tests when FastRoute file is not defined, which is not an error for
-        asap platform. This test fails anyway
+        the asap7 platform.
         """
 
         platform = "asap7"
         design = "gcd"
         config_file = "files/no_fr_ref.json"
-        self._execute_autotuner(platform, design, config_file)
+        out = self._execute_autotuner(platform, design, config_file)
+        self.assertNotIn("[ERROR TUN-0021]", out.stdout)
+        self.assertNotIn("[ERROR TUN-0021]", out.stderr)
 
     def test_ihp_gcd_no_fr(self):
         """
-        Tests when FastRoute file is not defined, which is not an error for
+        Tests when FastRoute file is not defined, which is an error for
         any non-asap7 platform.
         """
 
