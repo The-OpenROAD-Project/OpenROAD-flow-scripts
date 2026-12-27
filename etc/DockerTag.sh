@@ -26,7 +26,7 @@ elif [[ "$@" == "-tools" ]]; then
         ./etc/DockerTag.sh -dev
         cat ./build_openroad.sh ./dev_env.sh
         cat "${ignore_file}"
-        git ls-tree HEAD tools/ | grep -v -e 'tools/OpenROAD$' -e 'tools/AutoTuner$' -e 'tools/yosys$'
+        git ls-tree HEAD tools/ | grep -v -e 'tools/OpenROAD$' -e 'tools/AutoTuner$'
         # The Yosys version and the Bazel settings that install it.
         git ls-tree -r HEAD etc/yosys
         # The kepler-formal version and the Bazel settings that install it.

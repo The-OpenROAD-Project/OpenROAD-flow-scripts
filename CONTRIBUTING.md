@@ -75,7 +75,7 @@ The `Bazel version` GitHub Actions workflow checks this on every pull request.
   If the only failure is an expected QoR metric change, explain it in the pull request description and then request review.
   See [CI Guide](docs/contrib/CI.md#failing-tests).
 - Keep pull requests focused on one bug or feature, and put formatting fixes in separate commits.
-- Check `git status` before committing to avoid unintended updates to the `tools/OpenROAD`, `tools/yosys`, and `tools/YAP` submodules.
+- Check `git status` before committing to avoid unintended updates to the `tools/OpenROAD` and `tools/YAP` submodules.
 - For changes spanning both OpenROAD and ORFS, follow the merge order in [CI Guide](docs/contrib/CI.md#merge-order-for-a-change-in-both-repositories) and merge the OpenROAD pull request first.
 - Reference an open issue for non-trivial changes.
 

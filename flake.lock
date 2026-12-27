@@ -151,18 +151,18 @@
       "locked": {
         "lastModified": 1741764697,
         "narHash": "sha256-5jQ9l0cyRhEI4UFInW3kqw5B+mdLFr66nfG716rO454=",
-        "ref": "refs/heads/master",
+        "ref": "refs/heads/main",
         "rev": "c4b5190229616f7ebf8197f43990b4429de3e420",
         "revCount": 14791,
         "submodules": true,
         "type": "git",
-        "url": "https://github.com/The-OpenROAD-Project/yosys"
+        "url": "https://github.com/YosysHQ/yosys"
       },
       "original": {
         "rev": "c4b5190229616f7ebf8197f43990b4429de3e420",
         "submodules": true,
         "type": "git",
-        "url": "https://github.com/The-OpenROAD-Project/yosys"
+        "url": "https://github.com/YosysHQ/yosys"
       }
     }
   },

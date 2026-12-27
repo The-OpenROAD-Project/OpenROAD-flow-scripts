@@ -10,7 +10,7 @@
     };
     yosys = {
       type = "git";
-      url = "https://github.com/The-OpenROAD-Project/yosys";
+      url = "https://github.com/YosysHQ/yosys";
       submodules = true;
       rev = "c4b5190229616f7ebf8197f43990b4429de3e420";
     };
