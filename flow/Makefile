@@ -292,7 +292,7 @@ yosys-dependencies: $(YOSYS_DEPENDENCIES)
 # .lib/.lef macro views for them. Experimental; see
 # docs/user/AutoMemories.md.
 ifeq ($(AUTO_MEMORIES),1)
-$(RESULTS_DIR)/memories_inferred.json: $(VERILOG_FILES) $(SCRIPTS_DIR)/memories/extract_memories.tcl
+$(RESULTS_DIR)/memories_inferred.json: $(VERILOG_FILES) $(YOSYS_INCLUDE_FILES) $(SCRIPTS_DIR)/memories/extract_memories.tcl
 	mkdir -p $(RESULTS_DIR) $(LOG_DIR)
 	$(SCRIPTS_DIR)/synth.sh $(SCRIPTS_DIR)/memories/extract_memories.tcl $(LOG_DIR)/memories_extract.log
 
@@ -507,7 +507,7 @@ floorplan_to_place: $(RESULTS_DIR)/1_synth.odb
 # ==============================================================================
 
 ifeq ($(SYNTH_USE_SYN),1)
-$(eval $(call do-step,1_synth,$(VERILOG_FILES) $(SDC_FILE) $(TECH_LEF) $(SC_LEF) $(ADDITIONAL_LEFS) $(LIB_FILES),synth_syn))
+$(eval $(call do-step,1_synth,$(VERILOG_FILES) $(YOSYS_INCLUDE_FILES) $(SDC_FILE) $(TECH_LEF) $(SC_LEF) $(ADDITIONAL_LEFS) $(LIB_FILES),synth_syn))
 else
 $(eval $(call do-step,1_synth,$(RESULTS_DIR)/1_2_yosys.v $(RESULTS_DIR)/1_2_yosys.sdc $(TECH_LEF) $(SC_LEF) $(ADDITIONAL_LEFS) $(LIB_FILES),synth_odb))
 endif

@@ -188,7 +188,14 @@ export TCLLIBPATH := util/cell-veneer $(TCLLIBPATH)
 
 export SYNTH_SCRIPT ?= $(SCRIPTS_DIR)/synth.tcl
 
-export YOSYS_DEPENDENCIES=$(LIB_FILES) $(WRAPPED_LIBS) $(DFF_LIB_FILE) $(VERILOG_FILES) $(SYNTH_NETLIST_FILES) $(LATCH_MAP_FILE) $(ADDER_MAP_FILE)
+# Synthesis reads headers found anywhere under VERILOG_INCLUDE_DIRS,
+# including through symlinked directories and files. List them once in a
+# simple variable: in the exported, recursive YOSYS_DEPENDENCIES a
+# $(shell) would run for every recipe's shell. The YOSYS_ prefix keeps it
+# out of make vars, as it is internal to the Makefile.
+YOSYS_INCLUDE_FILES := $(if $(strip $(VERILOG_INCLUDE_DIRS)),$(sort $(shell find -L $(strip $(VERILOG_INCLUDE_DIRS)) -type f 2>/dev/null)))
+
+export YOSYS_DEPENDENCIES=$(LIB_FILES) $(WRAPPED_LIBS) $(DFF_LIB_FILE) $(VERILOG_FILES) $(YOSYS_INCLUDE_FILES) $(SYNTH_NETLIST_FILES) $(LATCH_MAP_FILE) $(ADDER_MAP_FILE)
 
 GDS_FINAL_FILE = $(RESULTS_DIR)/6_final.$(STREAM_SYSTEM_EXT)
 export RESULTS_ODB = $(notdir $(sort $(wildcard $(RESULTS_DIR)/*.odb)))
