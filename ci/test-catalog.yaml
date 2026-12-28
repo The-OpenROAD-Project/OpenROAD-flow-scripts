@@ -1,0 +1,153 @@
+---
+# ORFS CI test catalog for public OpenROAD-flow-scripts.
+# Declares only what runs and its tags; jenkins-ci owns pod sizing, timeouts,
+# safety caps, and name validation (ADR-0003).
+version: 1
+tests:
+  # non-platform
+  - kind: utils
+  # asap7
+  - design: aes
+    platform: asap7
+  - design: aes-block
+    platform: asap7
+  - design: aes-mbff
+    platform: asap7
+  - design: aes_lvt
+    platform: asap7
+  - design: chi_async_bridge
+    platform: asap7
+  - design: cva6
+    platform: asap7
+  - design: ethmac
+    platform: asap7
+  - design: ethmac_lvt
+    platform: asap7
+  - design: gcd
+    platform: asap7
+    tags:
+      - 'ci:minimal'
+  - design: gcd-ccs
+    platform: asap7
+    tags:
+      - 'ci:minimal'
+  - design: ibex
+    platform: asap7
+  - design: jpeg
+    platform: asap7
+  - design: jpeg_lvt
+    platform: asap7
+  - design: mock-alu
+    platform: asap7
+  - design: riscv32i
+    platform: asap7
+  - design: riscv32i-mock-sram
+    platform: asap7
+  - design: swerv_wrapper
+    platform: asap7
+  - design: uart
+    platform: asap7
+  # gf180
+  - design: aes
+    platform: gf180
+  - design: aes-hybrid
+    platform: gf180
+  - design: ibex
+    platform: gf180
+  - design: jpeg
+    platform: gf180
+  - design: riscv32i
+    platform: gf180
+  - design: uart-blocks
+    platform: gf180
+  # ihp-sg13g2
+  - design: aes
+    platform: ihp-sg13g2
+  - design: gcd
+    platform: ihp-sg13g2
+    tags:
+      - 'ci:minimal'
+  - design: i2c-gpio-expander
+    platform: ihp-sg13g2
+  - design: ibex
+    platform: ihp-sg13g2
+  - design: jpeg
+    platform: ihp-sg13g2
+  - design: riscv32i
+    platform: ihp-sg13g2
+  - design: spi
+    platform: ihp-sg13g2
+  # nangate45
+  - design: aes
+    platform: nangate45
+  - design: ariane133
+    platform: nangate45
+  - design: ariane136
+    platform: nangate45
+  - design: bp_be_top
+    platform: nangate45
+  - design: bp_fe_top
+    platform: nangate45
+  - design: bp_multi_top
+    platform: nangate45
+  - design: black_parrot
+    platform: nangate45
+  - design: cva6
+    platform: nangate45
+  - design: dynamic_node
+    platform: nangate45
+  - design: gcd
+    platform: nangate45
+    tags:
+      - 'ci:minimal'
+  - design: ibex
+    platform: nangate45
+  - design: jpeg
+    platform: nangate45
+  - design: mempool_group
+    platform: nangate45
+  - design: swerv
+    platform: nangate45
+  - design: swerv_wrapper
+    platform: nangate45
+  - design: tinyRocket
+    platform: nangate45
+  # sky130hd
+  - design: aes
+    platform: sky130hd
+  - design: chameleon
+    platform: sky130hd
+  - design: gcd
+    platform: sky130hd
+    tags:
+      - 'ci:minimal'
+  - design: ibex
+    platform: sky130hd
+  - design: jpeg
+    platform: sky130hd
+  - design: microwatt
+    platform: sky130hd
+  - design: riscv32i
+    platform: sky130hd
+  # sky130hs
+  - design: aes
+    platform: sky130hs
+  - design: gcd
+    platform: sky130hs
+    tags:
+      - 'ci:minimal'
+  - design: ibex
+    platform: sky130hs
+  - design: jpeg
+    platform: sky130hs
+  - design: riscv32i
+    platform: sky130hs
+  # gt2n
+  - design: aes
+    platform: gt2n
+  - design: gcd
+    platform: gt2n
+    tags:
+      - 'ci:minimal'
+  - design: jpeg
+    platform: gt2n
