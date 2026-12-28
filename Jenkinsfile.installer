@@ -1,4 +1,4 @@
-@Library('utils@main') _
+@Library('utils') _
 
 // Follow Jenkinsfile's pod/VM selection so the coordinator and installer stages
 // agree on the controller's agent mode.

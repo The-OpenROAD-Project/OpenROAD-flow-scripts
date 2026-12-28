@@ -1,4 +1,4 @@
-@Library('utils@main') _
+@Library('utils') _
 
 // The coordinator follows the stages. When the controller sends this job to
 // pods (jenkins-ci's utilDefaultK8s: JENKINS_K8S_JOBS or
