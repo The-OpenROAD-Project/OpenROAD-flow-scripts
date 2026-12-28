@@ -2,6 +2,7 @@
 
 # Build working directories
 tools/install
+tools/verific/
 
 # Build files
 build_openroad.log
@@ -89,7 +90,6 @@ docs/main
 docs/build
 SupportedOS.md
 index2.md
-Manpage.md
 mainREADME.md
 build
 .scala-build/
@@ -106,6 +106,8 @@ bazel-testlogs
 MODULE.bazel.lock
 # etc/kepler-formal
 bazel-kepler-formal
+# etc/yosys
+bazel-yosys
 
 # python venv
 venv/

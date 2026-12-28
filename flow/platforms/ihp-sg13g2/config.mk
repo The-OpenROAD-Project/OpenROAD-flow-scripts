@@ -136,6 +136,7 @@ export MAX_ROUTING_LAYER    ?= Metal5
 #export DISABLE_VIA_GEN      ?= 1
 
 export OPT_POST_GRT_WNS     ?= 0
+export GLOBAL_ROUTE_USE_CUGR ?= 1
 
 # Define fastRoute tcl
 export FASTROUTE_TCL ?= $(PLATFORM_DIR)/fastroute.tcl

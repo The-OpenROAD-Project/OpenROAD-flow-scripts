@@ -124,9 +124,15 @@ Several of the rules exist for them.
   *Breaks:* a flow that checks variable names against `variables.yaml`
   refuses it, and a flow that passes each stage only its own variables
   passes it nowhere, or everywhere.
-- **A variable that has a default is never read through an existence check.**
-  It is read as `$::env(VAR)`, never through `env_var_exists_and_non_empty`
-  with a fallback. A boolean is `0`/`1` and has a default.
+- **A variable that has a default is never read through an existence check
+  in a stage where it is set.** `flow/scripts/variables.mk` exports every
+  default in `flow/scripts/variables.yaml`, and `erase_non_stage_variables`
+  unsets only the variables whose `stages:` list names other stages. So a
+  variable with a default is set in every stage when it has no `stages:` or
+  its `stages:` says `All stages`, and otherwise in the stages its `stages:`
+  names. There it is read as `$::env(VAR)`, never through
+  `env_var_exists_and_non_empty` or `env_var_or_empty` with a fallback. A
+  boolean is `0`/`1` and has a default.
   *Breaks:* a misspelled or unpropagated variable takes the other branch
   quietly, instead of stopping at the line that reads it.
 - **A script never overwrites a variable that is set.** It sets one only when

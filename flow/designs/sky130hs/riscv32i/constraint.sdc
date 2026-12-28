@@ -18,5 +18,5 @@ foreach input [all_inputs] {
   }
 }
 
-set_input_delay [expr $clk_period * $clk_io_pct] -clock $clk_io_name $non_clock_inputs
-set_output_delay [expr $clk_period * $clk_io_pct] -clock $clk_io_name [all_outputs]
+set_input_delay [expr { $clk_period * $clk_io_pct }] -clock $clk_io_name $non_clock_inputs
+set_output_delay [expr { $clk_period * $clk_io_pct }] -clock $clk_io_name [all_outputs]

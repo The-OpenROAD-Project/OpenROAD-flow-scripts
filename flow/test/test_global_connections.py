@@ -58,6 +58,9 @@ ENV = {
     "GLOBAL_CONNECT_TCL": os.path.join(PLATFORM, "global_connect.tcl"),
     "DIE_AREA": "0 0 100 100",
     "CORE_AREA": "10 10 90 90",
+    "CORE_UTILIZATION": "",
+    "FLOORPLAN_DEF": "",
+    "FOOTPRINT": "",
     "PLACE_SITE": "FreePDK45_38x28_10R_NP_162NW_34O",
     "MIN_ROUTING_LAYER": "metal2",
     "MAX_ROUTING_LAYER": "metal10",
@@ -65,6 +68,7 @@ ENV = {
     "DONT_USE_CELLS": "",
     "SKIP_REPAIR_TIE_FANOUT": "1",
     "SKIP_FLOORPLAN_REPAIR_TIMING": "1",
+    "SWAP_ARITH_OPERATORS": "0",
     "WRITE_ODB_AND_SDC_EACH_STAGE": "1",
     "OPENROAD_HIERARCHICAL": "0",
 }

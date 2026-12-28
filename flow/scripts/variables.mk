@@ -47,7 +47,9 @@ export PYTHON_EXE
 
 # __SPACE__ is a workaround for whitespace hell in "foreach"; there
 # is no way to escape space in defaults.py and get "foreach" to work.
-$(foreach line,$(shell $(PYTHON_EXE) $(SCRIPTS_DIR)/defaults.py),$(eval export $(subst __SPACE__, ,$(line))))
+# $(shell) ignores the exit status, so a failed defaults.py, as under a
+# Python without PyYAML, would leave every default unset; stop instead.
+$(foreach line,$(shell $(PYTHON_EXE) $(SCRIPTS_DIR)/defaults.py || echo __DEFAULTS_FAILED__),$(if $(filter __DEFAULTS_FAILED__,$(line)),$(error [ERROR][FLOW] $(SCRIPTS_DIR)/defaults.py failed with PYTHON_EXE=$(PYTHON_EXE); it needs Python 3 with PyYAML),$(eval export $(subst __SPACE__, ,$(line)))))
 
 export LOG_DIR     = $(WORK_HOME)/logs/$(PLATFORM)/$(DESIGN_NICKNAME)/$(FLOW_VARIANT)
 export OBJECTS_DIR = $(WORK_HOME)/objects/$(PLATFORM)/$(DESIGN_NICKNAME)/$(FLOW_VARIANT)

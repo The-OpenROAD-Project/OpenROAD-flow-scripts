@@ -14,6 +14,7 @@ export CORE_MARGIN            = 2
 export PLACE_DENSITY          = 0.65
 export TNS_END_PERCENT        = 100
 export SETUP_REPAIR_PHASES = PARALLEL_EVAL
+export REBUFFER_SIZE_DRIVER = 1
 
 export ASAP7_USE_VT           = LVT
 

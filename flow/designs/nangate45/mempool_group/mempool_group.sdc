@@ -2,10 +2,10 @@ set sdc_version 2.0
 set_units -time ns -resistance kOhm -capacitance fF -power mW -voltage V -current uA
 
 set clock_cycle 3
-set uncertainty [expr $clock_cycle*0.02]
+set uncertainty [expr { $clock_cycle * 0.02 }]
 set io_delay 0
 set maxFanout 16
-set maxTransition [expr $clock_cycle*0.01]
+set maxTransition [expr { $clock_cycle * 0.01 }]
 set pre_cts_clock_latency_estimate 0.070
 set clock_port_mempool_tile clk_i
 
@@ -34,25 +34,25 @@ set_max_fanout $maxFanout [current_design]
 #set_false_path -from tile_id_i
 
 # TCDM Master
-set_input_delay [expr 0.85*$clock_cycle] -clock vclk_i \
+set_input_delay [expr { 0.85 * $clock_cycle }] -clock vclk_i \
   [get_ports -filter { name =~ tcdm_master_.*req_.*_i}]
-set_output_delay [expr 0.85*$clock_cycle] -clock vclk_i \
+set_output_delay [expr { 0.85 * $clock_cycle }] -clock vclk_i \
   [get_ports -filter { name =~ tcdm_master_*req_*_o}]
 
-set_input_delay [expr 0.65*$clock_cycle] -clock vclk_i \
+set_input_delay [expr { 0.65 * $clock_cycle }] -clock vclk_i \
   [get_ports -filter {name =~ tcdm_master_*resp_*_i}]
-set_output_delay [expr 0.85*$clock_cycle] -clock vclk_i \
+set_output_delay [expr { 0.85 * $clock_cycle }] -clock vclk_i \
   [get_ports -filter {name =~ tcdm_master_*resp_*_o}]
 
 # TCDM Slave
 #set_input_delay  [expr 0.65*$clock_cycle] -clock vclk_i \
 #  [get_ports -filter {name =~ tcdm_slave_*req_*_i}]
-set_output_delay [expr 0.85*$clock_cycle] -clock vclk_i \
+set_output_delay [expr { 0.85 * $clock_cycle }] -clock vclk_i \
   [get_ports -filter {name =~ tcdm_slave_*req_*_o}]
 
-set_input_delay [expr 0.85*$clock_cycle] -clock vclk_i \
+set_input_delay [expr { 0.85 * $clock_cycle }] -clock vclk_i \
   [get_ports -filter {name =~ tcdm_slave_*resp_*_i}]
-set_output_delay [expr 0.85*$clock_cycle] -clock vclk_i \
+set_output_delay [expr { 0.85 * $clock_cycle }] -clock vclk_i \
   [get_ports -filter {name =~ tcdm_slave_*resp_*_o}]
 
 # Refill port
@@ -60,7 +60,7 @@ set_output_delay [expr 0.85*$clock_cycle] -clock vclk_i \
 #set_output_delay [expr 0.50*$clock_cycle] -clock vclk_i [get_ports -filter {name =~ refill_*_o}]
 
 # Reset
-set_input_delay [expr 0.30*$clock_cycle] -clock vclk_i rst_ni
+set_input_delay [expr { 0.30 * $clock_cycle }] -clock vclk_i rst_ni
 
 # Critical range
 # Depending on the synthesis tool used, this can be helpful.

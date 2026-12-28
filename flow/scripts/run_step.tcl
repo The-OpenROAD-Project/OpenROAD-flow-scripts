@@ -9,7 +9,7 @@ proc write_failure_checkpoint { } {
     return
   }
   set chip [[ord::get_db] getChip]
-  if { $chip == "NULL" || [$chip getBlock] == "NULL" } {
+  if { $chip eq "NULL" || [$chip getBlock] eq "NULL" } {
     puts "No design loaded, no failure checkpoint written"
     return
   }

@@ -2,7 +2,7 @@
 source $::env(SCRIPTS_DIR)/util.tcl
 
 set lib_files {}
-if { [env_var_exists_and_non_empty CORNERS] } {
+if { $::env(CORNERS) ne "" } {
   foreach corner $::env(CORNERS) {
     lappend lib_files {*}$::env([string toupper $corner]_LIB_FILES)
   }

@@ -34,7 +34,7 @@ if { !$::env(SKIP_DETAILED_ROUTE) } {
   # not having to wait too long or generating large useless reports.
 
   set arguments [expr {
-    [env_var_exists_and_non_empty DETAILED_ROUTE_ARGS] ? $::env(DETAILED_ROUTE_ARGS) :
+    $::env(DETAILED_ROUTE_ARGS) ne "" ? $::env(DETAILED_ROUTE_ARGS) :
     [concat $additional_args {-drc_report_iter_step 5}]
   }]
 
@@ -45,21 +45,10 @@ if { !$::env(SKIP_DETAILED_ROUTE) } {
 
   log_cmd detailed_route {*}$all_args
 
-  if {
-    !$::env(SKIP_ANTENNA_REPAIR_POST_DRT) &&
-    [env_var_exists_and_non_empty MAX_REPAIR_ANTENNAS_ITER_DRT]
-  } {
-    set repair_antennas_iters 1
-    if { [repair_antennas] } {
-      detailed_route {*}$all_args
-    }
-    while {
-      [check_antennas] && $repair_antennas_iters < $::env(MAX_REPAIR_ANTENNAS_ITER_DRT)
-    } {
-      repair_antennas
-      detailed_route {*}$all_args
-      incr repair_antennas_iters
-    }
+  if { !$::env(SKIP_ANTENNA_REPAIR_POST_DRT) } {
+    # repair_antennas reruns detailed_route, with the options above, after
+    # each iteration that inserts diodes.
+    log_cmd repair_antennas -iterations $::env(MAX_REPAIR_ANTENNAS_ITER_DRT)
   } else {
     utl::metric_integer "antenna_diodes_count" -1
   }

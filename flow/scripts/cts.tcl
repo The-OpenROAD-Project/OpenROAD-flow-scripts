@@ -21,7 +21,7 @@ append_env_var cts_args CTS_BUF_LIST -buf_list 1
 append_env_var cts_args CTS_LIB_NAME -library 1
 append_env_var cts_args CTS_USEFUL_SKEW -useful_skew 0
 
-if { [env_var_exists_and_non_empty CTS_ARGS] } {
+if { $::env(CTS_ARGS) ne "" } {
   set cts_args $::env(CTS_ARGS)
 }
 

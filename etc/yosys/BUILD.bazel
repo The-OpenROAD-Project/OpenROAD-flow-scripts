@@ -1,0 +1,38 @@
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+load(":flags.bzl", "bool_flag")
+
+bool_flag(
+    name = "mock_verific",
+    build_setting_default = False,
+)
+
+config_setting(
+    name = "verific",
+    flag_values = {"@yosys//:enable_verific": "True"},
+)
+
+config_setting(
+    name = "is_mock_verific",
+    flag_values = {":mock_verific": "True"},
+    visibility = ["//test:__pkg__"],
+)
+
+# bazelisk run //:install -- <prefix>
+sh_binary(
+    name = "install",
+    srcs = ["install.sh"],
+    data = [
+        "@sv-elab//src/yosys_plugin:slang.so",
+        "@yosys",
+    ] + select({
+        # The VHDL packages Verific reads at run time, if it has them.
+        ":verific": ["@verific//:vhdl_packages"],
+        "//conditions:default": [],
+    }),
+    env = {
+        "SLANG_RLOCATION": "$(rlocationpath @sv-elab//src/yosys_plugin:slang.so)",
+        "YOSYS_RLOCATION": "$(rlocationpath @yosys)",
+    },
+    visibility = ["//test:__pkg__"],
+    deps = ["@bazel_tools//tools/bash/runfiles"],
+)

@@ -14,7 +14,7 @@ erase_non_stage_variables synth
 # timestamps matter for make's up-to-date checks; touch -r preserves them
 # with nanosecond precision and, unlike cp --preserve=timestamps, is
 # portable to macOS/BSD.
-if { [env_var_exists_and_non_empty SYNTH_NETLIST_FILES] } {
+if { $::env(SYNTH_NETLIST_FILES) ne "" } {
   if { [llength $::env(SYNTH_NETLIST_FILES)] == 1 } {
     log_cmd exec cp $::env(SYNTH_NETLIST_FILES) $::env(RESULTS_DIR)/1_2_yosys.v
     log_cmd exec touch -r $::env(SYNTH_NETLIST_FILES) \
@@ -24,19 +24,17 @@ if { [env_var_exists_and_non_empty SYNTH_NETLIST_FILES] } {
     # keep things simple we just use the creation date
     log_cmd exec cat {*}$::env(SYNTH_NETLIST_FILES) > $::env(RESULTS_DIR)/1_2_yosys.v
   }
-  if { [env_var_exists_and_non_empty CACHED_REPORTS] } {
-    foreach report $::env(CACHED_REPORTS) {
-      set dst $::env(REPORTS_DIR)/[file tail $report]
-      log_cmd exec cp $report $dst
-      log_cmd exec touch -r $report $dst
-    }
+  foreach report $::env(CACHED_REPORTS) {
+    set dst $::env(REPORTS_DIR)/[file tail $report]
+    log_cmd exec cp $report $dst
+    log_cmd exec touch -r $report $dst
   }
   exit
 }
 
 proc read_checkpoint { file } {
   # We are reading a Yosys checkpoint
-  if { [file extension $file] == ".json" } {
+  if { [file extension $file] eq ".json" } {
     read_json $file
   } else {
     read_rtlil $file
@@ -56,10 +54,7 @@ proc read_auto_memories_inline { } {
     # declaration for, which hierarchy refuses. The netlist is that module
     # at the instance's widths, as regfile_ram.py's port check has
     # confirmed: drop the parameters from its instances.
-    set dump [tee -q -s result.string dump t:$m]
-    foreach {- name} [regexp -all -inline -- {parameter \\(\S+)} $dump] {
-      setparam -unset $name t:$m
-    }
+    auto_memories_drop_parameters [list $m]
     read_verilog -overwrite "$::env(AUTO_MEMORIES_DIR)/$m.v"
   }
 }
@@ -70,31 +65,28 @@ proc read_design_sources { } {
 
   # Setup verilog include directories
   set vIdirsArgs ""
-  if { [env_var_exists_and_non_empty VERILOG_INCLUDE_DIRS] } {
-    foreach dir $::env(VERILOG_INCLUDE_DIRS) {
-      lappend vIdirsArgs "-I$dir"
-    }
-    set vIdirsArgs [join $vIdirsArgs]
+  foreach dir $::env(VERILOG_INCLUDE_DIRS) {
+    lappend vIdirsArgs "-I$dir"
   }
+  set vIdirsArgs [join $vIdirsArgs]
 
-  if { [env_var_equals SYNTH_HDL_FRONTEND slang] } {
-    # read_slang is built into Yosys >= 0.67, which vendors the frontend
-    # under frontends/slang. Older Yosys needs the same code loaded as an
-    # out-of-tree plugin; `plugin -i` finds it on YOSYS_PLUGIN_PATH. The
-    # guard makes this a no-op on a Yosys that has the frontend built in,
-    # so a build system is free to supply either one.
+  if { $::env(SYNTH_HDL_FRONTEND) eq "slang" } {
+    # Yosys >= 0.67 can build read_slang in (frontends/slang), while the
+    # Bazel Central Registry Yosys installed by etc/yosys ships it as a
+    # plugin in share/yosys/plugins/slang.so. `plugin -i` loads it when
+    # read_slang is not built in, so a build system can supply either one.
     if { [info commands read_slang] eq "" } {
       plugin -i slang
     }
     set slang_args [list \
       -D SYNTHESIS --keep-hierarchy --compat=vcs --ignore-assertions --top $::env(DESIGN_NAME) \
-      {*}$vIdirsArgs {*}[env_var_or_empty VERILOG_DEFINES]]
+      {*}$vIdirsArgs {*}$::env(VERILOG_DEFINES)]
 
     # slang requires all files at once
     lappend slang_args {*}[synth_verilog_files]
 
     # Add clock gate cell definition, if available
-    if { [env_var_exists_and_non_empty CLKGATE_MAP_FILE] } {
+    if { $::env(CLKGATE_MAP_FILE) ne "" } {
       lappend slang_args $::env(CLKGATE_MAP_FILE)
     }
 
@@ -107,7 +99,7 @@ proc read_design_sources { } {
     # any competing Verilog definitions in the source files are
     # ignored in favor of the liberty view, consistent with the
     # behavior of the builtin Verilog frontend.
-    if { [env_var_exists_and_non_empty ADDITIONAL_LIBS] } {
+    if { $::env(ADDITIONAL_LIBS) ne "" } {
       foreach m [get_liberty_cell_names] {
         lappend slang_args --blackboxed-module "$m"
       }
@@ -116,10 +108,8 @@ proc read_design_sources { } {
     # Apply module blackboxing based on module names as they appear
     # in the input, that is before any module name mangling done
     # by elaboration and synthesis
-    if { [env_var_exists_and_non_empty SYNTH_BLACKBOXES] } {
-      foreach m $::env(SYNTH_BLACKBOXES) {
-        lappend slang_args --blackboxed-module "$m"
-      }
+    foreach m $::env(SYNTH_BLACKBOXES) {
+      lappend slang_args --blackboxed-module "$m"
     }
 
     # Blackbox AUTO_MEMORIES-detected memory modules so their generated
@@ -145,37 +135,55 @@ proc read_design_sources { } {
 
     # Workaround for yosys-slang#119
     setattr -unset init
-  } elseif { [env_var_equals SYNTH_HDL_FRONTEND verific] } {
-    if { [env_var_exists_and_non_empty VERILOG_INCLUDE_DIRS] } {
-      verific -vlog-incdir {*}$::env(VERILOG_INCLUDE_DIRS)
+  } elseif { $::env(SYNTH_HDL_FRONTEND) eq "verific" } {
+    # VERILOG_FILES may hold VHDL, read by its extension. Prepare sources once
+    # so SYNTH_VERILOG_SURGERY runs a single time.
+    set verilog_files [synth_verilog_files]
+    set vhdl_files [lsearch -all -inline -nocase -regexp $verilog_files {\.vhdl?$}]
+    set sv_files [lsearch -all -inline -not -nocase -regexp $verilog_files {\.vhdl?$}]
+    if { [llength $vhdl_files] > 0 } {
+      log_cmd verific -vhdl {*}$vhdl_files
     }
-    if { [env_var_exists_and_non_empty VERILOG_DEFINES] } {
-      verific -vlog-define {*}$::env(VERILOG_DEFINES)
+    if { [llength $sv_files] > 0 } {
+      if { $::env(VERILOG_INCLUDE_DIRS) ne "" } {
+        log_cmd verific -vlog-incdir {*}$::env(VERILOG_INCLUDE_DIRS)
+      }
+      if { $::env(VERILOG_DEFINES) ne "" } {
+        set vlog_defines {}
+        foreach tok $::env(VERILOG_DEFINES) {
+          if { $tok ne "-D" } {
+            lappend vlog_defines [regsub {^-D} $tok {}]
+          }
+        }
+        if { [llength $vlog_defines] > 0 } {
+          log_cmd verific -vlog-define {*}$vlog_defines
+        }
+      }
+      log_cmd verific -sv2012 {*}$sv_files
     }
-    verific -sv2012 {*}[synth_verilog_files]
-    verific -import -no-split-complex-ports $::env(DESIGN_NAME)
+    log_cmd verific -import -no-split-complex-ports $::env(DESIGN_NAME)
 
     dict for {key value} [env_var_or_empty VERILOG_TOP_PARAMS] {
       # Apply top-level parameters
       chparam -set $key $value $::env(DESIGN_NAME)
     }
 
-    if { [env_var_exists_and_non_empty SYNTH_BLACKBOXES] } {
+    if { $::env(SYNTH_BLACKBOXES) ne "" } {
       error "Non-empty SYNTH_BLACKBOXES unsupported with HDL frontend \"verific\""
     }
     if { [llength [concat [auto_memories_blackboxes] [auto_memories_names inline.txt]]] > 0 } {
       error "AUTO_MEMORIES unsupported with HDL frontend \"$::env(SYNTH_HDL_FRONTEND)\""
     }
-  } elseif { ![env_var_exists_and_non_empty SYNTH_HDL_FRONTEND] } {
+  } elseif { $::env(SYNTH_HDL_FRONTEND) eq "" } {
     verilog_defaults -push
-    if { [env_var_exists_and_non_empty VERILOG_DEFINES] } {
+    if { $::env(VERILOG_DEFINES) ne "" } {
       verilog_defaults -add {*}$::env(VERILOG_DEFINES)
     }
     foreach file [synth_verilog_files] {
       read_verilog -defer -sv {*}$vIdirsArgs $file
     }
     # Read platform specific mapfile for OPENROAD_CLKGATE cells
-    if { [env_var_exists_and_non_empty CLKGATE_MAP_FILE] } {
+    if { $::env(CLKGATE_MAP_FILE) ne "" } {
       read_verilog -defer $::env(CLKGATE_MAP_FILE)
     }
     verilog_defaults -pop
@@ -203,7 +211,7 @@ proc read_design_sources { } {
       read_auto_memories_inline
       hierarchy -check -top $::env(DESIGN_NAME)
     }
-    if { [env_var_exists_and_non_empty SYNTH_BLACKBOXES] } {
+    if { $::env(SYNTH_BLACKBOXES) ne "" } {
       hierarchy -check -top $::env(DESIGN_NAME)
       foreach m $::env(SYNTH_BLACKBOXES) {
         blackbox $m
@@ -214,7 +222,7 @@ proc read_design_sources { } {
   }
 }
 
-if { [env_var_exists_and_non_empty ABC_SCRIPT] } {
+if { $::env(ABC_SCRIPT) ne "" } {
   puts "Using ABC script $::env(ABC_SCRIPT)."
   set abc_script $::env(ABC_SCRIPT)
 } elseif { $::env(ABC_AREA) } {
@@ -231,25 +239,37 @@ foreach lib $::env(LIB_FILES) {
   append lib_args "-liberty $lib "
 }
 
+# Technology mapping reads each liberty file whole, every time it runs.
+# A macro's timing model is no mapping target: leave SYNTH_MACRO_LIBS out.
+set all_libs [lmap lib $::env(LIB_FILES) { file normalize $lib }]
+set macro_libs [lmap lib $::env(SYNTH_MACRO_LIBS) { file normalize $lib }]
+foreach lib $macro_libs {
+  if { $lib ni $all_libs } {
+    error "SYNTH_MACRO_LIBS: $lib is not in LIB_FILES"
+  }
+}
+set map_lib_args ""
+foreach lib $::env(LIB_FILES) {
+  if { [file normalize $lib] ni $macro_libs } {
+    append map_lib_args "-liberty $lib "
+  }
+}
+
 # Exclude dont_use cells. This includes macros that are specified via
 # LIB_FILES and ADDITIONAL_LIBS that are included in LIB_FILES.
 set lib_dont_use_args ""
-if { [env_var_exists_and_non_empty DONT_USE_CELLS] } {
-  foreach cell $::env(DONT_USE_CELLS) {
-    lappend lib_dont_use_args -dont_use $cell
-  }
+foreach cell $::env(DONT_USE_CELLS) {
+  lappend lib_dont_use_args -dont_use $cell
 }
 # Never map logic onto a hardened block. A block's timing model gives a
 # constant output a function, and ABC would take the block for a gate.
-if { [env_var_exists_and_non_empty BLOCKS] } {
-  foreach block $::env(BLOCKS) {
-    lappend lib_dont_use_args -dont_use $block
-  }
+foreach block $::env(BLOCKS) {
+  lappend lib_dont_use_args -dont_use $block
 }
 
 # Technology mapping for cells
 set abc_args [list -script $abc_script \
-  {*}$lib_args {*}$lib_dont_use_args -constr $::env(OBJECTS_DIR)/abc.constr]
+  {*}$map_lib_args {*}$lib_dont_use_args -constr $::env(OBJECTS_DIR)/abc.constr]
 
 set constr [open $::env(OBJECTS_DIR)/abc.constr w]
 puts $constr "set_driving_cell $::env(ABC_DRIVER_CELL)"
@@ -268,19 +288,19 @@ proc convert_liberty_areas { } {
       continue
     }
     set area [rtlil::get_attr -string -mod $cell area]
-    if { $found_cell == "" || $area < $found_cell_area } {
+    if { $found_cell eq "" || $area < $found_cell_area } {
       set found_cell $cell
       set found_cell_area $area
     }
   }
-  if { $found_cell == "" } {
+  if { $found_cell eq "" } {
     error "reference nand2 cell not found"
   }
 
   # convert the area on all Liberty cells to a gate number equivalent
   foreach box [tee -q -s result.string select -list-mod =A:area =A:liberty_cell %i] {
     set area [rtlil::get_attr -mod -string $box area]
-    set gate_eq [expr int($area / $found_cell_area)]
+    set gate_eq [expr { int($area / $found_cell_area) }]
     rtlil::set_attr -mod -uint $box gate_cost_equivalent $gate_eq
   }
 

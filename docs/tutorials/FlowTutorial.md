@@ -233,6 +233,8 @@ make clean_all DESIGN_CONFIG=./designs/sky130hd/ibex/config.mk
 
 You can also delete files related to individual stages of RTL to GDSII conversion like synthesis, floorplanning, macro placement, clock tree synthesis, routing and layout generation with `clean_synth`, `clean_floorplan`, `clean_place`, `clean_cts`, `clean_route`, and `clean_finish`, respectively.
 
+See [Reproduce and Debug a Run](../user/ReportIssue.md#clean-up) for all clean targets.
+
 
 ### Viewing OpenROAD-flow-scripts Directory Structure And Results
 

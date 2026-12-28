@@ -24,6 +24,14 @@ Make sure `python3` is Python 3.12 or newer, then run `sudo ./setup.sh` again to
 ``` shell
 ./build_openroad.sh --local
 ```
+
+This builds OpenROAD from `tools/OpenROAD` and installs Yosys and
+kepler-formal from the versions that `etc/yosys` and `etc/kepler-formal`
+pin; see the `README.md` in each. Bazel downloads the compiler and the
+libraries they need, so `setup.sh` installs no compiler.
+
+To run the flow with a Yosys you build yourself, for example one with a
+commercial frontend, see [Run the Flow with Your Own Yosys](OwnYosys.md).
 :::{Note}
 There is a `build_openroad.log` file that is generated with every
 build in the main directory. In case of filing issues, it can be uploaded
@@ -39,7 +47,7 @@ up the environment. The `make` command runs from RTL-GDSII generation for defaul
 ``` shell
 source ./env.sh
 yosys -help
-yosys -p "slang_version"
+yosys -p "plugin -i slang; slang_version"
 openroad -help
 cd flow
 make
@@ -55,7 +63,7 @@ make gui_final
 
 ## Compiling and debugging in Visual Studio Code
 
-Set up environment variables using `dev_env.sh`, then start Visual Studio Code. Please ensure [CMake plugins](https://code.visualstudio.com/docs/cpp/cmake-linux) are installed.
+Set up environment variables using `dev_env.sh`, then start Visual Studio Code.
 
 ``` shell
 . ./dev_env.sh
