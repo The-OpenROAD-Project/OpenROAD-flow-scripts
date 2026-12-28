@@ -1,7 +1,6 @@
 # Code owners for openroad-flow-scripts.
 #
-# There is no "*" rule.
-# TODO: add more codeowners to other paths
+*                               @The-OpenROAD-Project/orfs-codeowners
 
 # CI workflows, dependabot config, and pinned CI Python packages.
 /.github/                       @The-OpenROAD-Project/openroad-devops
