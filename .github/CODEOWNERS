@@ -7,7 +7,7 @@
 
 # Jenkins pipelines.
 /Jenkinsfile                    @The-OpenROAD-Project/openroad-devops
-/jenkins/                       @The-OpenROAD-Project/openroad-devops
+/Jenkinsfile.installer          @The-OpenROAD-Project/openroad-devops
 
 # Dependency installers, Docker helpers, and pinned Python packages.
 /etc/                           @The-OpenROAD-Project/openroad-devops
@@ -16,8 +16,6 @@
 /Dockerfile                     @The-OpenROAD-Project/openroad-devops
 /.dockerignore                  @The-OpenROAD-Project/openroad-devops
 /docker/                        @The-OpenROAD-Project/openroad-devops
-/tools/.dockerignore            @The-OpenROAD-Project/openroad-devops
-/tools/codespace/               @The-OpenROAD-Project/openroad-devops
 /tools/AutoTuner/docker-compose.yml @The-OpenROAD-Project/openroad-devops
 
 # Bazel build support.
@@ -47,7 +45,5 @@
 /docs/requirements_lock.txt     @The-OpenROAD-Project/openroad-devops
 
 # Other pinned Python package sets that dependabot updates.
-/flow/util/requirements.in      @The-OpenROAD-Project/openroad-devops
-/flow/util/requirements_lock.txt @The-OpenROAD-Project/openroad-devops
 /tools/AutoTuner/requirements.txt @The-OpenROAD-Project/openroad-devops
 /tools/AutoTuner/requirements-dev.txt @The-OpenROAD-Project/openroad-devops

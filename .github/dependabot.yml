@@ -18,7 +18,6 @@ updates:
       - "/.github/requirements"
       - "/docs"
       - "/etc"
-      - "/flow/util"
       - "/tools/AutoTuner"
     schedule:
       interval: "daily"
@@ -50,7 +49,6 @@ updates:
     directories:
       - "/"
       - "/docker"
-      - "/tools/codespace"
     schedule:
       interval: "daily"
     open-pull-requests-limit: 5
