@@ -7,7 +7,7 @@ export SDC_FILE      = $(DESIGN_HOME)/$(PLATFORM)/$(DESIGN_NICKNAME)/constraint.
 # Adders degrade GCD
 export ADDER_MAP_FILE :=
 
-export CORE_UTILIZATION = 20
+export CORE_UTILIZATION = 38
 export TNS_END_PERCENT = 100
 export SETUP_REPAIR_PHASES = PARALLEL_EVAL
 export REBUFFER_SIZE_DRIVER = 1
