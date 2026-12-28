@@ -13,3 +13,6 @@ export PLACE_DENSITY_LB_ADDON = 0.2
 
 export SETUP_REPAIR_PHASES = PARALLEL_EVAL
 export REBUFFER_SIZE_DRIVER = 1
+
+# TEST ONLY: crash this design to exercise the QoR gate on a failed flow.
+export POST_FLOORPLAN_TCL = $(DESIGN_HOME)/$(PLATFORM)/$(DESIGN_NICKNAME)/crash.tcl
