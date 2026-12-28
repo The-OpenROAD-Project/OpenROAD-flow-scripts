@@ -11,6 +11,8 @@ tests:
     platform: asap7
   - design: aes-block
     platform: asap7
+    tags:
+      - 'slice-a'
   - design: aes-mbff
     platform: asap7
   - design: aes_lvt
@@ -43,6 +45,8 @@ tests:
     platform: asap7
   - design: riscv32i-mock-sram
     platform: asap7
+    tags:
+      - 'slice-a'
   - design: swerv_wrapper
     platform: asap7
   - design: uart
@@ -50,6 +54,8 @@ tests:
   # gf180
   - design: aes
     platform: gf180
+    tags:
+      - 'slice-a'
   - design: aes-hybrid
     platform: gf180
   - design: ibex
@@ -71,6 +77,8 @@ tests:
     platform: ihp-sg13g2
   - design: ibex
     platform: ihp-sg13g2
+    tags:
+      - 'slice-a'
   - design: jpeg
     platform: ihp-sg13g2
   - design: riscv32i
@@ -88,6 +96,8 @@ tests:
     platform: nangate45
   - design: bp_fe_top
     platform: nangate45
+    tags:
+      - 'slice-a'
   - design: bp_multi_top
     platform: nangate45
   - design: black_parrot
@@ -112,11 +122,17 @@ tests:
     platform: nangate45
   - design: tinyRocket
     platform: nangate45
+    tags:
+      - 'slice-a'
   # sky130hd
   - design: aes
     platform: sky130hd
+    tags:
+      - 'slice-a'
   - design: chameleon
     platform: sky130hd
+    tags:
+      - 'slice-a'
   - design: gcd
     platform: sky130hd
     tags:
@@ -140,6 +156,8 @@ tests:
     platform: sky130hs
   - design: jpeg
     platform: sky130hs
+    tags:
+      - 'slice-a'
   - design: riscv32i
     platform: sky130hs
   # gt2n
@@ -151,3 +169,5 @@ tests:
       - 'ci:minimal'
   - design: jpeg
     platform: gt2n
+    tags:
+      - 'slice-a'
