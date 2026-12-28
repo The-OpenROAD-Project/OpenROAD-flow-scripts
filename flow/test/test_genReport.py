@@ -309,15 +309,21 @@ class TestReportCollection(unittest.TestCase):
             "QoR regression detected for nangate45/gcd:\n"
             "  cts__timing__setup__tns -12.2456 (base -6.95522, limit -8.346264)\n"
             "  finish__timing__setup__ws -0.27 (base -0.16, limit -0.17)\n"
-            "[WARN] Rules not evaluated for 3 metric(s) absent from the baseline "
-            "build. Use --verbose to list them.\n"
+            "[WARN] 3 metric(s) absent from the baseline build, not evaluated\n"
+            "  cts__timing__hold__ws\n"
+            "  cts__timing__hold__tns\n"
+            "  route__wirelength\n"
             "[ERROR] Failing runs: nangate45/gcd/base\n"
             "QoR check: FAIL\n",
         )
         summary = self.summary()
         self.assertIn("nangate45/gcd/base: 2 metrics over the limit", summary)
         self.assertRegex(summary, r"cts__timing__setup__tns +-12\.2456 +-6\.95522")
-        self.assertIn("Note: QoR: Rules not evaluated for 3 metric(s)", summary)
+        self.assertIn(
+            "Note: QoR: 3 metric(s) absent from the baseline build, not evaluated\n",
+            summary,
+        )
+        self.assertNotIn("route__wirelength", summary)
         self.assertNotIn("Failing runs", summary)
 
     def test_each_design_shows_its_baseline_when_they_differ(self):

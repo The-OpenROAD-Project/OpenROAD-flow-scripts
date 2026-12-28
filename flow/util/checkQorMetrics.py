@@ -685,10 +685,11 @@ def render_run(result, quiet):
     )
     # An inconclusive reply marks every metric sent as absent, hundreds per
     # design, so name only the first few.
+    # genReport.py keeps only the [WARN] line, so it has to read on its own.
     if absent:
         lines.append(
             f"[WARN] {len(absent)} metric(s) absent from the baseline build, "
-            "not evaluated:"
+            "not evaluated"
         )
         lines.extend(f"  {name}" for name in absent[:ABSENT_NAMED])
         if len(absent) > ABSENT_NAMED:

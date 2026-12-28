@@ -674,7 +674,7 @@ class ReportTest(CheckQorMetricsTest):
     def test_absent_metrics_are_named_not_tabled(self):
         _, output, _ = self.run_check(dashboard=self.table_reply())
         self.assertIn(
-            "[WARN] 2 metric(s) absent from the baseline build, not evaluated:\n"
+            "[WARN] 2 metric(s) absent from the baseline build, not evaluated\n"
             "  cts__clock__skew\n"
             "  route__wirelength\n",
             output,
@@ -696,7 +696,7 @@ class ReportTest(CheckQorMetricsTest):
         self.assertEqual(self.table_rows(output), [])
         shown = checkQorMetrics.ABSENT_NAMED
         self.assertIn(
-            "[WARN] 300 metric(s) absent from the baseline build, not evaluated:\n"
+            "[WARN] 300 metric(s) absent from the baseline build, not evaluated\n"
             + "".join(f"  {name}\n" for name in names[:shown])
             + f"  ... and {300 - shown} more\n",
             output,
