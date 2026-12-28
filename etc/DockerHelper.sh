@@ -17,7 +17,6 @@ usage: $0 [CMD] [OPTIONS]
 
   CMD:
   create                        Create a docker image
-  test                          Test the docker image
   push                          Push the docker image to Docker Hub
 
   OPTIONS:

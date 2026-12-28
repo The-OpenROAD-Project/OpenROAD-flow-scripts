@@ -29,7 +29,6 @@ FROM orfs-base AS orfs-tools-builder
 # tools/install output cannot enter an intermediate COPY layer exported by
 # Buildx mode=max cache.
 COPY --link tools/FakeRAM2.0 tools/FakeRAM2.0
-COPY --link tools/codespace tools/codespace
 COPY --link etc/kepler-formal etc/kepler-formal
 COPY --link etc/yosys etc/yosys
 ARG numThreads=$(nproc)
@@ -81,7 +80,7 @@ EOF
 # directory so they are available in the final image. Enumerate tracked
 # subdirectories explicitly so untracked folders under tools/ cannot leak into
 # tools/install/licenses/.
-RUN for d in /OpenROAD-flow-scripts/tools/FakeRAM2.0 /OpenROAD-flow-scripts/tools/codespace; do \
+RUN for d in /OpenROAD-flow-scripts/tools/FakeRAM2.0; do \
         [ -d "$d" ] || continue; \
         find "$d" \( -name "*LICENSE*" -o -name "*LICENSES*" \); \
     done \
