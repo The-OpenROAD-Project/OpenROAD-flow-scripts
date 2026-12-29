@@ -1,7 +1,7 @@
 source $::env(SCRIPTS_DIR)/load.tcl
 erase_non_stage_variables floorplan
 
-load_design 2_2_floorplan_macro.odb
+load_design 2_2_floorplan_macro.odb -liberty $::env(LIBERTY_VIEW)
 source_step_tcl PRE TAPCELL
 
 if { $::env(TAPCELL_TCL) ne "" } {

@@ -1,6 +1,6 @@
 source $::env(SCRIPTS_DIR)/load.tcl
 erase_non_stage_variables floorplan
-load_design 2_3_floorplan_tapcell.odb
+load_design 2_3_floorplan_tapcell.odb -liberty $::env(LIBERTY_VIEW)
 source_step_tcl PRE PDN
 
 source $::env(PDN_TCL)
