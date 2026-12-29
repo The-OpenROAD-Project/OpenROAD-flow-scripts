@@ -15,14 +15,9 @@ if [[ "$@" == "-dev" ]]; then
     cat "${file_list[@]}" | sha256sum | awk '{print substr($1, 1, 6)}'
 elif [[ "$@" == "-tools" ]]; then
     # Must cover every input of the orfs-tools target in Dockerfile.builder.
-    ignore_file=./docker/Dockerfile.builder.dockerignore
-    if [[ ! -f "${ignore_file}" ]]; then
-        ignore_file=./.dockerignore
-    fi
     {
         ./etc/DockerTag.sh -dev
-        cat ./build_openroad.sh ./dev_env.sh
-        cat "${ignore_file}"
+        cat ./build_openroad.sh ./dev_env.sh ./.dockerignore
         git ls-tree HEAD tools/ | grep -v -e 'tools/OpenROAD$' -e 'tools/AutoTuner$' -e 'tools/yosys$'
         git ls-tree -r HEAD etc/yosys
         git ls-tree -r HEAD etc/kepler-formal
