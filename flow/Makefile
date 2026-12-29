@@ -1,12 +1,7 @@
-# Put variables into this file to avoid having to adding
-# the to the make command line.
-#
-# Out of ORFS trees can have their own settings.mk.
+# Optional local overrides (also supported by out-of-tree flows).
 -include settings.mk
 
-# ==============================================================================
 # Uncomment or add the design to run
-# ==============================================================================
 
 # DESIGN_CONFIG=./designs/nangate45/aes/config.mk
 # DESIGN_CONFIG=./designs/nangate45/ariane133/config.mk
@@ -87,7 +82,6 @@
 #DESIGN_CONFIG=./designs/ihp-sg13g2/riscv32i/config.mk
 #DESIGN_CONFIG=./designs/ihp-sg13g2/i2c-gpio-expander/config.mk
 
-# Default design
 DESIGN_CONFIG ?= ./designs/nangate45/gcd/config.mk
 export DESIGN_CONFIG
 # Without this check, make skips the missing include and stops later
@@ -99,16 +93,11 @@ include $(DESIGN_CONFIG)
 
 export DESIGN_DIR ?= $(patsubst %/,%,$(dir $(DESIGN_CONFIG)))
 
-# default value "base" for FLOW_VARIANT and "." for WORK_HOME are duplicated
-# from variables.yaml and variables.mk because we need it
-# earlier in the flow for BLOCKS. BLOCKS is a feature specific to the
-# ORFS Makefile.
+# Set defaults early (before variables.mk) so BLOCKS can expand paths here.
+# Keep FLOW_VARIANT in sync with variables.yaml.
 export FLOW_VARIANT?=base
 export WORK_HOME?=.
-# BLOCKS is a ORFS make flow specific feature.
 ifneq ($(BLOCKS),)
-  # Normally this comes from variables.yaml, but we need it here to set up these variables
-  # which are part of the DESIGN_CONFIG. BLOCKS is a Makefile specific concept.
   $(foreach block,$(BLOCKS),$(eval BLOCK_LEFS += $(WORK_HOME)/results/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/${block}.lef))
   $(foreach block,$(BLOCKS),$(eval BLOCK_TYP_LIBS += $(WORK_HOME)/results/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/${block}_typ.lib))
   $(foreach block,$(BLOCKS),$(eval BLOCK_FAST_LIBS += $(WORK_HOME)/results/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/${block}_fast.lib))
@@ -126,50 +115,21 @@ ifneq ($(BLOCKS),)
   export ADDITIONAL_CDLS += $(BLOCK_CDL)
 endif
 
-# ==============================================================================
-#  ____  _____ _____ _   _ ____
-# / ___|| ____|_   _| | | |  _ \
-# \___ \|  _|   | | | | | | |_) |
-#  ___) | |___  | | | |_| |  __/
-# |____/|_____| |_|  \___/|_|
-#
-# ==============================================================================
-
-# Disable make's implicit rules
 MAKEFLAGS += --no-builtin-rules
 .SUFFIXES:
 
-#-------------------------------------------------------------------------------
-# Default target when invoking without specific target.
 .DEFAULT_GOAL := all
 
-#-------------------------------------------------------------------------------
-# Proper way to initiate SHELL for make
 SHELL          := /usr/bin/env bash
 .SHELLFLAGS    := -o pipefail -c
 
-
-#-------------------------------------------------------------------------------
-# Setup variables to point to root / head of the OpenROAD directory
-# - the following settings allowed user to point OpenROAD binaries to different
-#   location
-# - default is current install / clone directory
 ifeq ($(origin FLOW_HOME), undefined)
   FLOW_HOME := $(abspath $(dir $(firstword $(MAKEFILE_LIST))))
 endif
 export FLOW_HOME
 
-# ==============================================================================
-# Flow selection
-#
-# A design config opts into the 3D hybrid bonding yield flow by setting
-# FLOW_TYPE=3d. That flow has no platform, no synthesis and no place and route,
-# so it shares none of the setup or targets below - including variables.mk,
-# which errors out without a PLATFORM. Everything 3D lives in scripts/3d.mk and
-# scripts/3d/; see docs/user/ThreeDFlow.md.
-#
-# Designs that do not set FLOW_TYPE get the RTL-to-GDS flow, unchanged.
-# ==============================================================================
+# FLOW_TYPE=3d bypasses variables.mk (no PLATFORM) and delegates to scripts/3d.mk
+# (see docs/user/ThreeDFlow.md); all other designs use the RTL-to-GDS flow below.
 ifeq ($(FLOW_TYPE),3d)
 
 include $(FLOW_HOME)/scripts/3d.mk
@@ -198,11 +158,8 @@ $(1) $(2) &:
 endif
 endef
 
-# A block's 6_final.cdl is built by the block's own make, which names it
-# $(RESULTS_DIR)/6_final.cdl, the same path as BLOCK_CDL. FORCE always enters
-# that make, which alone knows the block's CDL inputs (CDL_FILE, its own
-# ADDITIONAL_CDLS); the parent rebuilds only if the file changes. It waits
-# for the block's abstract so the two sub-makes never run on one tree at once.
+# FORCE enters the block's make (which knows its CDL inputs); depend on the
+# block abstract so both sub-makes never race on the same build tree.
 define BLOCK_CDL_RULE
 ifeq ($(wildcard $(3)),)
 block := $(patsubst ./designs/$(PLATFORM)/$(DESIGN_NICKNAME)/%,%,$(dir $(3)))
@@ -217,7 +174,6 @@ endef
 .PHONY: FORCE
 FORCE:
 
-# Targets to harden Blocks in case of hierarchical flow is triggered
 .PHONY: build_macros
 build_macros: $(BLOCK_LEFS) $(BLOCK_TYP_LIBS)
 
@@ -225,8 +181,6 @@ $(foreach block,$(BLOCKS),$(eval $(call GENERATE_ABSTRACT_RULE,$(WORK_HOME)/resu
 $(foreach block,$(BLOCKS),$(eval $(WORK_HOME)/results/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/6_final.gds: $(WORK_HOME)/results/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/${block}.lef))
 $(foreach block,$(BLOCKS),$(eval $(call BLOCK_CDL_RULE,$(WORK_HOME)/results/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/6_final.cdl,$(WORK_HOME)/results/$(PLATFORM)/$(DESIGN_NICKNAME)_$(block)/$(FLOW_VARIANT)/${block}.lef,$(shell dirname $(DESIGN_CONFIG))/${block}/config.mk)))
 
-# Pre-process KLayout tech
-# ==============================================================================
 $(OBJECTS_DIR)/klayout_tech.lef: $(TECH_LEF)
 	$(UNSET_AND_MAKE) do-klayout_tech
 
@@ -269,28 +223,13 @@ $(WRAPPED_LIBS):
 	mkdir -p $(OBJECTS_DIR)/lib
 	sed 's/library(\(.*\))/library(\1_mod)/g' $(filter %$(notdir $(@:_mod.lib=.lib)),$(WRAP_LIBS)) | sed 's/cell(\(.*\))/cell(\1_mod)/g' > $@
 
-# ==============================================================================
-#  ______   ___   _ _____ _   _ _____ ____ ___ ____
-# / ___\ \ / / \ | |_   _| | | | ____/ ___|_ _/ ___|
-# \___ \\ V /|  \| | | | | |_| |  _| \___ \| |\___ \
-#  ___) || | | |\  | | | |  _  | |___ ___) | | ___) |
-# |____/ |_| |_| \_| |_| |_| |_|_____|____/___|____/
-#
 .PHONY: synth
 synth: $(RESULTS_DIR)/1_synth.odb
-
-# ==============================================================================
-
-
-# Run Synthesis using yosys
-#-------------------------------------------------------------------------------
 
 .PHONY: yosys-dependencies
 yosys-dependencies: $(YOSYS_DEPENDENCIES)
 
-# AUTO_MEMORIES: detect memories in the RTL pre-synthesis and generate
-# .lib/.lef macro views for them. Experimental; see
-# docs/user/AutoMemories.md.
+# AUTO_MEMORIES: infer RTL memories pre-synthesis (see docs/user/AutoMemories.md).
 ifeq ($(AUTO_MEMORIES),1)
 $(RESULTS_DIR)/memories_inferred.json: $(VERILOG_FILES) $(SCRIPTS_DIR)/memories/extract_memories.tcl
 	mkdir -p $(RESULTS_DIR) $(LOG_DIR)
@@ -318,17 +257,12 @@ $(RESULTS_DIR)/memories.json: $(RESULTS_DIR)/memories_inferred.json $(ADDITIONAL
 yosys-dependencies: $(RESULTS_DIR)/memories.json
 $(RESULTS_DIR)/1_1_yosys_canonicalize.rtlil: $(RESULTS_DIR)/memories.json
 $(RESULTS_DIR)/memories/blackboxes.txt: $(RESULTS_DIR)/memories.json ;
-# The generated LEFs are part of the KLayout technology the GDS merge
-# reads the final DEF with. Synthesis writes its own memories;
-# AUTO_MEMORIES_DIR is where the stages after it read them, as
-# INPUT_RESULTS_DIR is where a stage reads its input, and another
-# variant's blackboxes.txt has no rule here.
+# klayout.lyt needs generated memory LEFs; AUTO_MEMORIES_DIR may point to another
+# variant whose blackboxes.txt has no rule here.
 $(OBJECTS_DIR)/klayout.lyt: $(AUTO_MEMORIES_DIR)/blackboxes.txt
 endif
 
-# OpenROAD stages read binary liberty (.blib) files from a cache shared by
-# all designs in $(WORK_HOME)/objects/binary_libs, see
-# scripts/write_binary_libs.tcl. Yosys reads the text libraries.
+# Cache binary liberty (.blib) files for OpenROAD under $(WORK_HOME)/objects/binary_libs.
 .PHONY: binary-libs
 binary-libs:
 	$(UNSET_AND_MAKE) do-binary-libs
@@ -339,9 +273,8 @@ do-binary-libs:
 	$(RUN_CMD) --log $(abspath $(LOG_DIR)/write_binary_libs.tmp.log) --tee -- $(OPENROAD_CMD) $(SCRIPTS_DIR)/write_binary_libs.tcl
 	mv $(LOG_DIR)/write_binary_libs.tmp.log $(LOG_DIR)/write_binary_libs.log
 
-# do-binary-libs renames its log into place only when it succeeds, so a
-# failed conversion runs again. clean_all and clean_binary_libs delete the
-# log with the cache it records, so the next make fills the cache again.
+# The log is renamed into place only on success, so a failed conversion reruns.
+# clean_all and clean_binary_libs delete it, so the next make refills the cache.
 $(LOG_DIR)/write_binary_libs.log: $(LIB_FILES) \
   $(foreach corner,$(shell echo $(CORNERS) | tr '[:lower:]' '[:upper:]'),$($(corner)_LIB_FILES))
 	$(UNSET_AND_MAKE) do-binary-libs
@@ -379,32 +312,17 @@ clean_synth:
 	rm -f $(LOG_DIR)/1_*
 	rm -f $(SYNTH_STATS)
 
-# ==============================================================================
-#  _____ _     ___   ___  ____  ____  _        _    _   _
-# |  ___| |   / _ \ / _ \|  _ \|  _ \| |      / \  | \ | |
-# | |_  | |  | | | | | | | |_) | |_) | |     / _ \ |  \| |
-# |  _| | |__| |_| | |_| |  _ <|  __/| |___ / ___ \| |\  |
-# |_|   |_____\___/ \___/|_| \_\_|   |_____/_/   \_\_| \_|
-#
 .PHONY: floorplan
 floorplan: $(RESULTS_DIR)/2_floorplan.odb
 
-# ==============================================================================
-
 UNSET_VARS = for var in $(UNSET_VARIABLES_NAMES); do unset $$var; done
 
-# FILE_MAKEFILE is needed when ORFS is invoked with
-# `make --file=$FLOW_DIR/Makefile` or `make --directory $FLOW_DIR`.
-#
-# However, on some versions of make, MAKEFILE_LIST can be empty, so
-# don't expand it in that case.
+# Needed when ORFS is invoked with `make --file=` or `make --directory`.
+# Omit --file when MAKEFILE_LIST is empty on some Make versions.
 FILE_MAKEFILE ?= $(if $(firstword $(MAKEFILE_LIST)),--file=$(firstword $(MAKEFILE_LIST)),)
 
-# UNSET_VARS clears MAKEFLAGS too, so the sub-make gets the command-line
-# variables from SUB_MAKE, as command-line variables again. Each one is a
-# single shell word holding the value this make sees: single-quoted, with
-# ' escaped for the shell and $ for the sub-make. Only the shell running
-# the recipe parses it, so quotes, $ and spaces reach the sub-make intact.
+# UNSET_VARS clears MAKEFLAGS, so forward command-line vars explicitly as single
+# shell-quoted words (escaping ' for bash and $ for sub-make).
 SUB_MAKE_ARG = '$(subst ','\'',$1=$(subst $$,$$$$,$($1)))'
 SUB_MAKE = $(MAKE) $(foreach V,$(COMMAND_LINE_ARGS),$(call SUB_MAKE_ARG,$V)) --no-print-directory $(FILE_MAKEFILE) DESIGN_CONFIG=$(DESIGN_CONFIG)
 UNSET_AND_MAKE = @bash -c '$(UNSET_VARS); "$$@"' -- $(SUB_MAKE)
@@ -431,32 +349,12 @@ web_$(1):
 	$(2)=$(RESULTS_DIR)/$(1) $(OPENROAD_WEB_CMD) $(SCRIPTS_DIR)/open.tcl
 endef
 
-# Separate dependency checking and doing a step. This can
-# be useful to retest a stage without having to delete the
-# target, or when building a wafer thin layer on top of
-# ORFS using CMake, Ninja, Bazel, etc. where makefile
-# dependency checking only gets in the way.
-#
-# Note that there is no "do-synth" step as it is a special
-# first step that for usecases such as Bazel where it should
-# always be built when invoked. Latter stages in the build process
-# are conditionally built by the Bazel implementation.
-#
-# A "do-synth" step would be welcomed, but it isn't strictly necessary
-# for the Bazel use-case.
-#
-# do-floorplan, do-place, do-cts, do-grt, do-route, do-finish are the
-# supported interface to execute those stages without checking
-# for dependencies.
-#
-# The do- substeps of each of these stages are subject to change.
-#
-# $(1) stem, e.g. 2_1_floorplan
-# $(2) dependencies
-# $(3) tcl script step
-# $(4) extension of result, default .odb; an .odb result comes with
-#     its .sdc, declared as one grouped target
-# $(5) folder of target, default $(RESULTS_DIR)
+# Define a target with dependency checks and an unconditional do-<stem> target
+# (for external build systems and stage reruns). Public entry points:
+# do-floorplan, do-place, do-cts, do-grt, do-route, do-finish.
+# Substeps are subject to change; there is no do-synth because, in Bazel,
+# synthesis is always built when invoked.
+# Args: (1) stem, (2) deps, (3) tcl script, (4) ext [default .odb+.sdc], (5) dir [$(RESULTS_DIR)].
 define do-step
 $(if $(filter-out .odb,$(4)),$(if $(5),$(5),$(RESULTS_DIR))/$(1)$(4):,$(RESULTS_DIR)/$(1).odb $(RESULTS_DIR)/$(1).sdc &:) $(2)
 	$$(UNSET_AND_MAKE) do-$(1)
@@ -476,13 +374,7 @@ do-$(1): $(DO_STEP_DEPS_$(1)) $(OBJECTS_DIR)/copyright.txt
 	$(SCRIPTS_DIR)/flow.sh $(1) $(3)
 endef
 
-# generate make rules to copy an .odb and its .sdc, if a dependency
-# change and a do- sibling rule that copies them unconditionally.
-#
-# The files are copied within the $(RESULTS_DIR)
-#
-# $(1) stem of target, e.g. 2_floorplan
-# $(2) stem of the files to be copied, e.g. 2_4_floorplan_pdn
+# Copy $(2).{odb,sdc} to $(1).{odb,sdc} in $(RESULTS_DIR), plus unconditional do-$(1).
 define do-copy
 $(RESULTS_DIR)/$(1).odb $(RESULTS_DIR)/$(1).sdc &: $(RESULTS_DIR)/$(2).odb
 	$$(UNSET_AND_MAKE) do-$(1)
@@ -493,9 +385,6 @@ do-$(1):
 	cp $(RESULTS_DIR)/$(2).odb $(RESULTS_DIR)/$(1).odb
 endef
 
-# ==============================================================================
-
-# Custom target to go from synthesis to placement in a single OpenROAD run
 $(eval $(call do-step,1_3_floorplan_to_place, $(INPUT_RESULTS_DIR)/1_synth.odb,floorplan_to_place))
 
 $(eval $(call OPEN_GUI_SHORTCUT,yosys,1_2_yosys.v))
@@ -503,8 +392,6 @@ $(eval $(call OPEN_GUI_SHORTCUT,yosys,1_2_yosys.v))
 .PHONY: floorplan_to_place
 floorplan_to_place: $(RESULTS_DIR)/1_synth.odb
 	$(UNSET_AND_MAKE) do-1_3_floorplan_to_place
-
-# ==============================================================================
 
 ifeq ($(SYNTH_USE_SYN),1)
 $(eval $(call do-step,1_synth,$(VERILOG_FILES) $(SDC_FILE) $(TECH_LEF) $(SC_LEF) $(ADDITIONAL_LEFS) $(LIB_FILES),synth_syn))
@@ -534,16 +421,10 @@ endif
 
 $(eval $(call do-step,2_1_floorplan,$(INPUT_RESULTS_DIR)/1_synth.odb $(TECH_LEF) $(SC_LEF) $(ADDITIONAL_LEFS) $(FOOTPRINT) $(SIG_MAP_FILE) $(FOOTPRINT_TCL) $(LIB_FILES) $(IO_CONSTRAINTS),floorplan))
 
-# STEP 2: Macro Placement
-#-------------------------------------------------------------------------------
 $(eval $(call do-step,2_2_floorplan_macro,$(RESULTS_DIR)/2_1_floorplan.odb $(MACRO_PLACEMENT) $(MACRO_PLACEMENT_TCL),macro_place))
 
-# STEP 3: Tapcell and Welltie insertion
-#-------------------------------------------------------------------------------
 $(eval $(call do-step,2_3_floorplan_tapcell,$(RESULTS_DIR)/2_2_floorplan_macro.odb $(TAPCELL_TCL),tapcell))
 
-# STEP 4: PDN generation
-#-------------------------------------------------------------------------------
 $(eval $(call do-step,2_4_floorplan_pdn,$(RESULTS_DIR)/2_3_floorplan_tapcell.odb $(PDN_TCL),pdn))
 
 $(eval $(call do-copy,2_floorplan,2_4_floorplan_pdn))
@@ -558,36 +439,21 @@ clean_floorplan:
 	rm -f $(REPORTS_DIR)/2_*
 	rm -f $(LOG_DIR)/2_*
 
-# ==============================================================================
-#  ____  _        _    ____ _____
-# |  _ \| |      / \  / ___| ____|
-# | |_) | |     / _ \| |   |  _|
-# |  __/| |___ / ___ \ |___| |___
-# |_|   |_____/_/   \_\____|_____|
-#
 .PHONY: place
 place: $(RESULTS_DIR)/3_place.odb
-# ==============================================================================
-# STEP 1: Global placement without placed IOs, timing-driven, and routability-driven.
-#-------------------------------------------------------------------------------
+
 $(eval $(call do-step,3_1_place_gp_skip_io,$(INPUT_RESULTS_DIR)/2_floorplan.odb $(LIB_FILES),global_place_skip_io))
 
 $(eval $(call do-step,3_2_place_iop,$(RESULTS_DIR)/3_1_place_gp_skip_io.odb,io_placement))
 
-# STEP 3: Global placement with placed IOs, timing-driven, and routability-driven.
-#-------------------------------------------------------------------------------
 $(eval $(call do-step,3_3_place_gp,$(RESULTS_DIR)/3_2_place_iop.odb $(LIB_FILES),global_place))
 
-# STEP 4: Resizing & Buffering
-#-------------------------------------------------------------------------------
 $(eval $(call do-step,3_4_place_resized,$(RESULTS_DIR)/3_3_place_gp.odb,resize))
 
 .PHONY: clean_resize
 clean_resize:
 	rm -f $(RESULTS_DIR)/3_4_place_resized.odb
 
-# STEP 5: Detail placement
-#-------------------------------------------------------------------------------
 $(eval $(call do-step,3_5_place_dp,$(RESULTS_DIR)/3_4_place_resized.odb,detail_place))
 
 $(eval $(call do-copy,3_place,3_5_place_dp))
@@ -596,8 +462,6 @@ $(eval $(call do-copy,3_place,3_5_place_dp))
 do-place:
 	$(UNSET_AND_MAKE) do-3_1_place_gp_skip_io do-3_2_place_iop do-3_3_place_gp do-3_4_place_resized do-3_5_place_dp do-3_place
 
-# Clean Targets
-#-------------------------------------------------------------------------------
 .PHONY: clean_place
 clean_place:
 	rm -f $(RESULTS_DIR)/3_*place*.odb
@@ -606,20 +470,9 @@ clean_place:
 	rm -f $(REPORTS_DIR)/3_*
 	rm -f $(LOG_DIR)/3_*
 
-
-# ==============================================================================
-#   ____ _____ ____
-#  / ___|_   _/ ___|
-# | |     | | \___ \
-# | |___  | |  ___) |
-#  \____| |_| |____/
-#
 .PHONY: cts
 cts: $(RESULTS_DIR)/4_cts.odb
-# ==============================================================================
 
-# Run TritonCTS
-# ------------------------------------------------------------------------------
 ifeq ($(LEC_CHECK),1)
 DO_STEP_DEPS_4_1_cts += check-kepler-formal
 endif
@@ -642,14 +495,6 @@ clean_cts:
 	rm -f  $(REPORTS_DIR)/4_*
 	rm -rf $(LOG_DIR)/4_*
 
-
-# ==============================================================================
-#  ____   ___  _   _ _____ ___ _   _  ____
-# |  _ \ / _ \| | | |_   _|_ _| \ | |/ ___|
-# | |_) | | | | | | | | |  | ||  \| | |  _
-# |  _ <| |_| | |_| | | |  | || |\  | |_| |
-# |_| \_\\___/ \___/  |_| |___|_| \_|\____|
-#
 .PHONY: route
 route: $(RESULTS_DIR)/5_route.odb
 
@@ -657,15 +502,8 @@ route: $(RESULTS_DIR)/5_route.odb
 globalroute: grt
 grt: $(RESULTS_DIR)/5_1_grt.odb
 
-# ==============================================================================
-
-
-# STEP 1: Run global route
-#-------------------------------------------------------------------------------
 $(eval $(call do-step,5_1_grt,$(INPUT_RESULTS_DIR)/4_cts.odb $(FASTROUTE_TCL) $(PRE_GLOBAL_ROUTE_TCL),global_route))
 
-# STEP 2: Run detailed route
-#-------------------------------------------------------------------------------
 $(eval $(call do-step,5_2_route,$(INPUT_RESULTS_DIR)/5_1_grt.odb,detail_route))
 
 $(eval $(call do-step,5_3_fillcell,$(RESULTS_DIR)/5_2_route.odb,fillcell))
@@ -687,13 +525,6 @@ clean_route:
 	rm -f  $(REPORTS_DIR)/5_*
 	rm -f  $(LOG_DIR)/5_*
 
-# ==============================================================================
-#  _____ ___ _   _ ___ ____  _   _ ___ _   _  ____
-# |  ___|_ _| \ | |_ _/ ___|| | | |_ _| \ | |/ ___|
-# | |_   | ||  \| || |\___ \| |_| || ||  \| | |  _
-# |  _|  | || |\  || | ___) |  _  || || |\  | |_| |
-# |_|   |___|_| \_|___|____/|_| |_|___|_| \_|\____|
-#
 .PHONY: finish
 finish: $(LOG_DIR)/6_report.log \
         $(RESULTS_DIR)/6_final.v \
@@ -704,7 +535,7 @@ finish: $(LOG_DIR)/6_report.log \
 elapsed:
 	-@$(PYTHON_EXE) $(UTILS_DIR)/genElapsedTime.py -d $(BLOCK_LOG_FOLDERS) $(LOG_DIR)
 
-# Useful when working with macros, see elapsed time for all macros in platform
+# Report elapsed time across all designs/variants in $(PLATFORM).
 .PHONY: elapsed-all
 elapsed-all:
 	@$(PYTHON_EXE) $(UTILS_DIR)/genElapsedTime.py -d $(shell find $(WORK_HOME)/logs/$(PLATFORM)/*/*/ -type d)
@@ -728,8 +559,7 @@ $(RESULTS_DIR)/6_final.odb $(RESULTS_DIR)/6_final.sdc: $(LOG_DIR)/6_report.log
 # route not skipped); generate_abstract reads it in that case.
 $(RESULTS_DIR)/6_final.spef: $(LOG_DIR)/6_report.log
 
-# The final results are called 6_final.*, so it is convenient when scripting
-# to have the names of the artifacts match the name of the target
+# Alias finish/do-finish to match 6_final.* artifact names.
 .PHONY: do-final
 do-final: do-finish
 
@@ -744,7 +574,7 @@ do-finish:
 generate_abstract: $(RESULTS_DIR)/6_final.gds $(RESULTS_DIR)/6_final.def  $(RESULTS_DIR)/6_final.v $(RESULTS_DIR)/6_final.sdc $(RESULTS_DIR)/6_final.spef
 	$(UNSET_AND_MAKE) do-generate_abstract
 
-# Set ABSTRACT_SOURCE if you want to create an abstract from another stage than 6_final.
+# Set ABSTRACT_SOURCE to build an abstract from a stage other than 6_final.
 .PHONY: do-generate_abstract
 do-generate_abstract:
 	mkdir -p $(LOG_DIR) $(REPORTS_DIR)
@@ -765,8 +595,6 @@ check-klayout:
 .PHONY: gds
 gds: $(GDS_FINAL_FILE)
 
-# Merge wrapped macros using Klayout
-#-------------------------------------------------------------------------------
 $(WRAPPED_GDSOAS): $(OBJECTS_DIR)/klayout_wrap.lyt $(WRAPPED_LEFS)
 	$(RUN_CMD) --log $(abspath $(LOG_DIR)/6_merge_$(basename $(notdir $@)).log) --tee -- \
 	        $(PYTHON_EXE) $(UTILS_DIR)/def2stream.py \
@@ -777,8 +605,6 @@ $(WRAPPED_GDSOAS): $(OBJECTS_DIR)/klayout_wrap.lyt $(WRAPPED_LEFS)
 	        --tech-file=$(OBJECTS_DIR)/klayout_wrap.lyt \
 	        --layer-map=$(GDS_LAYER_MAP)
 
-# Merge GDS using Klayout
-#-------------------------------------------------------------------------------
 $(GDS_MERGED_FILE): $(RESULTS_DIR)/6_final.def $(OBJECTS_DIR)/klayout.lyt $(GDSOAS_FILES) $(WRAPPED_GDSOAS) $(SEAL_GDSOAS)
 	$(UNSET_AND_MAKE) do-gds-merged
 
@@ -860,16 +686,6 @@ clean_finish:
 	rm -rf $(REPORTS_DIR)/6_*.rpt
 	rm -f  $(LOG_DIR)/6_*
 
-
-# ==============================================================================
-#  __  __ ___ ____   ____
-# |  \/  |_ _/ ___| / ___|
-# | |\/| || |\___ \| |
-# | |  | || | ___) | |___
-# |_|  |_|___|____/ \____|
-#
-# ==============================================================================
-
 .PHONY: check-openroad
 check-openroad:
 	@if [ "$(strip $(OPENROAD_IS_VALID))" != "true" ]; then \
@@ -905,8 +721,6 @@ nuke: clean_issues
 	rm -rf $(WORK_HOME)/results $(WORK_HOME)/logs $(WORK_HOME)/reports $(WORK_HOME)/objects
 	rm -f $(OBJECTS_DIR)/copyright.txt
 
-# DEF/GDS/OAS viewer shortcuts
-#-------------------------------------------------------------------------------
 .PHONY: $(foreach file,$(RESULTS_DEF) $(RESULTS_GDS) $(RESULTS_OAS),klayout_$(file))
 $(foreach file,$(RESULTS_DEF) $(RESULTS_GDS) $(RESULTS_OAS),klayout_$(file)): klayout_%: check-klayout $(OBJECTS_DIR)/klayout.lyt
 	$(KLAYOUT_CMD) -nn $(OBJECTS_DIR)/klayout.lyt $(RESULTS_DIR)/$*
@@ -923,22 +737,17 @@ $(foreach file,$(RESULTS_DEF),$(eval $(call OPEN_GUI,$(file),DEF_FILE)))
 $(foreach file,$(RESULTS_ODB),$(eval $(call OPEN_GUI,$(file),ODB_FILE)))
 $(foreach file,$(RESULTS_V),$(eval $(call OPEN_GUI,$(file),V_FILE)))
 
-# Write a def for the corresponding odb
 $(foreach file,$(RESULTS_ODB),$(file).def): %.def:
 	ODB_FILE=$(RESULTS_DIR)/$* DEF_FILE=$(RESULTS_DIR)/$@ $(OPENROAD_CMD) $(SCRIPTS_DIR)/write_def.tcl
-#
-# Write a verilog for the corresponding odb
+
 $(foreach file,$(RESULTS_ODB),$(file).v): %.v:
 	ODB_FILE=$(RESULTS_DIR)/$* VERILOG_FILE=$(RESULTS_DIR)/$@ $(OPENROAD_CMD) $(SCRIPTS_DIR)/write_verilog.tcl
 
-# Drop into yosys with all environment variables, useful to for instance
-# debug synthesis, or run other commands aftewards, such as "show" to
-# generate a .dot file of the design to visualize designs.
+# Interactive yosys shell with exported flow environment variables.
 .PHONY: yosys
 yosys:
 	$(YOSYS_EXE)
 
-# Drop into a bash shell with all environment variables, useful for debugging
 .PHONY: bash
 bash:
 	bash --init-file <(echo "PS1='\[\e[32m\]Makefile Environment \[\e[0m\] \w $ '")
@@ -959,8 +768,6 @@ run:
 	@mkdir -p $(RESULTS_DIR) $(LOG_DIR) $(REPORTS_DIR) $(OBJECTS_DIR)
 	$(RUN_CMD) --log $(abspath $(LOG_DIR)/$(RUN_LOG_NAME_STEM).log) --tee -- $(OPENROAD_CMD) -no_splash $(if $(filter %.py,$(RUN_SCRIPT)),-python) $(RUN_SCRIPT)
 
-# Utilities
-#-------------------------------------------------------------------------------
 include $(UTILS_DIR)/utils.mk
 export PRIVATE_DIR ?= ../../private_tool_scripts
 -include $(PRIVATE_DIR)/private.mk

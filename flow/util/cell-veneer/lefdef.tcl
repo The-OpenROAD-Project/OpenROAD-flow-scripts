@@ -683,6 +683,7 @@ proc get_line_width { layer_name points } {
   }
 }
 
+# The second point is an XY location or a VIA name; a VIA name is not extended.
 proc get_extended_line { layer_name points } {
   if { [llength [lindex $points 1]] == 1 } {
     return "( [lindex $points 0] ) [lindex $points 1]"
@@ -799,8 +800,6 @@ proc write { design } {
     }
     out "END PINS"
   }
-
-  ##### Generating via rules
 
   if { [dict exists $design physical_viarules] } {
     out ""

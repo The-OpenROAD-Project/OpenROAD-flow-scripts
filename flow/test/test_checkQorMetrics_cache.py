@@ -99,8 +99,7 @@ class CacheTest(unittest.TestCase):
         self.addCleanup(sleep.stop)
         checkQorMetrics.local_merge_base.cache_clear()
         self.addCleanup(checkQorMetrics.local_merge_base.cache_clear)
-        # git and the sweep log use the current directory. An empty directory
-        # outside any repository keeps this checkout out of both.
+        # Isolate git and sweep log from this checkout by running in a temp dir.
         previous = os.getcwd()
         os.chdir(self.tmp_dir.name)
         self.addCleanup(os.chdir, previous)
@@ -182,7 +181,7 @@ class CacheTest(unittest.TestCase):
         self.save()
         cases = {
             AREA: 1101,  # LowerIsBetter padding: <= 1100
-            SLACK: -0.81,  # PeriodPadding: >= -0.8, whatever the rule says
+            SLACK: -0.81,  # PeriodPadding: >= -0.8
             DRC: 1,  # Direct LowerIsBetter: <= baseline
         }
         for name, value in cases.items():
@@ -204,7 +203,6 @@ class CacheTest(unittest.TestCase):
         self.assertEqual(status, 0, lines)
 
     def test_offline_equal_rule_needs_the_exact_value(self):
-        # Direct Equal and Direct Timing rules compare ==: any change fails.
         count = "floorplan__design__io__count"
         for comparison in ("Equal", "Timing"):
             reply = dict(
@@ -242,8 +240,6 @@ class CacheTest(unittest.TestCase):
         self.assertEqual(status, 2)
 
     def test_unjudged_reply_keeps_the_previous_cache(self):
-        # A missing API key or a wrong job name gets such a reply for a design
-        # that has a real baseline.
         self.save()
         replies = (
             {"status": "no_baseline", "baselineStrategy": "none", "metrics": []},
@@ -273,9 +269,7 @@ class CacheTest(unittest.TestCase):
         self.assertTrue(any("2 passed, 0 failed, 1 missing" in l for l in lines))
 
     def test_metric_unsent_at_save_is_not_passed(self):
-        # The slack was -inf at save time, so it was left out of the request and
-        # the dashboard sent no rule for it. Online, a later finite slack is
-        # judged. Offline, the cache cannot judge it, so the run must not PASS.
+        # Metric dropped as -inf at save time has no saved rule and cannot pass offline.
         reply = dict(
             REPLY, metrics=[m for m in REPLY["metrics"] if m["metricName"] != SLACK]
         )
@@ -299,7 +293,6 @@ class CacheTest(unittest.TestCase):
             lines,
         )
         self.assertFalse(any("The cache holds no rule" in l for l in lines))
-        # A failed rule still fails the run.
         failing = self.write_metadata(**{SLACK: -5.0, AREA: 2000})
         status, lines, _ = self.run_check(
             ["--offline-cache", self.cache_dir], metadata=failing
@@ -325,8 +318,6 @@ class CacheTest(unittest.TestCase):
         self.assertFalse(any("DASHBOARD_API_KEY" in l for l in lines))
 
     def test_non_finite_metrics_are_left_out_as_online(self):
-        # Online, non-finite values are left out of the request and the rest
-        # is judged. Offline must judge the same metrics.
         self.save()
         metadata = self.write_metadata(**{AREA: float("nan"), SLACK: float("-inf")})
         status, lines, requests = self.run_check(
@@ -376,8 +367,8 @@ class CacheTest(unittest.TestCase):
                     self.assertTrue(any(" is damaged: " in l for l in lines), lines)
 
     def test_too_deeply_nested_cache_is_error(self):
-        # Only some Python versions raise RecursionError for a deeply nested
-        # file, so the test makes the decoder raise it.
+        # Force RecursionError directly since nested-JSON depth limits vary by
+        # Python version.
         self.save()
         real_load = qorCache.json.load
 
@@ -393,13 +384,10 @@ class CacheTest(unittest.TestCase):
         self.assertTrue(any("Save the cache again" in l for l in lines))
 
     def test_malformed_cache_is_error(self):
-        # A save writes only a judged reply, so each of these is a damaged file.
-        # Each must give ERROR for its run, not a verdict or a crash.
         def drop_saved_at(cache):
             del cache["savedAt"]
 
         def drop_area_base(cache):
-            # A rule with a limit but no baseline value is not an absent metric.
             cache["rules"][0]["baseValue"] = None
 
         def clear_active_rule(cache):
@@ -464,7 +452,6 @@ class CacheTest(unittest.TestCase):
                 self.assertTrue(any("Save the cache again" in l for l in lines))
 
     def test_unreadable_cache_entry_is_error(self):
-        # Only a missing file means no cache. Here the entry is a directory.
         os.makedirs(self.cache_file())
         status, lines, _ = self.run_check(["--offline-cache", self.cache_dir])
         self.assertEqual(status, 1, lines)
@@ -513,8 +500,6 @@ class CacheTest(unittest.TestCase):
         self.assertEqual(lines[-1], "QoR check: PASS")
 
     def test_nightly_pass_keeps_the_previous_cache(self):
-        # A nightly run passes with no baseline build: nothing was compared, so
-        # there is nothing to save, and that is not a failure.
         self.save()
         reply = dict(
             REPLY,
@@ -536,9 +521,6 @@ class CacheTest(unittest.TestCase):
             self.assertEqual(json.load(cache_file)["baseBuildId"], 42)
 
     def test_unusable_reply_fails_the_save(self):
-        # A judged reply with a rule this script cannot replay, for example a
-        # new dashboard mode, means the cache would hide that rule offline. The
-        # save fails and keeps the earlier file.
         self.save()
         cache_file = Path(self.cache_file())
         previous = cache_file.read_bytes()
@@ -573,10 +555,8 @@ class CacheTest(unittest.TestCase):
                 self.assertEqual(cache_file.read_bytes(), previous)
 
     def test_judged_metric_without_a_rule_fails_the_save(self):
-        # The cache keeps no per-metric status, and replay reports a metric
-        # with no baseline value and no limit as missing from the baseline. A
-        # failed metric in that form would replay as PASS, so the save fails
-        # and keeps the earlier file.
+        # Without a rule, replay treats metrics as missing; reject judged unruled
+        # replies.
         self.save()
         cache_file = Path(self.cache_file())
         previous = cache_file.read_bytes()
@@ -628,8 +608,6 @@ class CacheTest(unittest.TestCase):
         self.assertEqual(lines[-1], "QoR check: PASS")
 
     def test_offline_resolves_no_baseline(self):
-        # The cache fixes the baseline. A local merge base lookup would only
-        # add git calls and could reject a run the cache can judge.
         self.save()
         os.environ["DASHBOARD_MERGE_BASE"] = "upstream/master"
         with patch.object(
@@ -653,8 +631,6 @@ class CacheTest(unittest.TestCase):
                     )
 
     def test_offline_ignores_the_job_name(self):
-        # CI often exports DASHBOARD_JOB_NAME. Offline, the cache fixes the
-        # baseline, so no branch is looked up and no pipeline is named.
         self.save()
         os.environ["DASHBOARD_BRANCH"] = "feature-branch"
         with patch.object(
@@ -782,8 +758,7 @@ class CacheTest(unittest.TestCase):
             ["--save-cache", "a", "--only-prefix", "synth__"],
             ["--offline-cache", "a", "--beta"],
             ["--offline-cache", "a", "--api-url", "https://example.invalid"],
-            # An empty value, such as an unset shell variable, must not fall
-            # back to an online check.
+            # Empty values must not silently fall back to an online check.
             ["--offline-cache", ""],
             ["--save-cache", ""],
         ):
@@ -841,7 +816,6 @@ class CachedOperatorTest(unittest.TestCase):
 
 class WriteJsonAtomicallyTest(unittest.TestCase):
     def test_failed_cleanup_keeps_the_write_error(self):
-        # The report must name the full disk, not the failed cleanup after it.
         def full_disk(content, cache_file, **kwargs):
             raise OSError(errno.ENOSPC, "No space left on device")
 
@@ -866,7 +840,6 @@ class JudgeCachedRuleTest(unittest.TestCase):
         return qorCache.judge_cached_rule(saved, target)["deltaPct"]
 
     def test_negative_baseline_keeps_the_sign_of_the_change(self):
-        # A worse slack (-0.5 to -0.6) is a negative change, as on the dashboard.
         self.assertAlmostEqual(self.delta(-0.5, -0.6), -20.0)
         self.assertAlmostEqual(self.delta(-0.5, -0.4), 20.0)
 

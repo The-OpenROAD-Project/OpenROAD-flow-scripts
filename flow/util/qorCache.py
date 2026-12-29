@@ -5,10 +5,8 @@ import math
 import os
 import time
 
-# Bump when the cache file layout changes, so an old cache is rejected rather
-# than misread.
+# Bump when cache schema changes to reject stale files.
 CACHE_FORMAT = 1
-# The per-metric reply fields that describe the rule, not the run that was sent.
 CACHED_RULE_FIELDS = (
     "metricName",
     "baseValue",
@@ -40,8 +38,8 @@ def cache_record(result, endpoint, job_name):
         "baseCommitSha": response.get("baseCommitSha"),
         "baselineStrategy": response.get("baselineStrategy"),
         "baselinePipeline": response.get("baselinePipeline"),
-        # The dashboard sends rules only for the metrics it receives, so the
-        # cache cannot judge a metric this request left out.
+        # Track sent metrics; unsent metrics have no saved rules and cannot pass
+        # offline.
         "sentMetrics": result["sent_metrics"],
         "rules": [
             {field: metric.get(field) for field in CACHED_RULE_FIELDS}
@@ -64,8 +62,7 @@ def write_json_atomically(path, content):
             temp_file.write("\n")
         os.replace(temp_path, path)
     finally:
-        # After the replace there is no temporary file. A failed cleanup must
-        # not hide the error that stopped the write.
+        # Ignore cleanup errors so the original write exception is not masked.
         try:
             os.unlink(temp_path)
         except OSError:
@@ -91,9 +88,8 @@ def save_cache(results, cache_dir, endpoint, job_name):
             check_cache_record(record)
             check_unruled_metrics(result["response"])
         except CacheError as error:
-            # A nightly pass compares nothing, so there is nothing to save. Any
-            # other reply the cache cannot use means this script is out of date
-            # with the dashboard, so the save fails.
+            # Nightly-accepted passes have no baseline to cache; warn instead of
+            # failing.
             if (
                 result["status"] == "pass"
                 and record["baseBuildId"] is None
@@ -197,8 +193,6 @@ def check_rule(rule):
     cached_operator(rule)
 
 
-# The fields a cache record must have, and the test each value must pass. The
-# report formats these values, so a wrong type would stop the whole sweep.
 CACHE_FIELDS = {
     "baseBuildId": lambda value: isinstance(value, int) and not isinstance(value, bool),
     "baseCommitSha": is_text_or_none,
@@ -224,7 +218,6 @@ def check_cache_record(cache):
         or cache["format"] != CACHE_FORMAT
     ):
         raise CacheError(f"not a format {CACHE_FORMAT} cache record")
-    # A nightly run passes with no baseline build: nothing was compared.
     if cache.get("baseBuildId") is None:
         raise CacheError(
             f"no baseline build (strategy {cache.get('baselineStrategy')!r})"
@@ -267,9 +260,9 @@ def judge_cached_rule(rule, target):
             "status": "missing_from_baseline",
             "ruleSource": "none",
         }
-    # Floats, not the dashboard's decimals: the online path parses the reply as
-    # float, so the saved limit already has float precision. The verdicts can
-    # differ only for a target within one float step of the limit.
+    # Comparisons use float precision (same as json.loads on online replies).
+    # The dashboard uses decimals, so verdicts can differ within one float step
+    # of the limit.
     base, limit = rule["baseValue"], rule["thresholdValue"]
     operator = cached_operator(rule)
     if operator == "<=":
@@ -305,9 +298,7 @@ def load_cache(path):
         return None
     except OSError as error:
         raise CacheError(f"could not read {path}: {error}") from error
-    # json.JSONDecodeError is a ValueError. The decoder also raises a plain
-    # ValueError for an integer that is too long, and RecursionError for
-    # nesting that is too deep.
+    # Catch JSONDecodeError, oversized-int ValueError, and deep-nesting RecursionError.
     except (UnicodeError, ValueError, RecursionError) as error:
         raise CacheError(
             f"{path} is damaged: {error}. Save the cache again."
@@ -326,8 +317,6 @@ def replay_cache(cache_dir, payload):
     dashboard's format, so the report and the exit status are the same as
     online. Raises CacheError for an unusable file.
     """
-    # load_metadata already left out NaN and Infinity, for both paths, so
-    # every target here is finite.
     targets = payload["Metrics"]
 
     path = cache_path(
@@ -341,17 +330,14 @@ def replay_cache(cache_dir, payload):
         reply = {"status": "no_baseline", "baselineStrategy": f"no cache file {path}"}
         return reply, None
 
-    # The dashboard reports only the metrics it was sent, so a saved rule for a
-    # metric this run does not have is skipped, not reported as missing.
+    # Skip saved rules absent from this run to match dashboard behavior.
     metrics = [
         judge_cached_rule(rule, targets[rule["metricName"]])
         for rule in cache["rules"]
         if rule["metricName"] in targets
     ]
 
-    # A metric the saved request left out, for example one that was not finite
-    # then, has no saved rule, but the dashboard can have one. So a run that
-    # would pass is inconclusive until the cache is saved again.
+    # Treat metrics absent from sentMetrics as unjudged (inconclusive instead of pass).
     sent = set(cache["sentMetrics"])
     unjudged = sorted(name for name in targets if name not in sent)
     statuses = [metric["status"] for metric in metrics]

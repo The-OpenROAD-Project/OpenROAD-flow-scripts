@@ -7,7 +7,6 @@ PLATFORM=${2:-nangate45}
 # unittest does not allow dashes on test names
 PLATFORM_WITHOUT_DASHES="${PLATFORM//-/}"
 
-# run the commands in ORFS root dir
 echo "[INFO FLW-0029] Installing dependencies in virtual environment."
 cd ../
 ./tools/AutoTuner/installer.sh
@@ -30,8 +29,8 @@ if [ "$PLATFORM_WITHOUT_DASHES" == "asap7" ] && [ "$DESIGN_NAME" == "gcd" ]; the
   python3 -m unittest tools.AutoTuner.test.ref_file_check.RefFileCheck
 
   echo "Running AutoTuner resume test (only once)"
-  # Temporarily disable resume check test due to flakiness
-  #python3 -m unittest tools.AutoTuner.test.resume_check.ResumeCheck.test_tune_resume
+  # Disabled due to flakiness:
+  # python3 -m unittest tools.AutoTuner.test.resume_check.ResumeCheck.test_tune_resume
 
   echo "Running AutoTuner binary check (only once)"
   openroad_autotuner -h
