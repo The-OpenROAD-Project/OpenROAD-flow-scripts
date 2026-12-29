@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Fast regression tests for ORFS installer and Verific wrapper plumbing:
-# 1. etc/DependencyInstaller.sh legacy compatibility flags.
+# 1. etc/DependencyInstaller.sh rejection of removed legacy flags.
 # 2. build_openroad.sh --with-verific staging, forwarding, and cleanup in Docker
 #    mode (on both success and failure).
 # 3. build_openroad.sh --local --skip_openroad --with-verific forwarding of
@@ -14,20 +14,25 @@ REPO_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-# 1. DependencyInstaller.sh compatibility flags
+# 1. DependencyInstaller.sh rejects removed legacy flags
 for flag in \
     "-save-deps-prefixes=/etc/openroad_deps_prefixes.txt" \
     "-bazel" \
     "-threads=4" \
     "-yosys-ver=v0.68"
 do
-    out="$(bash "${REPO_ROOT}/etc/DependencyInstaller.sh" "${flag}" -h 2>&1)"
-    if ! grep -Fq "WARNING: ${flag} has no effect" <<<"${out}"; then
-        echo "FAIL: DependencyInstaller.sh did not warn cleanly for ${flag}" >&2
+    rc=0
+    err="$(bash "${REPO_ROOT}/etc/DependencyInstaller.sh" "${flag}" -h 2>&1 >/dev/null)" || rc=$?
+    if [[ "${rc}" -ne 1 ]]; then
+        echo "FAIL: DependencyInstaller.sh exited ${rc} instead of 1 for removed flag ${flag}: ${err}" >&2
+        exit 1
+    fi
+    if ! grep -Fq "unknown option: ${flag}" <<<"${err}"; then
+        echo "FAIL: DependencyInstaller.sh did not report unknown option on stderr for ${flag}: ${err}" >&2
         exit 1
     fi
 done
-echo "PASS: DependencyInstaller.sh compatibility flags"
+echo "PASS: DependencyInstaller.sh rejects removed legacy flags"
 
 # 2. build_openroad.sh --with-verific in Docker mode (success, failure, 0555/symlink, in-place, and unsafe paths)
 mkdir -p "$TMP/docker_repo/etc" "$TMP/docker_repo/tools/FakeRAM2.0/verific" "$TMP/docker_repo/vendor/verific" \
