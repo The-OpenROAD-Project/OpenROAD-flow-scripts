@@ -169,14 +169,14 @@ class CacheTest(unittest.TestCase):
 
     def test_offline_delta_from_a_zero_baseline(self):
         self.save()
-        args = ["--offline-cache", self.cache_dir, "--verbose"]
+        args = ["--offline-cache", self.cache_dir]
         for current, expected_delta in ((0, "+0.00"), (1, "n/a")):
             with self.subTest(current=current):
                 metadata = self.write_metadata(**{DRC: current})
                 _, lines, requests = self.run_check(args, metadata=metadata)
                 self.assertEqual(requests, [])
                 row = next(line for line in lines if line.startswith(f"| {DRC} "))
-                self.assertEqual(row.split("|")[-2].strip(), expected_delta)
+                self.assertEqual(row.split("|")[-3].strip(), expected_delta)
 
     def test_offline_fail_on_each_operator(self):
         self.save()
@@ -286,7 +286,7 @@ class CacheTest(unittest.TestCase):
         self.assertEqual(status, 0, lines)
         later = self.write_metadata(**{SLACK: -5.0})
         status, lines, _ = self.run_check(
-            ["--offline-cache", self.cache_dir, "--strict", "--verbose"],
+            ["--offline-cache", self.cache_dir, "--strict"],
             metadata=later,
         )
         self.assertEqual(status, 2, lines)
