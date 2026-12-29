@@ -12,6 +12,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DOCKER_HELPER = REPO_ROOT / "etc" / "DockerHelper.sh"
+DOCKER_TAG = REPO_ROOT / "etc" / "DockerTag.sh"
 VERIFY_SCRIPT = REPO_ROOT / "test" / "installer" / "verify.sh"
 LOCAL_SCRIPT = REPO_ROOT / "test" / "installer" / "local.sh"
 
@@ -106,6 +107,93 @@ class TestDockerHelper(unittest.TestCase):
                 self.assertEqual(
                     docker_args.count("fromImage=ubuntu:26.04"), 1, docker_args
                 )
+
+
+class TestDockerTag(unittest.TestCase):
+    @staticmethod
+    def _isolated_git_env():
+        env = {
+            key: val for key, val in os.environ.items() if not key.startswith("GIT_")
+        }
+        env["GIT_CONFIG_GLOBAL"] = os.devnull
+        env["GIT_CONFIG_NOSYSTEM"] = "1"
+        return env
+
+    def _make_tag_repo(self, root):
+        repo = root / "repo"
+        files = {
+            "docker/Dockerfile.builder": "FROM base\n",
+            "docker/Dockerfile.dev": "FROM ubuntu:26.04\n",
+            "Dockerfile": "FROM base\n",
+            "etc/DependencyInstaller.sh": "#!/bin/sh\n",
+            "etc/requirements-common_lock.txt": "pyyaml==6.0\n",
+            "etc/requirements-pip_lock.txt": "pip==25.0\n",
+            "tools/OpenROAD/etc/DependencyInstaller.sh": "#!/bin/sh\n",
+            "build_openroad.sh": "#!/bin/sh\n",
+            "dev_env.sh": "#!/bin/sh\n",
+            ".dockerignore": "build_openroad.log\n",
+            "etc/yosys/MODULE.bazel": 'module(name = "orfs_yosys")\n',
+            "etc/kepler-formal/MODULE.bazel": 'module(name = "orfs_kepler")\n',
+            "tools/FakeRAM2.0/run.py": "#!/usr/bin/env python3\n",
+        }
+        for rel_path, content in files.items():
+            path = repo / rel_path
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding="utf-8")
+        shutil.copy2(DOCKER_TAG, repo / "etc" / "DockerTag.sh")
+
+        env = self._isolated_git_env()
+        for git_args in (
+            ["init", "-q"],
+            ["add", "-f", "--", *files.keys(), "etc/DockerTag.sh"],
+            [
+                "-c",
+                "user.name=test",
+                "-c",
+                "user.email=test@example.com",
+                "-c",
+                "commit.gpgsign=false",
+                "commit",
+                "-qm",
+                "init",
+            ],
+        ):
+            res = subprocess.run(
+                ["git", *git_args],
+                cwd=repo,
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        return repo
+
+    def _run_tag(self, repo, flag):
+        res = subprocess.run(
+            ["bash", str(repo / "etc" / "DockerTag.sh"), flag],
+            cwd=repo,
+            env=self._isolated_git_env(),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        tag = res.stdout.strip()
+        self.assertRegex(tag, r"^[0-9a-f]{6}$")
+        return tag
+
+    def test_tools_tag_tracks_root_dockerignore(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = self._make_tag_repo(Path(tmp))
+            dev_tag = self._run_tag(repo, "-dev")
+            base_tools_tag = self._run_tag(repo, "-tools")
+            self.assertNotEqual(dev_tag, base_tools_tag)
+
+            (repo / ".dockerignore").write_text(
+                "build_openroad.log\nextra/\n", encoding="utf-8"
+            )
+            self.assertNotEqual(self._run_tag(repo, "-tools"), base_tools_tag)
 
 
 class TestInstallerScripts(unittest.TestCase):
