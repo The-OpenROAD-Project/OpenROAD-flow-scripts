@@ -66,15 +66,6 @@ clean_metadata:
 	rm -f $(REPORTS_DIR)/design-dir.txt
 	rm -f $(REPORTS_DIR)/metadata*.*
 
-# The golden designs/<platform>/<design>/metadata-<variant>-ok.json files
-# were removed with the report table that compared runs against them.
-.PHONY: update_metadata
-update_metadata:
-	@echo "[WARN] make update_metadata is deprecated and does nothing." \
-	      "The golden metadata-<variant>-ok.json files and the report table" \
-	      "that read them were removed. Baselines live in the QoR dashboard" \
-	      "(see docs/contrib/Metrics.md)."
-
 .PHONY: update_metadata_autotuner
 update_metadata_autotuner:
 	$(PYTHON_EXE) $(UTILS_DIR)/genMetrics.py -d $(DESIGN_NICKNAME) \
@@ -143,21 +134,6 @@ $(foreach script,$(ISSUE_SCRIPTS),$(script)_issue): %_issue :
 clean_issues:
 	rm -f $(foreach issue, $(ISSUE_SCRIPTS), $(issue)_*.tar.gz)
 	rm -f vars*.sh vars*.tcl vars*.gdb run-me*.sh
-
-$(RESULTS_DIR)/6_final_only_clk.def: $(RESULTS_DIR)/6_final.def
-	$(RUN_CMD) --tee -- $(OPENROAD_CMD) $(SCRIPTS_DIR)/deleteNonClkNets.tcl
-
-$(RESULTS_DIR)/6_final_no_power.def: $(RESULTS_DIR)/6_final.def
-	$(RUN_CMD) --tee -- $(OPENROAD_CMD) $(SCRIPTS_DIR)/deletePowerNets.tcl
-
-
-.PHONY: gallery
-gallery: check-klayout $(RESULTS_DIR)/6_final_no_power.def $(RESULTS_DIR)/6_final_only_clk.def
-	$(RUN_CMD) --log $(LOG_DIR)/6_1_merge.log --tee -- \
-	        klayout -z -nc -rx -rd gallery_json=util/gallery.json \
-	        -rd results_path=$(RESULTS_DIR) \
-	        -rd tech_file=$(OBJECTS_DIR)/klayout.lyt \
-	        -rm $(UTILS_DIR)/createGallery.py
 
 .PHONY: view_cells view_cells_web
 view_cells:
