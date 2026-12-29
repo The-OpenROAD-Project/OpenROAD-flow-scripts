@@ -36,6 +36,8 @@ entries:
     title: 3D Hybrid Bonding Yield Flow
   - file: contrib/Metrics.md
     title: Metrics
+  - file: user/ClockTightening.md
+    title: Automated Clock Tightening
   - file: user/InstructionsForAutoTuner.md
     title: AutoTuner
 

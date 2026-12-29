@@ -185,8 +185,33 @@ else
 	@echo "No DRC_FILE defined."
 endif
 
-# Update the clock period sdc based on the worst slack reported by the final
-# (post global route) timing.
+# Propose shorter clock periods from completed run metrics and recheck them in
+# OpenROAD. tighten_clock writes $(RESULTS_DIR)/tightened_clks.sdc without
+# modifying $(SDC_FILE); update_sdc_clocks also updates $(SDC_FILE) in place.
+TIGHTEN_SHELL_QUOTE = '$(subst ','\'',$(1))'
+
+TIGHTEN_CLOCK_OPTS = \
+	$(if $(TIGHTEN_SLACK_PERCENT),--slack-percent=$(call TIGHTEN_SHELL_QUOTE,$(TIGHTEN_SLACK_PERCENT))) \
+	$(if $(TIGHTEN_MIN_STEP_PERCENT),--min-step-percent=$(call TIGHTEN_SHELL_QUOTE,$(TIGHTEN_MIN_STEP_PERCENT))) \
+	$(if $(TIGHTEN_CLOCK),--clock=$(call TIGHTEN_SHELL_QUOTE,$(TIGHTEN_CLOCK))) \
+	$(foreach clk,$(TIGHTEN_LINKED_CLOCKS),--linked-clock=$(call TIGHTEN_SHELL_QUOTE,$(clk))) \
+	$(if $(TIGHTEN_STAGE),--stage=$(call TIGHTEN_SHELL_QUOTE,$(TIGHTEN_STAGE))) \
+	$(if $(TIGHTEN_MIN_PERIOD),--min-period=$(call TIGHTEN_SHELL_QUOTE,$(TIGHTEN_MIN_PERIOD)))
+
+TIGHTEN_CLOCK_CMD = \
+	$(PYTHON_EXE) $(call TIGHTEN_SHELL_QUOTE,$(UTILS_DIR)/tighten_clock.py) \
+	    --logs=$(call TIGHTEN_SHELL_QUOTE,$(LOG_DIR)) \
+	    --reports=$(call TIGHTEN_SHELL_QUOTE,$(REPORTS_DIR)) \
+	    --results=$(call TIGHTEN_SHELL_QUOTE,$(RESULTS_DIR)) \
+	    --source-sdc=$(call TIGHTEN_SHELL_QUOTE,$(SDC_FILE)) \
+	    --output-sdc=$(call TIGHTEN_SHELL_QUOTE,$(RESULTS_DIR)/tightened_clks.sdc) \
+	    --report-json=$(call TIGHTEN_SHELL_QUOTE,$(REPORTS_DIR)/clock_tightening.json) \
+	    $(strip $(TIGHTEN_CLOCK_OPTS))
+
+.PHONY: tighten_clock
+tighten_clock:
+	$(TIGHTEN_CLOCK_CMD) --no-apply
+
 .PHONY: update_sdc_clocks
-update_sdc_clocks: $(RESULTS_DIR)/route.guide
-	cp $(RESULTS_DIR)/updated_clks.sdc $(SDC_FILE)
+update_sdc_clocks:
+	$(TIGHTEN_CLOCK_CMD) --apply

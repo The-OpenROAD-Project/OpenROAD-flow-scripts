@@ -30,6 +30,46 @@ proc get_power_file_scope_args { } {
   return $args
 }
 
+proc clock_setup_worst_slack { clk } {
+  set worst ""
+  foreach dir {-from -to} {
+    set paths [log_cmd find_timing_paths $dir $clk -sort_by_slack]
+    foreach path $paths {
+      if { [$path is_unconstrained] } {
+        continue
+      }
+      set slack [sta::time_sta_ui [$path slack]]
+      if { ![string is double -strict $slack] || $slack != $slack || abs($slack) >= 1e29 } {
+        continue
+      }
+      if { $worst eq "" || $slack < $worst } {
+        set worst $slack
+      }
+      break
+    }
+  }
+  return $worst
+}
+
+proc report_clock_setup_slack { when filename } {
+  set fileId [open $filename a]
+  puts $fileId "\n=========================================================================="
+  puts $fileId "$when report_clock_setup_slack"
+  puts $fileId "--------------------------------------------------------------------------"
+  foreach clk [sta::sort_by_name [all_clocks]] {
+    set clk_name [get_name $clk]
+    set period [get_property $clk period]
+    set slack [clock_setup_worst_slack $clk]
+    if { $slack ne "" } {
+      puts $fileId [format "%s period = %.4f setup_ws = %.4f" $clk_name $period $slack]
+      utl::metric_float "timing__setup__ws__clock:${clk_name}" $slack
+    } else {
+      puts $fileId [format "%s period = %.4f setup_ws = unconstrained" $clk_name $period]
+    }
+  }
+  close $fileId
+}
+
 proc report_metrics { stage when { include_erc true } { include_clock_skew true } } {
   if { $::env(SKIP_REPORT_METRICS) } {
     return
@@ -56,6 +96,7 @@ proc report_metrics { stage when { include_erc true } { include_clock_skew true 
   report_worst_slack >> $filename
   report_worst_slack_metric
   report_worst_slack_metric -hold
+  report_clock_setup_slack $when $filename
 
   report_puts "\n=========================================================================="
   report_puts "$when report_clock_min_period"
