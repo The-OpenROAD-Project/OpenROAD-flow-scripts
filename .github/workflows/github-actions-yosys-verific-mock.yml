@@ -1,8 +1,4 @@
 name: Yosys Verific option
-# Builds Yosys with --config=verific against the mock Verific in
-# etc/yosys/test/mock_verific and synthesises asap7/hello-vhdl with it, so
-# the option, the install and the flow's verific branch are tested without
-# a Verific license. See etc/yosys/README.md.
 on:
   push:
     branches:
@@ -52,10 +48,8 @@ jobs:
         with:
           fetch-depth: 1
       - name: Ensure host tools for Bazel and wrapper tests
-        # GitHub-hosted ubuntu runners preinstall bazelisk, but self-hosted
-        # runners do not. Download a SHA-256 verified bazelisk into
-        # RUNNER_TEMP instead of using setup-bazel, which overwrites
-        # ~/.bazelrc on persistent self-hosted runners.
+        # Self-hosted runners lack bazelisk; download into RUNNER_TEMP instead of
+        # setup-bazel, which overwrites ~/.bazelrc on persistent runners.
         run: |
           if ! command -v bazelisk >/dev/null 2>&1; then
             case "$(uname -m)" in

@@ -49,7 +49,6 @@ class BaseSweepSmokeTest(unittest.TestCase):
         self.config = os.path.abspath(
             os.path.join(cur_dir, "../src/autotuner/distributed-sweep-example.json")
         )
-        # make sure this json only has 1 key called "CTS_CLUSTER_SIZE" and 4 possible values
         with open(self.config) as f:
             contents = json.load(f)
             assert len(contents.keys()) == 1, "Must be size 1"

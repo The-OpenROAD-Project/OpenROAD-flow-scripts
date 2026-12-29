@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# Keep every .bazelversion file in ORFS equal to the one in tools/OpenROAD, so
-# that all the flow tools build with one Bazel version.
-#
-# etc/yosys and etc/kepler-formal need their own files: Docker builds copy
-# those folders without tools/OpenROAD or the root of the repository.
+# etc/yosys and etc/kepler-formal need their own .bazelversion files because
+# Docker builds copy those directories without the repo root or tools/OpenROAD.
 set -euo pipefail
 
 usage() {

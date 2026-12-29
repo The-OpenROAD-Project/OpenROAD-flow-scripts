@@ -35,8 +35,7 @@ fi
 
 repo_dir="$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 
-# A linked git worktree stores a host-only gitdir path in .git, which does not
-# resolve inside the container when setup.sh runs git submodule status.
+# Host-only gitdir paths in linked worktrees do not resolve inside the container.
 if [[ -f "${repo_dir}/.git" ]]; then
     echo "Cannot run local installer from a linked git worktree (${repo_dir}/.git is a file); use a full clone." >&2
     exit 2
@@ -49,8 +48,7 @@ docker_args=(
     -e "DEBIAN_FRONTEND=noninteractive"
 )
 
-# Mount node-local Git mirrors read-only when present (used by Jenkins pods
-# whose checkouts borrow objects through .git/objects/info/alternates).
+# Mount node-local Git mirrors read-only for checkouts using .git/objects/info/alternates.
 if [[ -n "${GIT_MIRRORS_DIR:-}" && -d "${GIT_MIRRORS_DIR}" ]]; then
     docker_args+=(-v "${GIT_MIRRORS_DIR}:${GIT_MIRRORS_DIR}:ro")
 fi

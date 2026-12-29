@@ -2,7 +2,6 @@
 
 set -euo pipefail
 
-# allow this script to be invoked from any folder
 DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 
 if [[ "$OSTYPE" == "darwin"* ]] && [[ $EUID -eq 0 ]]; then
@@ -16,9 +15,7 @@ if [[ "$OSTYPE" != "darwin"* ]] && [[ $EUID -ne 0 ]]; then
 fi
 
 tmpfile=$(mktemp)
-# any error messages from this command will stand out
-# more clearly when run as a separate command rather than
-# being piped
+# Run separately, not in a pipe, so git errors stand out and set -e stops the script.
 git submodule status --recursive > "$tmpfile"
 
 if grep -q "^-" "$tmpfile"; then
@@ -28,9 +25,6 @@ if grep -q "^-" "$tmpfile"; then
     sudo -u $SUDO_USER git submodule update --init --recursive
   fi
 elif grep -q "^+" "$tmpfile"; then
-  # Make it easy for users who are not hacking ORFS to do the right thing,
-  # run with current submodules, at the cost of having ORFS
-  # hackers disable this test manually when hacking setup.sh
   echo "Submodules are not up to date, run 'git submodule update --recursive' and try again"
   exit 1
 fi
@@ -51,8 +45,6 @@ fi
 if [[ "$OSTYPE" == "darwin"* ]]; then
   "$DIR/etc/DependencyInstaller.sh" -common -prefix="$DIR/dependencies"
 else
-  # The Python packages, the klayout module among them, go into
-  # $DIR/.venv, which env.sh puts first on PATH.
   sudo -u $SUDO_USER env VIRTUAL_ENV="$DIR/.venv" \
     "$DIR/etc/DependencyInstaller.sh" -common -prefix="$DIR/dependencies"
 fi

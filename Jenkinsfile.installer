@@ -1,7 +1,6 @@
 @Library('utils') _
 
-// Follow Jenkinsfile's pod/VM selection so the coordinator and installer stages
-// agree on the controller's agent mode.
+// Evaluate utilDefaultK8s() once so coordinator and installer stages share the same agent mode.
 boolean k8s = utilDefaultK8s()
 if (k8s) {
     k8sPodTemplate(coordinator: true, cloud: utilPickCloud()) {
