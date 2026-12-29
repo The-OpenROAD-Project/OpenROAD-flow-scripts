@@ -71,3 +71,4 @@ export OPT_POST_GRT_WNS = 0
 
 # Kepler Formal on the final netlist needs more memory than the CI VM has
 export LEC_CHECK = 0
+export SEC_CHECK = 0

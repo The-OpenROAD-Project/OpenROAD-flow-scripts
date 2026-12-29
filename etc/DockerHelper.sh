@@ -5,7 +5,6 @@ set -euo pipefail
 cd "$(dirname $(readlink -f $0))/../"
 
 baseDir="$(pwd)"
-# docker hub organization/user from where to pull/push images
 org=openroad
 
 DOCKER_CMD="docker"
@@ -17,7 +16,6 @@ usage: $0 [CMD] [OPTIONS]
 
   CMD:
   create                        Create a docker image
-  test                          Test the docker image
   push                          Push the docker image to Docker Hub
 
   OPTIONS:
@@ -38,6 +36,11 @@ usage: $0 [CMD] [OPTIONS]
   -no-constant-build-dir        Do not use constant build directory
   -buildArgs=<ARGS>             Additional build arguments to pass to docker buildx
   -h -help                      Show this message and exits
+
+  ENVIRONMENT OVERRIDES:
+  IMAGE_NAME_OVERRIDE           Override the output image name (without tag)
+  FROM_IMAGE_OVERRIDE           Override the base image name (without tag for builder)
+  FROM_IMAGE_TAG_OVERRIDE       Override the dev base image tag for builder/master
 
 EOF
     exit "${1:-1}"
@@ -64,33 +67,22 @@ _setup() {
     fi
     case "${target}" in
         "builder" | "master")
-            fromImage="${FROM_IMAGE_OVERRIDE:-"${org}/flow-${os}-dev"}:${imageTag}"
+            fromImage="${FROM_IMAGE_OVERRIDE:-"${org}/flow-${os}-dev"}:${FROM_IMAGE_TAG_OVERRIDE:-${imageTag}}"
             context="."
             buildArgs+=" --build-arg numThreads=${numThreads}"
             # Git can otherwise find the ORFS repository above a tool directory.
-            local or_version yosys_commit
+            local or_version
             if [[ -e tools/OpenROAD/.git ]] &&
                 or_version=$(git -C tools/OpenROAD describe --tags \
                     --match '[0-9][0-9]Q[0-9]' --always --dirty 2>/dev/null); then
                 echo "OpenROAD version: ${or_version}"
                 buildArgs+=" --build-arg openroadVersion=${or_version}"
             fi
-            if [[ -e tools/yosys/.git ]] &&
-                yosys_commit=$(git -C tools/yosys rev-parse --short=9 HEAD 2>/dev/null); then
-                if ! git -C tools/yosys diff --quiet HEAD --; then
-                    yosys_commit+="-dirty"
-                fi
-                echo "Yosys commit: ${yosys_commit}"
-                buildArgs+=" --build-arg yosysCommit=${yosys_commit}"
-            fi
             ;;
         "dev" )
             fromImage="${FROM_IMAGE_OVERRIDE:-$osBaseImage}"
             cp tools/OpenROAD/etc/DependencyInstaller.sh etc/InstallerOpenROAD.sh
             context="etc"
-            local yosys_ver
-            yosys_ver=v$(grep 'yosys_ver =' tools/yosys/docs/source/conf.py | awk -F'"' '{print $2}')
-            options+=" -yosys-ver=${yosys_ver}"
             buildArgs+=" --build-arg \"options=${options}\" ${noConstantBuildDir}"
             ;;
         *)
@@ -99,7 +91,7 @@ _setup() {
             ;;
     esac
     imagePath="${imageName}:${imageTag}"
-    buildArgs+=" ${buildArgs} --build-arg fromImage=${fromImage}"
+    buildArgs+=" --build-arg fromImage=${fromImage}"
     file="docker/Dockerfile.${target}"
 }
 
@@ -150,7 +142,6 @@ _push() {
 
     if [[ "${target}" == "master" ]]; then
         tag=$(./etc/DockerTag.sh -master)
-        # Create builder image
         ./etc/DockerHelper.sh create -os=${os} -target=builder \
             2>&1 | tee build/create-${os}-${target}-${tag}.log
 
@@ -168,7 +159,6 @@ _push() {
         else
             ${DOCKER_CMD} push ${orfsTag}
 
-            # Only tag and push as latest if requested
             if [[ "${pushLatest}" == 1 ]]; then
                 ${DOCKER_CMD} tag ${orfsTag} "${org}/orfs:latest"
                 ${DOCKER_CMD} push "${org}/orfs:latest"
@@ -178,11 +168,6 @@ _push() {
     fi
 }
 
-#
-# MAIN
-#
-
-# script has at least 1 argument, the rule
 if [[ $# -lt 1 ]]; then
     echo "Too few arguments" >&2
     _help
@@ -195,18 +180,17 @@ fi
 _rule="_${1}"
 shift 1
 
-# check if the rule is exists
 if [[ -z $(command -v "${_rule}") ]]; then
     echo "Command ${_rule/_/} not found" >&2
     _help
 fi
 
-# default values, can be overwritten by command line arguments
 os="ubuntu26.04"
 target="dev"
 numThreads="-1"
 tag=""
 buildArgs=""
+options=""
 dryRun=0
 pushLatest=0
 
@@ -216,7 +200,7 @@ while [ "$#" -gt 0 ]; do
             _help 0
             ;;
         -ci )
-            options+=" -ci"
+            options="${options:+${options} }-ci"
             ;;
         -dry-run )
             dryRun=1

@@ -12,7 +12,7 @@ the appropriate repository or start a discussion.
 ## How can I contribute?
 
 Thank you for your willingness to contribute. Please see the
-[Getting Involved](../contrib/GettingInvolved) guide.
+[Getting Involved](../contrib/GettingInvolved.md) guide.
 
 ## How do I update OpenROAD-flow-scripts?
 

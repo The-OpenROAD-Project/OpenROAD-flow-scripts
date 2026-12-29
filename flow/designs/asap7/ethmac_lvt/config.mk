@@ -21,3 +21,4 @@ export RECOVER_POWER          = 1
 # sequential check does not yet cover logic crossing between them.
 export SEC_CHECK = 0
 export SETUP_REPAIR_PHASES = PARALLEL_EVAL
+export REBUFFER_SIZE_DRIVER = 1

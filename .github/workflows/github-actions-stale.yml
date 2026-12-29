@@ -10,9 +10,7 @@ jobs:
     runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && 'self-hosted-ubuntu-26.04' || 'ubuntu-26.04' }}
 
     permissions:
-      # Required to label and close stale issues.
       issues: write
-      # Required to label and close stale pull requests.
       pull-requests: write
       # Required to save state between runs
       actions: write
@@ -35,5 +33,6 @@ jobs:
             it open.
           close-issue-reason: not_planned
           exempt-issue-labels: pinned,security
-          exempt-pr-labels: pinned,security
+          # Keep Dependabot PRs open so blocked updates remain visible.
+          exempt-pr-labels: pinned,security,dependencies
           operations-per-run: 100

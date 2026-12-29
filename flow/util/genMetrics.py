@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
 
-# This scripts attempts to extract relevant data from a completed flow design
-# and save it into a 'metadata.json'. It achieves this by looking for specific
-# information in specific files using regular expressions
-# -----------------------------------------------------------------------------
-
 import hashlib
 import os
 import shlex
@@ -59,18 +54,9 @@ def parse_args():
     return args
 
 
-# Functions
-# =============================================================================
-# Main function to do specific extraction of patterns from a file
-
-# This function will look for a regular expression 'pattern' in a 'file', and
-# set the key, 'jsonTag', to the value found. The specific 'occurrence' selects
-# which occurrence it uses (default -1, i.e., last). If pattern not found, it
-# will print an error and set the value to N/A. If a 'defaultNotFound' is set,
-# it will use that instead.  If count is set to True, it will return the count
-# of the pattern.
-
-
+# Set jsonTag to the match of pattern in file selected by occurrence (default -1,
+# the last). If nothing matches, use defaultNotFound (default N/A). If count is
+# True, store the number of matches instead.
 def extractTagFromFile(
     jsonTag,
     jsonFile,
@@ -98,10 +84,8 @@ def extractTagFromFile(
 
         if parsedMetrics:
             if count:
-                # Return the count
                 jsonFile[jsonTag] = len(parsedMetrics)
             else:
-                # Note: This gets the specified occurrence
                 value = parsedMetrics[occurrence]
                 value = value.strip()
                 try:
@@ -109,7 +93,6 @@ def extractTagFromFile(
                 except BaseException:
                     jsonFile[jsonTag] = str(value)
         else:
-            # Only print a warning if the defaultNotFound is not set
             print(
                 "[WARN] Tag {} not found in {}.".format(jsonTag, file),
                 "Will use {}.".format(defaultNotFound),
@@ -140,9 +123,6 @@ def extractGnuTime(prefix, jsonFile, file):
     )
 
 
-#
-#  Extract clock info from sdc file
-#
 def read_sdc(file_name):
     clkList = []
 
@@ -167,10 +147,6 @@ def read_sdc(file_name):
 
     clkList.sort()
     return clkList
-
-
-# Main
-# =============================================================================
 
 
 def git_head_commit(git_exe, folder):
@@ -225,6 +201,31 @@ def openroad_binary():
     return shlex.split(os.environ.get("OPENROAD_EXE", "openroad"))[-1]
 
 
+# Stage logs and metric prefixes; without 1_2_yosys.log (SYNTH_USE_SYN=1),
+# 1_synth.log maps to "synth" instead of "synth_odb".
+STAGE_LOG_FILES = (
+    ("synth_canonicalize", "1_1_yosys_canonicalize.log"),
+    ("synth", "1_2_yosys.log"),
+    ("synth_odb", "1_synth.log"),
+    ("floorplan", "2_1_floorplan.log"),
+    ("floorplan_macro", "2_2_floorplan_macro.log"),
+    ("floorplan_tap", "2_3_floorplan_tapcell.log"),
+    ("floorplan_pdn", "2_4_floorplan_pdn.log"),
+    ("globalplace_skip_io", "3_1_place_gp_skip_io.log"),
+    ("globalplace_io", "3_2_place_iop.log"),
+    ("globalplace", "3_3_place_gp.log"),
+    ("placeopt", "3_4_place_resized.log"),
+    ("detailedplace", "3_5_place_dp.log"),
+    ("cts", "4_1_cts.log"),
+    ("globalroute", "5_1_grt.log"),
+    ("detailedroute", "5_2_route.log"),
+    ("fillcell", "5_3_fillcell.log"),
+    ("finish_fill", "6_1_fill.log"),
+    ("finish", "6_report.log"),
+    ("finish_merge", "6_1_merge.log"),
+)
+
+
 def extract_metrics(
     cwd, platform, design, flow_variant, output, hier_json, logPath, rptPath, resultPath
 ):
@@ -257,23 +258,15 @@ def extract_metrics(
         )
     metrics_dict["run__flow__variant"] = flow_variant
 
-    # Synthesis
-    # =========================================================================
     merge_jsons(logPath, metrics_dict, "1_*.json")
 
-    # Netlist hashes: fingerprints of the canonical RTLIL (pre-ABC) and
-    # the final post-synthesis Verilog, so a QoR check can flag when
-    # bazel-built vs make-built yosys disagree for the same RTL.
+    # Hash pre-ABC RTLIL and post-synth Verilog to catch Bazel vs Make yosys drift.
     metrics_dict["synth__canonical_netlist__hash"] = file_sha1(
         resultPath + "/1_1_yosys_canonicalize.rtlil"
     )
     metrics_dict["synth__netlist__hash"] = file_sha1(resultPath + "/1_2_yosys.v")
 
-    # Clocks
-    # =========================================================================
-    # Prefer the floorplan SDC; on a synthesis-only tree (e.g. the "syn"
-    # flow variant stops after 1_synth) fall back to the canonicalized
-    # synthesis SDC, which carries the same create_clock lines.
+    # Fall back to 1_synth.sdc on synthesis-only runs where 2_floorplan.sdc is absent.
     sdc_file = resultPath + "/2_floorplan.sdc"
     if not os.path.isfile(sdc_file):
         sdc_file = resultPath + "/1_synth.sdc"
@@ -281,23 +274,12 @@ def extract_metrics(
     metrics_dict["constraints__clocks__count"] = len(clk_list)
     metrics_dict["constraints__clocks__details"] = clk_list
 
-    # Floorplan
-    # =========================================================================
     merge_jsons(logPath, metrics_dict, "2_*.json")
-
-    # Place
-    # =========================================================================
     merge_jsons(logPath, metrics_dict, "3_*.json")
-
-    # CTS
-    # =======================================================================
     merge_jsons(logPath, metrics_dict, "4_*.json")
-
-    # Global Route
-    # =========================================================================
     merge_jsons(logPath, metrics_dict, "5_*.json")
-    # Guarded so a synthesis-only tree doesn't pollute the metadata with
-    # "ERR" values for stages that never ran.
+
+    # Skip absent logs on synthesis-only runs to avoid writing "ERR" metrics.
     if os.path.isfile(logPath + "/5_1_grt.log"):
         extractTagFromFile(
             "globalroute__timing__clock__slack",
@@ -306,8 +288,6 @@ def extract_metrics(
             logPath + "/5_1_grt.log",
         )
 
-    # Finish
-    # =========================================================================
     merge_jsons(logPath, metrics_dict, "6_*.json")
     if os.path.isfile(rptPath + "/6_finish.rpt"):
         extractTagFromFile(
@@ -317,42 +297,17 @@ def extract_metrics(
             rptPath + "/6_finish.rpt",
         )
 
-    extractGnuTime("finish", metrics_dict, logPath + "/6_report.log")
-
-    # Accumulate time
-    # =========================================================================
-
-    extractGnuTime("synth", metrics_dict, logPath + "/1_synth.log")  # syn
-    extractGnuTime("synth", metrics_dict, logPath + "/1_2_yosys.log")  # yosys
-    extractGnuTime("floorplan", metrics_dict, logPath + "/2_1_floorplan.log")
-    extractGnuTime("floorplan_io", metrics_dict, logPath + "/2_2_floorplan_io.log")
-    extractGnuTime(
-        "floorplan_macro", metrics_dict, logPath + "/2_3_floorplan_macro.log"
-    )
-    extractGnuTime(
-        "floorplan_tap", metrics_dict, logPath + "/2_4_floorplan_tapcell.log"
-    )
-    extractGnuTime("floorplan_pdn", metrics_dict, logPath + "/2_5_floorplan_pdn.log")
-    extractGnuTime(
-        "globalplace_skip_io", metrics_dict, logPath + "/3_1_place_gp_skip_io.log"
-    )
-    extractGnuTime("globalplace_io", metrics_dict, logPath + "/3_2_place_iop.log")
-    extractGnuTime("globalplace", metrics_dict, logPath + "/3_3_place_gp.log")
-    extractGnuTime("placeopt", metrics_dict, logPath + "/3_4_place_resized.log")
-    extractGnuTime("detailedplace", metrics_dict, logPath + "/3_5_place_dp.log")
-    extractGnuTime("cts", metrics_dict, logPath + "/4_1_cts.log")
-    extractGnuTime("globalroute", metrics_dict, logPath + "/5_1_grt.log")
-    extractGnuTime("fillcell", metrics_dict, logPath + "/5_2_fillcell.log")
-    extractGnuTime("detailedroute", metrics_dict, logPath + "/5_3_route.log")
-    extractGnuTime("finish_merge", metrics_dict, logPath + "/6_1_merge.log")
-    extractGnuTime("finish", metrics_dict, logPath + "/6_report.log")
+    has_yosys_log = os.path.isfile(os.path.join(logPath, "1_2_yosys.log"))
+    for prefix, log_name in STAGE_LOG_FILES:
+        if log_name == "1_synth.log" and not has_yosys_log:
+            prefix = "synth"
+        extractGnuTime(prefix, metrics_dict, os.path.join(logPath, log_name))
 
     failed = False
     total = timedelta()
     elapsed_seconds = {}
     for key in metrics_dict:
         if key.endswith("__runtime__total"):
-            # Big try block because Hour and microsecond is optional
             try:
                 t = datetime.strptime(metrics_dict[key], "%H:%M:%S.%f")
             except ValueError:
@@ -393,8 +348,6 @@ def extract_metrics(
     }
 
     if hier_json:
-        # Convert the Metrics dictionary to hierarchical format by stripping
-        # the stage as a 'key'
         hier_dict = defaultdict(dict)
         for metric in metrics_dict:
             key_list = metric.split("__", 1)

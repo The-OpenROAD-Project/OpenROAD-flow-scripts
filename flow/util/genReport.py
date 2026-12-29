@@ -528,8 +528,7 @@ design_list = dict()
 if __name__ == "__main__":
     for log_dir, dirs, files in sorted(os.walk(LOGS_FOLDER, topdown=False)):
         dir_list = log_dir.split(os.sep)
-        # Handles autotuner folders, which do not have `report.log` natively.
-        # TODO: Can we log something for autotuner?
+        # Skip nested autotuner directories and test/tune variants.
         if len(dir_list) != 4 or any(
             word in dir_list[-1] for word in SKIPPED_FLOW_VARIANT_KEYWORDS
         ):

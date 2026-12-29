@@ -44,7 +44,6 @@ DESIGN_PATH="${DESIGN_PATH:-./}"
 
 if [ $# -gt 0 ]; then
   if [ "${1#-}" = "$1" ]; then
-    # Legacy positional: <design> <platform> [config_mk] [variant] [target]
     DESIGN_NAME=${1:-$DESIGN_NAME}
     PLATFORM=${2:-$PLATFORM}
     CONFIG_MK=${3:-$CONFIG_MK}
@@ -92,14 +91,12 @@ REPORT_LOG_DIR=$("${__make[@]}" --no-print-directory -s print-LOG_DIR)
 REPORT_LOG_DIR=${REPORT_LOG_DIR#LOG_DIR: }
 rm -f "$REPORT_LOG_DIR/0_make.log"
 
-# turn off abort on error so we can always capture the result
+# Capture make's exit code without aborting.
 set +e
 
 read -r -a TARGET_ARR <<< "$TARGET"
 "${__make[@]}" "${TARGET_ARR[@]}" 2>&1 | tee -a "$LOG_FILE"
 
-# Save the return code to return as the overall status after we package
-# the results
 ret=$?
 
 # Make can fail on a prerequisite before any stage creates a log.
@@ -132,15 +129,14 @@ if [ -f "$PRIVATE_DIR/util/utils.mk" ] && [ -n "${RUN_CALIBRE+x}" ]; then
   fi
 fi
 
-# Only enabled abort on error at the end to allow script to reach make issue
+# Re-enable abort-on-error after exit code handling.
 set -e
 
 if [ -n "${MAKE_ISSUE+x}" ]; then
   "${__make[@]}" final_report_issue 2>&1 | tee -a "$LOG_FILE"
 fi
 
-# Find make targets
-set +x # These rules are noisy
+set +x # Suppress noisy make -np output.
 TARGETS=$("${__make[@]}" -np | grep -e '^[^ ]*:')
 if [ $ret -eq 0 ] && grep -q 'simulate:' <(echo "$TARGETS"); then
   echo "Start simulate"

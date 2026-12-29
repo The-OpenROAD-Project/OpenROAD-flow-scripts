@@ -15,6 +15,9 @@ entries:
       title: Claude Code in Docker
   - file: user/BuildLocally.md
     title: Build Locally
+    entries:
+    - file: user/OwnYosys.md
+      title: Run the Flow with Your Own Yosys
   - file: user/BuildWithWSL.md
     title: Build Using WSL
   - file: user/AddingNewDesign.md
@@ -23,17 +26,21 @@ entries:
     title: Flow Variables
   - file: user/AutoMemories.md
     title: Generated Memory Macros (AUTO_MEMORIES)
+  - file: user/ReportIssue.md
+    title: Reproduce and Debug a Run
   - file: user/KLayoutPythonDecks.md
     title: KLayout DRC and LVS Decks in Python
   - file: user/LargeDesigns.md
     title: Tips on building large design
+  - file: user/ThreeDFlow.md
+    title: 3D Hybrid Bonding Yield Flow
   - file: contrib/Metrics.md
     title: Metrics
   - file: user/InstructionsForAutoTuner.md
     title: AutoTuner
 
-- file: Manpage.md
-  title: Manpages
+- url: https://openroad.readthedocs.io/en/latest/
+  title: OpenROAD Documentation
 
 - file: contrib/GettingInvolved.md
   title: Getting Involved

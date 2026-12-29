@@ -68,6 +68,10 @@ proc do_placement { global_placement_args } {
   log_cmd global_placement {*}$all_args
 }
 
+# Size drivers with their buffer trees in timing-driven rebuffering.
+if { $::env(REBUFFER_SIZE_DRIVER) } {
+  log_cmd set_opt_config -rebuffer_size_driver true
+}
 do_placement $global_placement_args
 if { $place_ios } {
   log_cmd reset_placer_config

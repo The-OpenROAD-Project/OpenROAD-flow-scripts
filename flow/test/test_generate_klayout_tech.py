@@ -69,7 +69,6 @@ class TestReplaceLefFiles(unittest.TestCase):
     def test_empty_lefs(self):
         result = generate_klayout_tech.replace_lef_files(MINIMAL_LYT, [])
         self.assertNotIn("original.lef", result)
-        # Empty replacement removes the element content
         self.assertNotIn("<lef-files>", result)
 
 
@@ -93,7 +92,6 @@ class TestReplaceMapFiles(unittest.TestCase):
 
     def test_no_map_element_in_template(self):
         result = generate_klayout_tech.replace_map_files(MINIMAL_LYT, ["/some/map"])
-        # No map element to replace, content unchanged
         self.assertEqual(result, MINIMAL_LYT)
 
 
@@ -128,12 +126,8 @@ class TestGenerateKlayoutTech(unittest.TestCase):
 
         self.assertIn("<lef-files>", content)
         self.assertNotIn("original.lef", content)
-        # LEF paths are written as plain abspath (not relpath, not realpath):
-        # klayout's Layout.read resolves relative <lef-files> entries
-        # against the realpath of the DEF being merged, which under a
-        # Bazel sandbox is the bare execroot -- the in-flight sibling
-        # files only exist in the per-action sandbox.  Absolute paths
-        # bypass the relative-resolution dance.
+        # Paths use plain abspath (not relpath/realpath) for Bazel sandbox
+        # compatibility.
         self.assertIn(os.path.abspath(lef_path), content)
 
     def test_with_map_files(self):
@@ -156,9 +150,6 @@ class TestGenerateKlayoutTech(unittest.TestCase):
         with open(self.output) as f:
             content = f.read()
 
-        # Same abspath semantics as LEFs: map files are also written as
-        # plain absolute paths so klayout doesn't resolve them relative
-        # to the bare-execroot realpath of the input DEF.
         self.assertIn(os.path.abspath(map_path), content)
         self.assertNotIn("original.map", content)
 
@@ -183,7 +174,6 @@ class TestGenerateKlayoutTech(unittest.TestCase):
         with open(self.output) as f:
             content = f.read()
 
-        # Should have three lef-files elements
         self.assertEqual(content.count("<lef-files>"), 3)
 
 
@@ -206,7 +196,6 @@ class TestRealPlatformLyt(unittest.TestCase):
         )
         self.assertIn("<lef-files>replaced_tech.lef</lef-files>", result)
         self.assertIn("<lef-files>replaced_sc.lef</lef-files>", result)
-        # Original lef-files content should be gone
         self.assertNotIn("NangateOpenCellLibrary", result)
         self.assertNotIn("asap7_tech", result)
 

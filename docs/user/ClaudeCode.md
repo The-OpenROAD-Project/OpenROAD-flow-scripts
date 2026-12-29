@@ -7,7 +7,7 @@ cannot affect the host system beyond the mounted repository.
 
 The container supports:
 
-- Building and testing OpenROAD with **CMake** and **Bazel**
+- Building and testing OpenROAD with **Bazel**
 - Running **ORFS flows** (Makefile-based RTL-GDSII)
 - All file changes reflected on the host via volume mount
 
@@ -69,10 +69,10 @@ CONTAINER_NAME=claude-2 ./claude.sh
 When using `--shell`, tools are already on `PATH`:
 
 ```shell
-# CMake build
+# Build and install the ORFS tools locally
 ./build_openroad.sh --local --no_init -t $(nproc)
 
-# Bazel build
+# Build OpenROAD directly with Bazel
 cd tools/OpenROAD && bazel build //...
 
 # Run an ORFS flow
@@ -120,9 +120,14 @@ The setup consists of three files:
 Extends the `openroad/flow-ubuntu26.04-dev` base image (which has all
 OpenROAD build dependencies) with:
 
-- Java 21 and Bazelisk (for Bazel 8.x builds)
+- Java and Bazelisk
 - Node.js 22 LTS and Claude Code CLI
 - VS Code CLI, sudo, and other convenience tools
+
+The OpenJDK package in `docker/Dockerfile.claude` sets the Java version.
+At the ORFS root, Bazelisk reads the Bazel version from `.bazelversion`.
+Both `build_openroad.sh --local` and the direct Bazel example build OpenROAD with the version in `tools/OpenROAD/.bazelversion`.
+The local script also runs Bazelisk in `etc/yosys` and `etc/kepler-formal`, each with its own `.bazelversion`.
 
 No source code is copied into the image. Everything comes from the
 volume mount.

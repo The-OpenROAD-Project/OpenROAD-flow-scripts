@@ -34,11 +34,10 @@ EXCLUDED_VARS = re.compile(
     r")$"
 )
 
-# Executables and commands are machine specific, as are search paths;
-# a name with a dot is not a shell variable.
+# Machine-specific executables, commands, and search paths; names with dots are
+# not shell variables.
 EXCLUDED_PATTERNS = re.compile(r"_EXE$|PATH$|_CMD$|\.")
 
-# A path in a value starts at the value's start or after a separator.
 SEPARATOR = "[: \"']"
 
 SH_HEADER = (
@@ -46,7 +45,18 @@ SH_HEADER = (
     # *_EXE paths are machine specific and excluded; default to PATH lookup.
     "export PYTHON_EXE=${PYTHON_EXE:-python3}\n"
 )
+SH_FOOTER = (
+    # *_CMD values are machine specific and excluded; default after SCRIPTS_DIR
+    # is exported so formal_check.tcl finds RUN_CMD in direct openroad replays.
+    'export RUN_CMD="${RUN_CMD:-$PYTHON_EXE '
+    '${SCRIPTS_DIR:-${FLOW_HOME}/scripts}/run_command.py}"\n'
+)
 TCL_HEADER = "if { ![info exists env(PYTHON_EXE)] } { set env(PYTHON_EXE) python3 }\n"
+TCL_FOOTER = (
+    'if { (![info exists env(RUN_CMD)] || $env(RUN_CMD) eq "") '
+    "&& [info exists env(SCRIPTS_DIR)] } { "
+    "set env(RUN_CMD) [list $env(PYTHON_EXE) $env(SCRIPTS_DIR)/run_command.py] }\n"
+)
 
 
 def path_pattern(path):
@@ -68,10 +78,8 @@ def variables(issue_variables):
             continue
         name, value = line.split("=", 1)
         if name[:1].isdigit():
-            # not a valid shell name
             continue
         if value == "''":
-            # make's spelling of an empty value
             value = ""
         if "MAKEFILE" in name:
             continue
@@ -84,20 +92,16 @@ def relative_value(name, value, env, flow_root, orfs_root, work_root):
     """The value with its paths spelled so that it works on another
     machine."""
     if "SCRIPTS_DIR" in name:
-        # the scripts are in the archive, next to the vars files
         value = replace_path(value, flow_root, ".")
 
     if "PRESERVE_PATHS" not in env:
-        # Paths under WORK_HOME (a CI workspace, say) are relative to the
-        # archive's root, where makeIssue.py stores those files. Both the
-        # literal and the symlink-resolved WORK_HOME may appear. WORK_HOME
-        # inside FLOW_HOME is spelled through FLOW_HOME below.
+        # Rewrite literal and resolved WORK_HOME paths to relative archive paths;
+        # WORK_HOME inside FLOW_HOME is rewritten via FLOW_HOME below.
         for work_path in [env.get("WORK_HOME") or ".", work_root]:
             if work_path.endswith("/"):
                 work_path = work_path[:-1]
             if work_path.startswith("/") and work_path != flow_root:
-                # a path boundary after it, so that /tmp/work does not
-                # match /tmp/work_other
+                # Require a path boundary so /tmp/work does not match /tmp/work_other.
                 value = re.sub(
                     f"(^|{SEPARATOR}){path_pattern(work_path)}(/|{SEPARATOR}|$)",
                     lambda m: m.group(1) + "." + m.group(2),
@@ -134,6 +138,9 @@ def write_vars(basename, env):
         else:
             tcl.append(f'set env({name}) "{value}"\n')
             gdb.append(f"set env {name} {value}\n")
+
+    sh.append(SH_FOOTER)
+    tcl.append(TCL_FOOTER)
 
     for ext, lines in [("sh", sh), ("tcl", tcl), ("gdb", gdb)]:
         with open(f"{basename}.{ext}", "w") as f:

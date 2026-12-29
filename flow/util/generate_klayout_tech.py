@@ -57,15 +57,8 @@ def generate_klayout_tech(template_lyt, output_lyt, lef_files, map_files=None):
     with open(template_lyt, "r") as f:
         content = f.read()
 
-    # Write absolute (not relative, not realpath'd) LEF paths into the LYT.
-    # Klayout's Layout.read(def, layout_options) follows the symlinked input
-    # DEF to its realpath at the bare execroot and resolves relative
-    # <lef-files> entries from there.  Sibling intermediates like
-    # objects/klayout_tech.lef don't exist at the bare execroot during
-    # action execution -- they're only at the per-action sandbox -- so
-    # resolution fails with errno=2.  Plain abspath (NOT realpath, which
-    # would chase Bazel input-file symlinks back out to the bare execroot)
-    # keeps klayout pointed at the in-sandbox file.
+    # Use abspath (not relpath or realpath) so KLayout resolves in-sandbox
+    # intermediates rather than chasing Bazel symlinks to the bare execroot.
     resolved_lefs = [os.path.abspath(f) for f in lef_files]
 
     content = replace_lef_files(content, resolved_lefs)

@@ -32,11 +32,9 @@ def make_mock_pya(cells_before_read=None, cells_after_read=None, top_only_cells=
     """
     pya_mod = MagicMock()
 
-    # Technology mock
     tech = MagicMock()
     pya_mod.Technology.return_value = tech
 
-    # Main layout mock
     main_layout = MagicMock()
     pya_mod.Layout.side_effect = [main_layout]
 
@@ -45,25 +43,21 @@ def make_mock_pya(cells_before_read=None, cells_after_read=None, top_only_cells=
     if cells_after_read is None:
         cells_after_read = []
 
-    # each_cell returns different results before and after read
     main_layout.each_cell.side_effect = [
-        iter(cells_before_read),  # first call: before reading DEF
-        iter(cells_after_read),  # second call: clearing non-top cells
+        iter(cells_before_read),
+        iter(cells_after_read),
     ]
 
-    # top_only_layout is the second Layout() call
     top_only_layout = MagicMock()
 
     if top_only_cells is None:
         top_only_cells = []
 
-    # top_only each_cell called twice: missing cell check and orphan check
     top_only_layout.each_cell.side_effect = [
-        iter(top_only_cells),  # missing cell check
-        iter(top_only_cells),  # orphan cell check
+        iter(top_only_cells),
+        iter(top_only_cells),
     ]
 
-    # Override Layout side_effect to return both layouts
     pya_mod.Layout.side_effect = [main_layout, top_only_layout]
 
     top_cell = MagicMock()
@@ -363,7 +357,6 @@ class TestAutoMemoriesCells(unittest.TestCase):
     def test_names_from_blackboxes_txt(self):
         with tempfile.TemporaryDirectory() as memories:
             with open(os.path.join(memories, "blackboxes.txt"), "w") as f:
-                # a name per line, optionally followed by more columns
                 f.write("tage_entry_sram\nmbtb_entry_sram 491.400000\n\n")
             self.assertEqual(
                 def2stream.auto_memories_cells(
@@ -373,8 +366,7 @@ class TestAutoMemoriesCells(unittest.TestCase):
             )
 
     def test_missing_list_is_an_error(self):
-        # the flow always writes it; a missing list is a broken flow, not
-        # a design without generated macros
+        # A missing list indicates a broken flow, not an absence of generated macros.
         with tempfile.TemporaryDirectory() as memories:
             with self.assertRaisesRegex(RuntimeError, "blackboxes.txt is missing"):
                 def2stream.auto_memories_cells(
@@ -470,7 +462,6 @@ class TestSealFile(unittest.TestCase):
         seal_cell = MagicMock()
         seal_cell.name = "seal_ring"
         seal_cell.cell_index.return_value = 5
-        # top_cells returns original top + seal after reading seal file
         top_only_layout.top_cells.return_value = [top_cell, seal_cell]
 
         errors = def2stream.merge_gds(
@@ -536,9 +527,8 @@ class TestGdsFileMerging(unittest.TestCase):
             out_file="/tmp/out.gds",
         )
 
-        # read is called for DEF + 3 GDS files = 4 total
         read_calls = main_layout.read.call_args_list
-        self.assertEqual(len(read_calls), 4)  # 1 DEF + 3 GDS
+        self.assertEqual(len(read_calls), 4)
 
 
 class TestMain(unittest.TestCase):

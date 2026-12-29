@@ -1,12 +1,28 @@
 #!/usr/bin/env bash
 
-# Get the directory where the script is located
 script_dir="$(dirname "${BASH_SOURCE[0]}")"
 
-# Define the virtual environment name
+# Keep minimum in sync with requires-python in pyproject.toml.
+check_python() {
+    "$1" -c '
+import sys
+if sys.version_info < (3, 12):
+    sys.exit("ERROR: AutoTuner needs Python 3.12 or newer; %s is %s."
+             % (sys.executable, sys.version.split()[0]))
+'
+}
+
+check_python python3 || exit 1
+
 venv_name="autotuner_env"
-python3 -m venv "$script_dir/$venv_name"
-source "$script_dir/$venv_name/bin/activate"
+# venv completes a partial environment, but it keeps the interpreter of an
+# existing one. Check the Python version again after the activation.
+if ! { python3 -m venv "$script_dir/$venv_name" &&
+    source "$script_dir/$venv_name/bin/activate" &&
+    check_python python3; }; then
+    echo "Failed to set up $script_dir/$venv_name. Remove it and run this script again." >&2
+    exit 1
+fi
 
 retry_count=0
 max_retries=5
@@ -29,5 +45,9 @@ if [ "$success" = false ]; then
     exit 1
 fi
 
-pip3 install --no-cache-dir -e "$script_dir"
+if ! pip3 install --no-cache-dir -e "$script_dir"; then
+    echo "Failed to install AutoTuner."
+    deactivate
+    exit 1
+fi
 deactivate

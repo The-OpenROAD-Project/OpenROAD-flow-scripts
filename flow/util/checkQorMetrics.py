@@ -44,6 +44,11 @@ passes --branch and --commit (or DASHBOARD_BRANCH and DASHBOARD_COMMIT), since
 its checkout has no branch. A local run of a private platform does not need it:
 DASHBOARD_API_KEY alone lets the default pipelines resolve it.
 
+Each run's report has a table of every metric a rule evaluated, with its
+baseline, current value, limit, change and PASS/FAIL status (--quiet leaves
+the table out). It counts the metrics absent from the baseline build and
+names the first few.
+
 Exit status: 1 when the dashboard reports a failed rule for any checked run,
 when a metadata.json is missing, malformed, or holds no numeric metric, or
 when a --merge-base ref gives no merge base. 0 otherwise. A run the dashboard
@@ -53,6 +58,23 @@ run, which is not the same as failing it.
 --strict turns those into exit 2 (inconclusive) and 3 (unreachable) for a CI
 caller that wants to tell them apart. The last line of the report is
 `QoR check: PASS`, `FAIL`, `INCONCLUSIVE`, or `ERROR`.
+
+Offline use, for a site with no network access. Not the normal path:
+
+    # With network access: check as usual, and save each run's baseline and
+    # limits to DIR/<platform>/<design>/<variant>.json.
+    ./util/checkQorMetrics.py --save-cache DIR
+
+    # Without network access: judge the runs against the saved limits.
+    ./util/checkQorMetrics.py --offline-cache DIR
+
+The dashboard derives each limit from the baseline build and the rule alone,
+never from the metrics it was sent, so a saved limit gives the same verdict
+for any later run. The baseline and rules stay as they were when the cache was
+saved. Save from a full metadata.json: the dashboard returns only the rules
+for the metrics it receives. DASHBOARD_SAVE_CACHE and DASHBOARD_OFFLINE_CACHE
+set the same options for `make metadata-check`. A failure to save the cache
+exits 1.
 """
 
 import argparse
@@ -68,12 +90,16 @@ import time
 import urllib.error
 import urllib.request
 
-# Run from flow/ the way the other report scripts do (genReport.py,
-# genReportTable.py, uploadMetadata.py), so the walk root below is theirs.
-# A path the caller passed on the command line is relative to where the
-# caller was, not to flow/, so keep that directory to resolve it.
+# Bazel can launch this script with runpy, which omits its directory from sys.path.
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+
+import qorCache
+
+# Keep the caller's cwd for CLI path resolution before switching to flow/.
 INVOCATION_DIR = os.getcwd()
-os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+os.chdir(os.path.join(SCRIPT_DIR, ".."))
 
 REPORTS_FOLDER = "reports"
 METADATA_FILENAME = "metadata.json"
@@ -92,20 +118,18 @@ RETRY_ATTEMPTS = 3
 RETRY_BACKOFF_SECONDS = 1.0
 RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
 
-# metadata.json records the ORFS commit, but genMetrics.py writes the strings
-# "git not on PATH" / "not a git repo" / "N/A" there when it cannot resolve one.
+# genMetrics.py writes non-SHA sentinel strings when git commit lookup fails.
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 COMMIT_KEY = "run__flow__scripts_commit"
 
-# Tried in order when --merge-base is not set. In a fork clone (gh repo fork
-# --clone), origin is the fork, whose master can be far behind the project's,
-# and upstream is the project.
+# Prefer upstream over origin so fork clones compare against the project master.
 DEFAULT_MERGE_BASE_REFS = ("refs/remotes/upstream/master", "refs/remotes/origin/master")
 
 # NAME_W must match the first field width in ROW_FMT.
 NAME_W = 46
-ROW_FMT = "| {:46} | {:>12} | {:>12} | {:>12} | {:>7} |"
+ROW_FMT = "| {:46} | {:>12} | {:>12} | {:>12} | {:>7} | {:6} |"
 BANNER = "-" * 79
+ABSENT_NAMED = 10
 
 
 def fit(text, width):
@@ -117,9 +141,7 @@ def fmt_value(value):
     """Render a metric value without inventing precision it does not have."""
     if value is None:
         return "n/a"
-    # The API is trusted to send finite numbers here, but a report is not worth
-    # crashing over: show whatever arrived rather than raise. json.loads accepts
-    # the NaN/Infinity literals, and int() rejects both.
+    # Fall back to str(value) on NaN/Infinity or non-numeric API values.
     try:
         number = float(value)
         if number == int(number) and abs(number) < 1e15:
@@ -199,22 +221,15 @@ def load_metadata(path, only_prefix=None):
     if not isinstance(raw, dict):
         raise MetadataError(f"{path} is not a JSON object")
 
-    # The API takes a name -> number map, so every string value is dropped. That
-    # includes constraints__clocks__details, which is a list and is the clock
-    # period source for timing rules -- the dashboard reads it from the baseline build
-    # instead, so a baseline predating that metric degrades a PeriodPadding rule
-    # to a plain percentage band. Such a rule reports ruleSource
-    # 'rule_config_no_period' below rather than failing quietly.
+    # API expects numeric metrics only; clock periods are read from the baseline
+    # build (missing periods degrade PeriodPadding to rule_config_no_period).
     metrics = {
         key: value
         for key, value in raw.items()
         if isinstance(value, (int, float)) and not isinstance(value, bool)
     }
 
-    # __iter__N keys are numeric and would pass the filter, but ingestion folds
-    # the iteration index into a separate column, so no metric definition matches
-    # them and the dashboard discards them server-side. Dropping them here keeps the
-    # reported metric count honest.
+    # Drop __iter__N keys; the dashboard discards them, so omit from metric count.
     metrics = {key: value for key, value in metrics.items() if "__iter__" not in key}
 
     if only_prefix:
@@ -228,11 +243,8 @@ def load_metadata(path, only_prefix=None):
                 f"no numeric metric in {path} starts with " + " or ".join(only_prefix)
             )
 
-    # ORFS writes inf/-inf/NaN for a metric it could not compute (an unconstrained
-    # timing path reports -inf TNS). json.dumps renders those as bare Infinity/NaN
-    # tokens, which are not JSON: the dashboard rejects the whole request with
-    # HTTP 400, so one unusable metric would cost the run its verdict. A value
-    # that is not finite has nothing to compare against, so leave it out.
+    # Drop non-finite values; bare NaN/Infinity tokens are invalid JSON and cause
+    # the dashboard to reject the entire request with HTTP 400.
     dropped = sorted(key for key, value in metrics.items() if not math.isfinite(value))
     metrics = {key: value for key, value in metrics.items() if key not in dropped}
 
@@ -285,8 +297,7 @@ def git(*args):
 def merge_base_target(ref, *, exact=False):
     """Resolve a Git revision or an exact ref to its commit."""
     if exact:
-        # Revision lookup can fall back to a tag even when the name starts
-        # with refs/remotes/.
+        # Use show-ref so exact ref lookups cannot fall back to a tag.
         oid = git("show-ref", "--verify", "--hash", ref)
     elif ref.startswith("-"):
         return None
@@ -322,9 +333,7 @@ def local_merge_base(commit, ref, source=None):
     """
     if git("cat-file", "-e", f"{commit}^{{commit}}") is None:
         return None, None, None
-    # Empty output means no remote branch has the commit. None means git
-    # failed, so it is not known, and a pin could hide a valid baseline. That
-    # is a git fault, not the user's input, so it stays a warning.
+    # None means git failed (warn and leave unpinned); "" means no remote has it.
     remotes = git("for-each-ref", "--count=1", "--contains", commit, "refs/remotes")
     if remotes is None:
         return (
@@ -383,8 +392,7 @@ def post_check(endpoint, api_key, payload):
             "Accept": "application/json",
         },
     )
-    # Never accept the key as a flag: argv is visible to every other user on the
-    # machine through ps.
+    # Keep API key out of argv (visible via ps); pass via env and header only.
     if api_key:
         request.add_header("X-Api-Key", api_key)
 
@@ -401,8 +409,7 @@ def post_check(endpoint, api_key, payload):
         except Exception as error:  # urllib raises a wide family; none is fatal here
             error_message = str(error)
 
-        # Linear, not exponential: the whole sweep runs under one developer's
-        # attention, and the failures worth waiting out are seconds long.
+        # Linear backoff for brief transient failures.
         if attempt < RETRY_ATTEMPTS:
             time.sleep(RETRY_BACKOFF_SECONDS * attempt)
 
@@ -411,8 +418,7 @@ def post_check(endpoint, api_key, payload):
 
 def check_run(
     run,
-    endpoint,
-    api_key,
+    send,
     base_commit,
     job_name,
     only_prefix=None,
@@ -423,6 +429,8 @@ def check_run(
 ):
     """Checks one (platform, design, variant) and returns a result dict.
 
+    send takes the check payload and returns (reply, error_message), like
+    post_check. It may raise CacheError for an unusable offline cache.
     commit replaces the one metadata.json records. branch is sent only with a
     job_name: without one the dashboard ignores it and resolves the baseline
     from the commit alone. merge_base_ref, when set, pins a commit that no
@@ -438,9 +446,8 @@ def check_run(
         "response": None,
         "error": None,
         "metric_count": 0,
+        "sent_metrics": [],
         "dropped": [],
-        # How an automatic merge-base pin went: the pinned sha and its ref, the
-        # pin dropped because it had no build, or why no pin was made.
         "merge_base": None,
         "merge_base_ref": None,
         "unbuilt_merge_base": None,
@@ -448,21 +455,15 @@ def check_run(
     }
 
     def ask(payload):
-        response, error = post_check(endpoint, api_key, payload)
-        # render_run reads the response as a mapping. A well-formed endpoint
-        # always sends one, but a proxy error page or a bare JSON list would
-        # not, so reject it here instead of raising a level up.
+        response, error = send(payload)
+        # Reject non-dict JSON (e.g., proxy error pages) before render_run reads it.
         if error is None and not isinstance(response, dict):
             error = f"unexpected response type: {type(response).__name__}"
         return response, error
 
-    # One run's surprise must not take down the sweep: this is called from a
-    # thread pool, so an escaping exception would surface out of pool.map and
-    # skip the report for every other run. Report it as this run's error and let
-    # the other runs finish; exit_code() turns it into the documented status.
+    # Isolate per-run exceptions inside ThreadPoolExecutor so other runs still report.
     try:
-        # A bad local file is the caller's problem, not the service's: it gets
-        # its own status so it exits 1 instead of passing as inconclusive.
+        # Mark local input failures "invalid" (exit 1) rather than service "error".
         try:
             metrics, recorded_commit, dropped = load_metadata(
                 metadata_path, only_prefix
@@ -472,6 +473,7 @@ def check_run(
             result["error"] = str(error)
             return result
         result["metric_count"] = len(metrics)
+        result["sent_metrics"] = sorted(metrics)
         result["dropped"] = dropped
         commit = commit or recorded_commit
         result["commit"] = commit
@@ -489,10 +491,8 @@ def check_run(
             result["merge_base_ref"] = merge_base_ref
             base_commit = automatic_pin
 
-        # No JobName and no PipelineId makes this a checkout to the dashboard:
-        # it picks the pipeline itself, the first of its default baseline
-        # pipelines with a build of this design. A JobName makes it a build of
-        # that pipeline, resolved by that pipeline's rules for BranchName.
+        # With an empty PipelineId and no JobName, the dashboard picks the first of
+        # its default baseline pipelines that has a build of this design.
         payload = {
             "CommitSha": commit,
             "BranchName": branch if job_name else "",
@@ -507,11 +507,15 @@ def check_run(
         if base_commit:
             payload["BaseCommitSha"] = base_commit
 
-        response, error = ask(payload)
-        # An automatic pin is a guess, and the merge base often has no build of
-        # the design. Ask again without it, so the dashboard falls back to the
-        # latest master build as it does for any commit. An explicit
-        # --base-commit stays exact.
+        # An unusable cache is a local file problem, like a bad metadata.json.
+        try:
+            response, error = ask(payload)
+        except qorCache.CacheError as cache_error:
+            result["status"] = "invalid"
+            result["error"] = str(cache_error)
+            return result
+        # Retry without an automatic pin if that commit has no build; explicit pins
+        # stay exact.
         if automatic_pin and error is None and response.get("status") == "no_baseline":
             del payload["BaseCommitSha"]
             result["merge_base"] = None
@@ -523,7 +527,7 @@ def check_run(
 
         result["response"] = response
         result["status"] = response.get("status", "unknown")
-    except Exception as error:  # reported as this run's error, never raised
+    except Exception as error:
         result["error"] = f"{type(error).__name__}: {error}"
         result["response"] = None
         result["status"] = "error"
@@ -565,7 +569,7 @@ def pin_lines(result):
     return []
 
 
-def render_run(result, verbose):
+def render_run(result, quiet):
     """Builds the report lines for one run."""
     identity = f"{result['platform']}/{result['design']}/{result['variant']}"
     lines = [BANNER]
@@ -575,9 +579,7 @@ def render_run(result, verbose):
         return lines
 
     if result["status"] == "error":
-        # genReport.py counts [ERROR] lines in metadata-check.log as a failed
-        # design. An unreachable service does not fail the check, so it must
-        # not read as one.
+        # Use [WARN], not [ERROR], so genReport.py ignores unreachable dashboards.
         lines.append(f"[WARN] {identity}: dashboard not reached: {result['error']}")
         lines.extend(pin_lines(result))
         return lines
@@ -612,9 +614,6 @@ def render_run(result, verbose):
         f"{', ' + pipeline if pipeline else ''})"
     )
     lines.extend(pin_lines(result))
-    # The latest master build may be newer than the commit's base, so upstream
-    # changes since then would read as this run's regressions, and the result
-    # moves with master.
     if strategy == "latest-master":
         if result.get("commit"):
             lines.append(
@@ -630,20 +629,35 @@ def render_run(result, verbose):
             )
     lines.extend(dropped_lines(result))
 
-    if result["status"] == "inconclusive":
+    unjudged = response.get("unjudged")
+    if unjudged:
+        names = ", ".join(unjudged[:ABSENT_NAMED])
+        if len(unjudged) > ABSENT_NAMED:
+            names += f", and {len(unjudged) - ABSENT_NAMED} more"
+        lines.append(
+            f"[WARN] The cache cannot judge {len(unjudged)} metric(s), which the "
+            f"saved run did not send: {names}. Save the cache again."
+        )
+    elif result["status"] == "inconclusive" and response.get("offline"):
+        lines.append(
+            "[WARN] Nothing was evaluated. The cache holds no rule for the "
+            "metrics sent; save it again from a full metadata.json."
+        )
+    elif result["status"] == "inconclusive":
         lines.append(
             "[WARN] Nothing was evaluated. The design may not be ingested yet, "
             "or the platform is private and no DASHBOARD_API_KEY was set."
         )
 
     metrics = response.get("metrics", [])
-    shown = metrics if verbose else [m for m in metrics if m.get("status") == "fail"]
-    shown = [m for m in shown if m.get("status") != "missing_from_baseline"]
+    shown = [m for m in metrics if m.get("status") != "missing_from_baseline"]
 
-    if shown:
-        lines.append(ROW_FMT.format("Metric", "Baseline", "Current", "Limit", "Delta%"))
+    if shown and not quiet:
         lines.append(
-            ROW_FMT.format("-" * NAME_W, "-" * 12, "-" * 12, "-" * 12, "-" * 7)
+            ROW_FMT.format("Metric", "Baseline", "Current", "Limit", "Delta%", "Status")
+        )
+        lines.append(
+            ROW_FMT.format("-" * NAME_W, "-" * 12, "-" * 12, "-" * 12, "-" * 7, "-" * 6)
         )
         for metric in sorted(shown, key=lambda m: m.get("metricName", "")):
             delta = metric.get("deltaPct")
@@ -654,6 +668,7 @@ def render_run(result, verbose):
                     fmt_value(metric.get("targetValue")),
                     fmt_value(metric.get("thresholdValue")),
                     fmt_delta(delta),
+                    str(metric.get("status", "?")).upper(),
                 )
             )
 
@@ -670,27 +685,24 @@ def render_run(result, verbose):
                 f"limit {fmt_exact_value(metric.get('thresholdValue'))})"
             )
 
-    # A design can have hundreds of absent metrics, so name them only on request.
     absent = sorted(
         metric.get("metricName", "?")
         for metric in metrics
         if metric.get("status") == "missing_from_baseline"
     )
-    if absent and verbose:
+    # An inconclusive reply marks every metric sent as absent, hundreds per
+    # design, so name only the first few.
+    # genReport.py keeps only the [WARN] line, so it has to read on its own.
+    if absent:
         lines.append(
-            "[WARN] Rules not evaluated, metric absent from the baseline build: "
-            + ", ".join(absent)
+            f"[WARN] {len(absent)} metric(s) absent from the baseline build, "
+            "not evaluated"
         )
-    elif absent:
-        lines.append(
-            f"[WARN] Rules not evaluated for {len(absent)} metric(s) absent from "
-            "the baseline build. Use --verbose to list them."
-        )
+        lines.extend(f"  {name}" for name in absent[:ABSENT_NAMED])
+        if len(absent) > ABSENT_NAMED:
+            lines.append(f"  ... and {len(absent) - ABSENT_NAMED} more")
 
-    # A rule that fell back reports a different threshold than the one it was
-    # configured with, so surface it. thresholdPct is deliberately not shown in
-    # the table above: it is meaningless for Metric and Direct modes, where the
-    # limit is derived from a reference metric or is the baseline itself.
+    # Surface fallback rules; thresholdPct is omitted (meaningless for Metric/Direct).
     for metric in metrics:
         source = metric.get("ruleSource")
         if source in (None, "rule_config", "none"):
@@ -731,8 +743,7 @@ def summarize(results):
     else:
         lines.append("[INFO] No run failed a QoR dashboard rule.")
 
-    # Last line, fixed vocabulary: a log classifier (Jenkins reads
-    # metadata-check.log) matches this instead of the counts above.
+    # Fixed final line parsed by Jenkins log classifiers.
     lines.append(f"QoR check: {verdict(results)}")
     return lines
 
@@ -811,8 +822,7 @@ def parse_args(argv):
     )
     parser.add_argument(
         "--merge-base",
-        # No env default here: run_check reads DASHBOARD_MERGE_BASE itself, to
-        # name the source of a bad ref.
+        # Read DASHBOARD_MERGE_BASE in run_check so errors name the exact source.
         default=None,
         metavar="REF",
         help="Pin a local commit to its merge base with REF if no local "
@@ -820,7 +830,8 @@ def parse_args(argv):
         "Default: the upstream/master remote-tracking ref if it names a commit, "
         "else origin/master. Set to none to turn off local pinning. When local "
         "pinning applies, an explicit REF with no merge base is an error. "
-        "Ignored with --base-commit or --job-name. Env: DASHBOARD_MERGE_BASE.",
+        "Ignored with --base-commit, --job-name or --offline-cache. "
+        "Env: DASHBOARD_MERGE_BASE.",
     )
     parser.add_argument(
         "--api-url",
@@ -893,14 +904,60 @@ def parse_args(argv):
         help="Concurrent requests. Default: 8.",
     )
     parser.add_argument(
-        "--verbose",
+        "--quiet",
+        "-q",
         action="store_true",
-        help="Report every rule-checked metric, not only the failing ones, "
-        "and name the metrics absent from the baseline build.",
+        help="Leave out the per-metric comparison table. Failed rules, warnings "
+        "and the verdict are still reported.",
+    )
+    parser.add_argument(
+        "--save-cache",
+        metavar="DIR",
+        default=os.environ.get("DASHBOARD_SAVE_CACHE") or None,
+        help="Also save each run's baseline and limits under DIR for a later "
+        "--offline-cache check. Env: DASHBOARD_SAVE_CACHE.",
+    )
+    parser.add_argument(
+        "--offline-cache",
+        metavar="DIR",
+        default=os.environ.get("DASHBOARD_OFFLINE_CACHE") or None,
+        help="Judge the runs against the limits saved under DIR, without "
+        "contacting the dashboard. --job-name, --branch and --merge-base are "
+        "ignored. Env: DASHBOARD_OFFLINE_CACHE.",
     )
     args = parser.parse_args(argv)
     if args.metadata and not (args.platform and args.design):
         parser.error("--metadata requires --platform and --design")
+    if args.offline_cache and args.save_cache:
+        parser.error(
+            "--offline-cache (DASHBOARD_OFFLINE_CACHE) and "
+            "--save-cache (DASHBOARD_SAVE_CACHE) cannot be used together"
+        )
+    # Disallow partial cache saves since cache filenames do not encode prefixes.
+    if args.save_cache and args.only_prefix:
+        parser.error("--save-cache needs every metric; drop --only-prefix")
+    if args.offline_cache and args.base_commit:
+        parser.error(
+            "--offline-cache uses the saved baseline. "
+            "Remove --base-commit or unset DASHBOARD_BASE_COMMIT."
+        )
+    if args.offline_cache and args.beta:
+        parser.error("--offline-cache contacts no dashboard; drop --beta")
+    if args.offline_cache and args.api_url:
+        parser.error(
+            "--offline-cache contacts no dashboard. "
+            "Remove --api-url or unset DASHBOARD_API_URL."
+        )
+    # Reject empty values so unset shell vars cannot fall back to online mode.
+    for flag, value in (
+        ("--offline-cache", args.offline_cache),
+        ("--save-cache", args.save_cache),
+    ):
+        if value == "":
+            parser.error(f"{flag} needs a directory")
+    # Ignore CI-exported job/branch offline; the cache fixes the baseline.
+    if args.offline_cache:
+        args.job_name = args.branch = None
     return args
 
 
@@ -954,9 +1011,9 @@ def run_check(argv=None):
     api_url = args.api_url or (BETA_API_URL if args.beta else API_URL)
     endpoint = api_url.rstrip("/") + CHECK_PATH
     api_key = os.environ.get("DASHBOARD_API_KEY", "")
-    # The dashboard matches both commits exactly. A missed --commit falls back to
-    # the latest master build and a missed --base-commit to no baseline, both
-    # silently, so anything but a full SHA is an error.
+    # Require full 40-char SHAs because the dashboard misses a typo silently: a
+    # missed --commit falls back to the latest master build, and a missed
+    # --base-commit gives no baseline (inconclusive).
     commit = (args.commit or "").strip().lower()
     base_commit = (args.base_commit or "").strip().lower()
     for flag, value in (("--commit", commit), ("--base-commit", base_commit)):
@@ -966,10 +1023,9 @@ def run_check(argv=None):
             if not args.metadata and os.path.isdir(REPORTS_FOLDER):
                 write_log([line])
             return 1
-    # A pipeline run follows its CI branch rules, and CI checkouts often fetch
-    # no remote branches, so every commit there would look unpushed.
-    # The flag and the variable are read apart so an error can name the one the
-    # user set.
+    # Disable local merge-base pinning for explicit pins, CI jobs, or offline mode.
+    # CI checkouts often fetch no remote branches, so every commit there would
+    # look unpushed.
     merge_base_ref = None
     merge_base_source = None
     if args.merge_base:
@@ -978,18 +1034,28 @@ def run_check(argv=None):
         merge_base_ref = os.environ["DASHBOARD_MERGE_BASE"]
         merge_base_source = "DASHBOARD_MERGE_BASE"
     pin_off = (merge_base_ref or "").lower() == "none"
-    if base_commit or args.job_name or pin_off:
+    if base_commit or args.job_name or args.offline_cache or pin_off:
         merge_base_ref = merge_base_source = None
     elif not merge_base_ref:
         merge_base_ref = default_merge_base_ref()
-    # Only a pipeline run uses the branch; a checkout is resolved from the commit.
     branch = ""
     if args.job_name:
         branch = (args.branch if args.branch is not None else current_branch()).strip()
 
+    # Cache paths are the caller's, like --metadata, not relative to flow/.
+    offline_cache = args.offline_cache and os.path.join(
+        INVOCATION_DIR, args.offline_cache
+    )
+    save_cache_dir = args.save_cache and os.path.join(INVOCATION_DIR, args.save_cache)
+    if offline_cache and not os.path.isdir(offline_cache):
+        line = f"[ERROR] No cache directory at {offline_cache}."
+        print(line)
+        if not args.metadata and os.path.isdir(REPORTS_FOLDER):
+            write_log([line])
+        return 1
+
     if args.metadata:
-        # Single-run mode: the caller (make metadata-check) names the run and
-        # tees stdout into its own log, so no sweep log is written here.
+        # Single-run mode skips the sweep log; make metadata-check tees stdout itself.
         metadata_path = os.path.join(INVOCATION_DIR, args.metadata)
         if not os.path.isfile(metadata_path):
             print(f"[ERROR] No {metadata_path}. Run `make metadata-generate` first.")
@@ -999,15 +1065,27 @@ def run_check(argv=None):
     else:
         runs, header = sweep_runs(args)
         if runs is None:
-            # Nothing to check is not a failed check. Strict callers get the
-            # inconclusive code so CI can tell "no reports" from a pass.
+            # No reports is inconclusive under --strict (exit 2), not a failure.
             return 2 if args.strict else 0
 
-    # Printed now so a long sweep is not silent, and kept for the log file: a
-    # saved report is unreadable without knowing which deployment answered it and
-    # whether the caller had a key.
-    header.append(f"[INFO] Checking {len(runs)} run(s) against {endpoint}")
-    if not api_key:
+    if offline_cache:
+        header.append(
+            f"[INFO] Checking {len(runs)} run(s) offline against the cache in "
+            f"{offline_cache}. The dashboard was not contacted."
+        )
+
+        def send(payload):
+            return qorCache.replay_cache(offline_cache, payload)
+
+    else:
+        header.append(f"[INFO] Checking {len(runs)} run(s) against {endpoint}")
+
+        def send(payload):
+            return post_check(endpoint, api_key, payload)
+
+    if save_cache_dir:
+        header.append(f"[INFO] Saving the baselines and limits to {save_cache_dir}")
+    if not api_key and not offline_cache:
         header.append(
             "[INFO] No DASHBOARD_API_KEY set — checking public data only. "
             "Private platforms will report as inconclusive, not as an auth error."
@@ -1029,7 +1107,7 @@ def run_check(argv=None):
             f"[WARN] Checking as a build of {args.job_name} with no branch (git "
             "could not name one, and no --branch): resolved as a feature branch."
         )
-    else:
+    elif not offline_cache:
         header.append(
             "[INFO] Baseline from the dashboard's default pipelines, resolved "
             "from " + (f"commit {commit}" if commit else "each run's recorded commit")
@@ -1050,16 +1128,14 @@ def run_check(argv=None):
     for line in header:
         print(line)
 
-    # pool.map keeps input order, so the report reads in a stable
-    # platform/design/variant order no matter which requests finish first.
+    # pool.map preserves deterministic platform/design/variant report order.
     workers = max(1, min(args.jobs, len(runs)))
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
         results = list(
             pool.map(
                 lambda run: check_run(
                     run,
-                    endpoint,
-                    api_key,
+                    send,
                     base_commit,
                     args.job_name,
                     args.only_prefix,
@@ -1074,7 +1150,14 @@ def run_check(argv=None):
 
     body = []
     for result in results:
-        body.extend(render_run(result, args.verbose))
+        body.extend(render_run(result, args.quiet))
+    saved = True
+    if save_cache_dir:
+        cache_lines, saved = qorCache.save_cache(
+            results, save_cache_dir, endpoint, args.job_name
+        )
+        body.append(BANNER)
+        body.extend(cache_lines)
     body.extend(summarize(results))
 
     for line in body:
@@ -1083,7 +1166,7 @@ def run_check(argv=None):
     if not args.metadata:
         write_log(header + body)
 
-    return exit_code(results, args.strict)
+    return exit_code(results, args.strict) if saved else 1
 
 
 if __name__ == "__main__":

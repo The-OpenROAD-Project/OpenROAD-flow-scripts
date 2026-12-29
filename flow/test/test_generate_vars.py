@@ -83,6 +83,52 @@ class TestVarsFiles(VarsTestCase):
         self.assertIn(mock.call("w"), realpath.call_args_list)
         self.assertIn(mock.call(self.flow), realpath.call_args_list)
 
+    def test_run_cmd_default(self):
+        lines = self.generate(
+            f"SCRIPTS_DIR={self.flow}/scripts\nRUN_CMD=/host/run_cmd\n"
+        )
+        for ext in ["sh", "tcl", "gdb"]:
+            self.assertNotIn("/host/run_cmd", "\n".join(lines[ext]), ext)
+        self.assertLess(
+            lines["sh"].index('export SCRIPTS_DIR="./scripts"'),
+            lines["sh"].index(generate_vars.SH_FOOTER.strip()),
+        )
+        self.assertLess(
+            lines["tcl"].index('set env(SCRIPTS_DIR) "./scripts"'),
+            lines["tcl"].index(generate_vars.TCL_FOOTER.strip()),
+        )
+
+        env = dict(os.environ)
+        env.pop("RUN_CMD", None)
+        env.pop("PYTHON_EXE", None)
+        cmd = [
+            "bash",
+            "-c",
+            'source "$1" && printf "%s" "$RUN_CMD"',
+            "_",
+            f"{self.basename}.sh",
+        ]
+        result = subprocess.run(
+            cmd,
+            env=env,
+            cwd=self.flow,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(result.stdout, "python3 ./scripts/run_command.py")
+
+        env["RUN_CMD"] = "/custom/run_cmd"
+        result = subprocess.run(
+            cmd,
+            env=env,
+            cwd=self.flow,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertEqual(result.stdout, "/custom/run_cmd")
+
 
 class TestLeftOut(VarsTestCase):
     """The vars hold the flow's and the design's variables, not make's own
@@ -103,7 +149,9 @@ class TestLeftOut(VarsTestCase):
         "MAKEFILE_LIST",
         "OPENROAD_EXE",
         "YOSYS_EXE",
+        "KEPLER_FORMAL_EXE",
         "OPENROAD_CMD",
+        "RUN_CMD",
         "TIME_CMD",
         "SHELL",
         "HOME",
@@ -124,8 +172,9 @@ class TestLeftOut(VarsTestCase):
 
     def test_left_out(self):
         lines = self.generate("".join(f"{name}=x\n" for name in self.LEFT_OUT))
-        for ext, header in [("sh", 2), ("tcl", 1), ("gdb", 0)]:
-            self.assertEqual(lines[ext][header:], [], ext)
+        for ext, header, footer in [("sh", 2, 1), ("tcl", 1, 1), ("gdb", 0, 0)]:
+            end = len(lines[ext]) - footer
+            self.assertEqual(lines[ext][header:end], [], ext)
 
     def test_dir_variables_stay(self):
         lines = self.generate("RESULTS_DIR=results\n")

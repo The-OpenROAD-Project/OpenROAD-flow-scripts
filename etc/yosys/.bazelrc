@@ -1,0 +1,40 @@
+common --registry=https://bcr.bazel.build/
+
+build -c opt
+# Yosys builds with -ggdb; leave the debug information out of the install.
+build --strip=always
+
+# As Yosys's own build of yosys-abc: no abc.history written to the working
+# directory. Retires when the registry's abc sets it.
+build --per_file_copt=external/abc[+]/.*@-DABC_NO_HISTORY=1
+
+# Link statically on Linux, so that the installed binaries need no
+# libraries from the Bazel output tree, and never fall back to a compiler
+# on the host there. The clang toolchain is chosen by register_toolchains
+# in MODULE.bazel.
+common --enable_platform_specific_config
+common:linux --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
+build:linux --dynamic_mode=off
+
+# Disable GNU Readline (GPLv3) in both Yosys and ABC: --dynamic_mode=off
+# would otherwise link it statically into distributed binaries and Verific
+# builds. ORFS runs Yosys and yosys-abc non-interactively.
+build --@yosys//:enable_readline=false
+build --@abc//:use_readline=false
+
+# A Yosys with the Verific frontend, from the Verific folder in
+# VERIFIC_DIR: see README.md. --platform_suffix keeps Verific outputs in a
+# separate bazel-out tree inside the same output base, and disabling disk,
+# remote cache, remote execution, and BES keeps commercial inputs and outputs
+# local.
+build:verific --platform_suffix=verific
+build:verific --disk_cache=
+build:verific --remote_cache=
+build:verific --remote_executor=
+build:verific --bes_backend=
+build:verific --@yosys//:enable_verific
+build:verific --@yosys//:verific_library=@verific
+# The mock in test/mock_verific, which public CI tests the option with.
+build:mock_verific --config=verific
+build:mock_verific --//:mock_verific=true
+build:mock_verific --repo_env=VERIFIC_DIR=test/mock_verific

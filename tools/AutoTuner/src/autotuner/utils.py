@@ -48,7 +48,6 @@ from datetime import datetime
 import numpy as np
 import ray
 
-# Default scheme of a SDC constraints file
 SDC_TEMPLATE = """
 set clk_name  core_clock
 set clk_port_name clk
@@ -64,12 +63,9 @@ set non_clock_inputs [lsearch -inline -all -not -exact [all_inputs] $clk_port]
 set_input_delay  [expr $clk_period * $clk_io_pct] -clock $clk_name $non_clock_inputs
 set_output_delay [expr $clk_period * $clk_io_pct] -clock $clk_name [all_outputs]
 """
-# Name of the SDC file with constraints
 CONSTRAINTS_SDC = "constraint.sdc"
-# Name of the TCL script run before routing
 FASTROUTE_TCL = "fastroute.tcl"
 DATE = datetime.now().strftime("%Y-%m-%d-%H-%M-%S")
-# The worst of optimized metric
 ERROR_METRIC = 9e99
 
 
@@ -93,7 +89,6 @@ def write_sdc(variables, path, sdc_original, constraints_sdc):
     """
     Create a SDC file with parameters for current tuning iteration.
     """
-    # Handle case where the reference file does not exist
     if sdc_original == "":
         print("[ERROR TUN-0020] No SDC reference file provided.")
         sys.exit(1)
@@ -140,20 +135,18 @@ def write_fast_route(variables, path, platform, fr_original, fastroute_tcl):
     """
     Create a FastRoute Tcl file with parameters for current tuning iteration.
     """
-    # Handle case where the reference file does not exist (asap7 doesn't have reference)
+    # asap7 has no default FastRoute reference file.
     if fr_original == "" and platform != "asap7":
         print("[ERROR TUN-0021] No FastRoute Tcl reference file provided.")
         sys.exit(1)
     layer_cmd = "set_global_routing_layer_adjustment"
     new_file = fr_original
-    # This is part of the defaults when no FASTROUTE_TCL is provided
     if len(new_file) == 0:
         new_file = "set_routing_layers -signal $::env(MIN_ROUTING_LAYER)-$::env(MAX_ROUTING_LAYER)"
     for key, value in variables.items():
         if key.startswith("LAYER_ADJUST"):
             layer = key.lstrip("LAYER_ADJUST")
-            # If there is no suffix (i.e., layer name) apply adjust to all
-            # layers.
+            # An empty suffix applies the adjustment to all routing layers.
             if layer == "":
                 new_file += "\nset_global_routing_layer_adjustment"
                 new_file += " $::env(MIN_ROUTING_LAYER)"
@@ -188,7 +181,6 @@ def parse_flow_variables(base_dir, platform):
     Output:
     - flow_variables: set of flow variables
     """
-    # first, generate vars.tcl
     makefile_path = os.path.join(base_dir, "flow")
     result = subprocess.run(
         ["make", "-C", makefile_path, "vars", f"PLATFORM={platform}"],
@@ -201,7 +193,6 @@ def parse_flow_variables(base_dir, platform):
         print("[ERROR TUN-0019] Makefile did not generate vars.tcl.")
         sys.exit(1)
 
-    # for code parsing, you need to parse from both scripts and vars.tcl file.
     pattern = r"(?:::)?env\((.*?)\)"
     files = glob.glob(os.path.join(makefile_path, "scripts/*.tcl"))
     files.append(os.path.join(makefile_path, "vars.tcl"))
@@ -223,7 +214,6 @@ def parse_tunable_variables():
     cur_path = os.path.dirname(os.path.realpath(__file__))
     vars_path = os.path.join(cur_path, "../../../../flow/scripts/variables.yaml")
 
-    # Read from variables.yaml and get variables with tunable = 1
     with open(vars_path) as file:
         result = yaml.safe_load(file)
     variables = {key for key, value in result.items() if value.get("tunable", 0) == 1}
@@ -248,15 +238,11 @@ def parse_config(
     fast_route = {}
     flow_variables = parse_tunable_variables()
     for key, value in config.items():
-        # Keys that begin with underscore need special handling.
         if key.startswith("_"):
-            # Variables to be injected into fastroute.tcl
             if key.startswith("_FR_"):
                 fast_route[key[4:]] = value
-            # Variables to be injected into constraints.sdc
             elif key.startswith("_SDC_"):
                 sdc[key[5:]] = value
-            # Special substitution cases
             elif key == "_PINS_DISTANCE":
                 options += f' PLACE_PINS_ARGS="-min_distance {value}"'
             elif key == "_SYNTH_FLATTEN":
@@ -264,9 +250,7 @@ def parse_config(
                     "[WARNING TUN-0013] Non-flatten the designs are not "
                     "fully supported, ignoring _SYNTH_FLATTEN parameter."
                 )
-        # Default case is VAR=VALUE
         else:
-            # Sanity check: ignore all flow variables that are not tunable
             if key not in flow_variables:
                 print(f"[ERROR TUN-0017] Variable {key} is not tunable.")
                 sys.exit(1)
@@ -466,7 +450,6 @@ def read_config(file_name, mode, algorithm):
     """
 
     def read(path):
-        # if file path does not exist, return empty string
         print(os.path.abspath(path))
         if not os.path.isfile(os.path.abspath(path)):
             return ""
@@ -483,9 +466,7 @@ def read_config(file_name, mode, algorithm):
         from ray import tune
         import random
 
-        # TODO: tune.sample_from only supports random search algorithm.
-        # To make conditional parameter for the other algorithms, different
-        # algorithms should take different methods (will be added)
+        # tune.sample_from is only supported by random search.
         if algorithm != "random":
             return config
         if "CELL_PAD_IN_SITES_DETAIL_PLACEMENT" in data:
@@ -513,8 +494,7 @@ def read_config(file_name, mode, algorithm):
         if "minmax" in this:
             min_, max_ = this["minmax"]
             if min_ == max_:
-                # Returning a choice of a single element allow pbt algorithm to
-                # work. pbt does not accept single values as tunable.
+                # PBT requires tune.choice for constant parameters.
                 return tune.choice([min_, max_])
             if this["type"] == "int":
                 if this["step"] == 1:
@@ -594,7 +574,6 @@ def read_config(file_name, mode, algorithm):
             return tune.choice(this["values"])
         return None
 
-    # Check file exists and whether it is a valid JSON file.
     assert os.path.isfile(file_name), f"File {file_name} not found."
     try:
         with open(file_name) as file:
@@ -621,7 +600,7 @@ def read_config(file_name, mode, algorithm):
             fr_file = read(f"{os.path.dirname(file_name)}/{value}")
             continue
         if not isinstance(value, dict):
-            # To take care of empty values like _FR_FILE_PATH
+            # Handle non-dict values such as empty _FR_FILE_PATH.
             if mode == "tune" and algorithm == "ax":
                 param_dict = read_tune_ax(key, value)
                 if param_dict:
@@ -649,12 +628,9 @@ def prepare_ray_server(args):
     """
     Prepares Ray server and returns basic directories.
     """
-    # Connect to remote Ray server if any, otherwise will run locally
     if args.server is not None:
-        # Connect to ray server before first remote execution.
         ray.init(f"ray://{args.server}:{args.port}")
         print("[INFO TUN-0001] Connected to Ray server.")
-    # Common variables used for local and remote runs.
     orfs_dir = getattr(args, "orfs", None)
     orfs_flow_dir = os.path.abspath(
         os.path.join(orfs_dir, "flow")

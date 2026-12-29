@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Run only on a disposable Linux host with empty, writable /workspace and
-# /home/claude-user directories. The test needs Git, Bash and a container engine.
+# Run only on a disposable Linux host; mutates /workspace and /home/claude-user.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
@@ -144,8 +143,7 @@ git -C "${workspace_fixture}/main" -c worktree.useRelativePaths=true \
 git -C "${tmp}/workspace-data" -c protocol.file.allow=always submodule update --init -q
 make_worktree "${home_fixture}/main" "${tmp}/home-data"
 
-# A linked checkout can contain its main repository after the main
-# repository moves and Git repairs the links.
+# Test a linked worktree containing its repaired main repo.
 nested_checkout="${workspace_fixture}/nested"
 make_main "${tmp}/nested-main"
 git -C "${tmp}/nested-main" worktree add --detach -q "${nested_checkout}"
@@ -165,8 +163,7 @@ run_case "${nested_checkout}" "Git data inside the worktree" || failed=1
 rm -rf "${workspace_fixture}"
 make_worktree "${tmp}/main" /workspace
 run_case /workspace "worktree at /workspace" || failed=1
-# The caller provides /workspace. Remove the fixture files and let the exit
-# trap remove the temporary repository that stores their Git data.
+# Clean /workspace contents without removing the caller-owned directory itself.
 rm -rf -- /workspace/{.git,.gitmodules,claude.sh,content,module}
 workspace_entries=$(ls -A /workspace)
 test -z "${workspace_entries}"

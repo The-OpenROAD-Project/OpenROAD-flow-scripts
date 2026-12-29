@@ -42,3 +42,4 @@ endif
 # the sequential check.
 export SEC_CHECK = 0
 export SETUP_REPAIR_PHASES = PARALLEL_EVAL
+export REBUFFER_SIZE_DRIVER = 1

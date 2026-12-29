@@ -1,8 +1,5 @@
 proc check_kepler_formal { } {
-  if {
-    ![info exists ::env(KEPLER_FORMAL_EXE)]
-    || ![file executable $::env(KEPLER_FORMAL_EXE)]
-  } {
+  if { ![file executable $::env(KEPLER_FORMAL_EXE)] } {
     error "Kepler Formal not found. Install Kepler Formal or set KEPLER_FORMAL_EXE."
   }
 }
@@ -56,17 +53,13 @@ proc formal_lib_files { } {
 
 proc write_lec_script { step file1 file2 } {
   # Exclude select Liberty files from being passed to kepler-formal
-  if { [env_var_exists_and_non_empty REMOVE_LIBS_FOR_LEC] } {
-    foreach lib_to_remove $::env(REMOVE_LIBS_FOR_LEC) {
-      set remove_libs_set($lib_to_remove) 1
-    }
-    set lib_list [lmap item [formal_lib_files] {
-      if { [info exists remove_libs_set($item)] } { continue }
-      set item
-    }]
-  } else {
-    set lib_list [formal_lib_files]
+  foreach lib_to_remove $::env(REMOVE_LIBS_FOR_LEC) {
+    set remove_libs_set($lib_to_remove) 1
   }
+  set lib_list [lmap item [formal_lib_files] {
+    if { [info exists remove_libs_set($item)] } { continue }
+    set item
+  }]
   set outfile [open "$::env(OBJECTS_DIR)/${step}_lec_test.yml" w]
   puts $outfile "format: verilog"
   puts $outfile "input_paths:"
@@ -127,7 +120,7 @@ proc formal_boundary_path { inst } {
   set prefix ""
   if { [[ord::get_db] hasHierarchy] } {
     set mod_inst [[$inst getModule] getModInst]
-    if { $mod_inst != "NULL" } {
+    if { $mod_inst ne "NULL" } {
       set prefix "[$mod_inst getHierarchicalName]/"
     }
     set name [formal_strip_parent_prefix $name]
@@ -142,14 +135,10 @@ proc formal_boundary_path { inst } {
 # the proof slower.
 proc formal_block_instance_paths { } {
   set paths {}
-  set blocks {}
-  if { [env_var_exists_and_non_empty BLOCKS] } {
-    set blocks $::env(BLOCKS)
-  }
   set block [ord::get_db_block]
   foreach inst [$block getInsts] {
     set master [$inst getMaster]
-    if { [$master isBlock] || [lsearch -exact $blocks [$master getName]] >= 0 } {
+    if { [$master isBlock] || [lsearch -exact $::env(BLOCKS) [$master getName]] >= 0 } {
       lappend paths [formal_boundary_path $inst]
     }
   }
@@ -199,15 +188,10 @@ proc formal_check_label { step } {
 # $LOG_DIR/${step}_${kind}.log. kepler-formal still writes its detailed
 # log to the ${step}_${kind}_check.log named in its config.
 proc run_kepler_formal { step kind } {
-  if { [env_var_exists_and_non_empty RUN_CMD] } {
-    set run_cmd $::env(RUN_CMD)
-  } else {
-    set run_cmd [list $::env(PYTHON_EXE) $::env(SCRIPTS_DIR)/run_command.py]
-  }
   set log $::env(LOG_DIR)/${step}_${kind}.log
   try {
     # Keep the elapsed-time report on stderr so exec does not treat it as an error.
-    exec {*}$run_cmd --log $log -- \
+    exec {*}$::env(RUN_CMD) --log $log -- \
       {*}$::env(KEPLER_FORMAL_EXE) --config $::env(OBJECTS_DIR)/${step}_${kind}_test.yml \
       2>@ stderr
   } trap CHILDSTATUS { msg opts } {
