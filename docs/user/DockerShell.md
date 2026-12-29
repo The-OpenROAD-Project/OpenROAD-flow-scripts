@@ -50,6 +50,20 @@ OR_IMAGE=openroad_prebuilt_image YOSYS_EXE=/oss-cad-suite/bin/yosys util/docker_
 To build and mount your own Yosys installation (for example with a
 commercial frontend), see [Run the Flow with Your Own Yosys](OwnYosys.md).
 
+Optional container resource limits
+----------------------------------
+
+Use `--cpus` and/or `--memory` before the command when a run needs an explicit
+container resource cap:
+
+```
+util/docker_shell --cpus 2 --memory 4g make
+```
+
+These flags are forwarded to Docker or Podman. Without them, the launcher does
+not set a CPU or memory cap. Choose limits large enough for the design and the
+number of flow threads; too little memory may terminate a run.
+
 Using `docker_shell` from outside of `OpenROAD-flow-scripts/flow` folder
 ------------------------------------------------------------------------
 
