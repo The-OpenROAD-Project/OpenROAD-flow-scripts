@@ -57,9 +57,8 @@ class StubFlow:
     def __init__(self):
         self.tmp_dir = tempfile.TemporaryDirectory()
         self.tmp = self.tmp_dir.name
-        # FLOW_HOME/.. is the ORFS root, which the vars files spell
-        # ${FLOW_HOME}/..; a WORK_HOME in self.tmp is outside it, as a CI
-        # workspace is.
+        # FLOW_HOME/.. is the ORFS root; WORK_HOME in self.tmp simulates an external
+        # workspace.
         self.flow = os.path.join(self.tmp, "orfs", "flow")
         self.scripts = os.path.join(self.flow, "scripts")
         self.platform_dir = os.path.join(self.flow, "platforms", PLATFORM)
@@ -229,8 +228,7 @@ class TestOptions(StubFlowTestCase):
     def test_exclude_platform_drops_liberty_and_lef(self):
         for name in ["cells.lib", "cells.lef", "tech.tlef"]:
             self.stub.write(os.path.join(self.stub.platform_dir, name), "\n")
-        # FULL_ISSUE archives the platform directory, so the liberty and
-        # LEF files are in the archive until EXCLUDE_PLATFORM drops them.
+        # FULL_ISSUE pulls in the platform dir so EXCLUDE_PLATFORM must strip lib/lef.
         archive = self.stub.make_issue(".", EXCLUDE_PLATFORM="1", FULL_ISSUE="1")
         names = [os.path.basename(m) for m in self.stub.members(archive)]
         for name in ["cells.lib", "cells.lef", "tech.tlef"]:

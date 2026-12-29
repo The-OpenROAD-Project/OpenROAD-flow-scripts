@@ -6,18 +6,14 @@ import numpy as np
 from sklearn.linear_model import LinearRegression
 import matplotlib.pyplot as plt
 
-# The header of each .csv names its data and lists the layer stack it was
-# written for, so it catches both swapped and mismatched input files.
+# CSV headers carry the layer stack fingerprint to catch mismatched inputs.
 NETS_HEADER = "# Net RC: "
 SEGMENTS_HEADER = "# Segment RC: "
 
 ROW_COLUMNS = 6
 
-# The .csv data comes from ODB which stores capacitance in fF.
+# ODB stores capacitance in fF.
 CAP_FF_TO_F = 1e-15
-
-# Parsing
-# =============================================================================
 
 
 def parse_args():
@@ -96,8 +92,7 @@ def read_nets_rc(file_names):
 
     for file_name in file_names:
         print(f"Reading {file_name}.")
-        # Each file has to bring its own header, so that a file of another kind
-        # is not read against the header of the previous one.
+        # Require a header in each file to reject mismatched input types.
         file_header_line = None
 
         with open(file_name) as file:
@@ -170,8 +165,7 @@ def read_segments_rc(file_names):
 
     for file_name in file_names:
         print(f"Reading {file_name}.")
-        # Each file has to bring its own header, so that a file of another kind
-        # is not read against the header of the previous one.
+        # Require a header in each file to reject mismatched input types.
         file_header_line = None
 
         with open(file_name) as file:
@@ -230,21 +224,14 @@ def read_segments_rc(file_names):
     return routing_layers, layer_segments, layer_net_type_length
 
 
-# Fitting
-# =============================================================================
-
-
 def fit_layer_models(routing_layers, layer_segments):
     layer_models = {}
 
     for layer_name in routing_layers:
-        # There may be routing layers with no segments, so we check if the
-        # layer exists in the dict.
         if layer_name not in layer_segments:
             continue
 
-        # sklearn requires the input to be 2D, so we reshape to add a dimension
-        # to the list.
+        # sklearn expects a 2D feature array.
         lengths = np.array(layer_segments[layer_name]["lengths"]).reshape(-1, 1)
         resistances = np.array(layer_segments[layer_name]["resistances"])
         capacitances_ff = np.array(layer_segments[layer_name]["capacitances"])
@@ -262,11 +249,8 @@ def fit_layer_models(routing_layers, layer_segments):
     return layer_models
 
 
-# sklearn's default baseline model for scoring the fit i.e., measuring R² is
-# "predict the mean" which is not the proper model for our regressions since
-# both R and C are through-origin fits - the R² computation doesn't behave
-# well for var(y) ≈ 0 - so we compute R² manually with a "predict zero"
-# baseline model.
+# Through-origin fits use a predict-zero baseline for R² because
+# sklearn's default predict-mean R² breaks down when var(y) ≈ 0.
 def compute_through_origin_fit_score(model, inputs, observed):
     sum_squared_observed = (observed**2).sum()
     if sum_squared_observed == 0:
@@ -302,10 +286,6 @@ def wire_rc_fit(
         total_resistance / total_length / res_scale,
         total_capacitance / total_length * CAP_FF_TO_F / cap_scale,
     )
-
-
-# Report
-# =============================================================================
 
 
 def print_fit_scores(layer_models, res_unit, cap_unit):
@@ -373,10 +353,6 @@ def print_wire_rc(layer_models, layer_net_type_length, res_scale, cap_scale):
     print("")
 
 
-# Plot
-# =============================================================================
-
-
 def plot_grt_rcx_diff(nets, quantity, name, unit, scale, discrepancy_threshold):
     differences = []
     differences_percent = []
@@ -400,7 +376,6 @@ def plot_grt_rcx_diff(nets, quantity, name, unit, scale, discrepancy_threshold):
         print(f"No net {name.lower()} data to plot.", file=stderr)
         exit(1)
 
-    # Generate histograms
     num_bins = 200
     fig = plt.figure()
     fig.suptitle(f"Difference between GRT est. and RCX {name}")

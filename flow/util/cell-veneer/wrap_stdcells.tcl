@@ -466,9 +466,7 @@ proc wrap_macro { cell_name } {
   debug "[dict get $wrapper use_sheet_obstructions]"
 
   set cell [lef get_cell $cell_name]
-  # debug "$cell_name"
 
-  # Order the signal pins based on the y location of the pin
   set pin_info {}
   set net_info {}
   set grid_pins {}
@@ -476,7 +474,7 @@ proc wrap_macro { cell_name } {
   dict for {pin_name pin} [dict get $cell pins] {
     if { [dict get $pin use] ne "SIGNAL" } { continue }
 
-    # CHEAT: Assume that there is only one port for each pin and one rectangle per layer
+    # Assumes one port per pin and one rectangle per layer.
     set port [lindex [dict get $pin ports] 0]
     if { [dict exists $port layers C4] } {
       set pin_rect [get_pin_rect $port C4]
@@ -493,8 +491,7 @@ proc wrap_macro { cell_name } {
             [dict get $tech pitch horizontal_track]) - 1))
     }]
 
-    # Need to check that the grid point we're trying to use is going to be accessible.
-    # If it is not, then try the point 2 grid points higher
+    # Fall back 2 grid points up if the preferred track is taken.
     if { [dict exists $grid_pins $grid_y] } {
       if { [dict exists $grid_pins [expr { $grid_y + 2 }]] } {
         puts "Cell $cell_name"
@@ -515,9 +512,7 @@ proc wrap_macro { cell_name } {
   set order [lsort -integer [dict keys $grid_pins]]
   set prev_pos [lindex $order 0]
 
-  # tclint-disable-next-line line-length
-  # We will have a jog in the track, which needs to be on a vertical grid 3 units from the edge of the macro
-  # If there is another pin close by, the we will need to have the jog 3 grids further in
+  # Jog starts 3 vertical grids from macro edge; nearby pins step 3 grids further in.
   dict set net_info [dict get $grid_pins $prev_pos] h_offset 3
   foreach pin_pos [lrange $order 1 end] {
     if { $pin_pos - $prev_pos > 3 } {
@@ -531,7 +526,6 @@ proc wrap_macro { cell_name } {
     set prev_pos $pin_pos
   }
 
-  # Work out where to place the instance based on the size of amount of jogging space needed
   set wrapper_depth 0
   dict for {net_name net} [dict get $net_info] {
     if { $wrapper_depth < [dict get $net h_offset] } {
@@ -551,32 +545,19 @@ proc wrap_macro { cell_name } {
       [dict get $tech pitch horizontal_track])
   }]
 
-  # Now we know where the macro is placed, we know the size of the wrapper
   dict set wrapper die_area [list [expr { round(-1 * $macro_x) }] 0 [expr { $width }] $height]
-  # debug "Set die area [dict get $wrapper die_area]"
 
-  # tclint-disable-next-line line-length
-  # Now we know the maximum extent of the space needed for the job we can add in the pins the appropriate number of grids to the left of the RAM
-
-  # Shift the wrapper so the lower left corner is at (0, 0)
   set wrapper [def shift_origin $wrapper $macro_x 0]
-  # debug "Shifted die area [dict get $wrapper die_area]"
 
-  # Add obstructions
   foreach obs_layer {M3 J3 C4} {
     set obstructions {}
     if { [dict exists $wrapper obstructions $obs_layer] } {
       set obstructions [dict get $wrapper obstructions $obs_layer]
     }
-    # debug "[lindex [dict get $wrapper obstructions $obs_layer] 0]"
     lappend obstructions [list rect [list 0 0 $macro_x $height]]
-    # debug "[lindex $obstructions 0]"
     dict set wrapper obstructions $obs_layer $obstructions
-    # debug "Added wrapper obstruction [list 0 0 [expr $width + $macro_x] $height]"
   }
 
-
-  # Add wrapper pins and nets
   dict for {net_name net} [dict get $net_info] {
     set grid_y [dict get $net grid_y]
     set y_position [expr { $grid_y * [dict get $tech pitch horizontal_track] }]
@@ -590,12 +571,10 @@ proc wrap_macro { cell_name } {
           [expr { 0 - [dict get $tech layer C4 width] / 2 }] \
           [dict get $tech layer C4 depth] \
           [expr { 0 + [dict get $tech layer C4 width] / 2 }]]]]]
-    # debug "Replacing pin $net_name with $new_port"
     dict set wrapper pins $net_name ports [list $new_port]
 
     set segments {}
 
-    # First segment from RAM to jog location, to the y grid of the pin
     set target_grid_point [expr \
       {
         ($wrapper_depth - [dict get $net h_offset]) *
@@ -723,7 +702,6 @@ proc macro { lef_file } {
   set cells {}
 
   foreach cell_name [dict keys [lef get_cells]] {
-    # debug "$cell_name"
     set designs [list ${cell_name}_mod [wrap_macro $cell_name]]
     lef write_macros ${cell_name}_mod.lef $designs
     def write_cells $designs

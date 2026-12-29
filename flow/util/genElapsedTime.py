@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
 
-# This scripts attempts to generate elasped time in seconds for all the steps
-# in the flow and prints it in a table
-# ---------------------------------------------------------------------------
-
 import argparse
 import hashlib
 import pathlib
@@ -11,28 +7,13 @@ import os
 import re
 import sys
 
-# Parse and validate arguments
-# ==============================================================================
-
-
-# Primary data artifacts first, then derived/exported artifacts and
-# the SDC constraint file: yosys emits .v / .rtlil; OpenROAD stages
-# emit .odb (and often .def / .sdc); routing emits .spef; finish
-# emits .gds.
+# Primary data artifacts first, then derived artifacts and SDC.
 RESULT_EXTS = [".v", ".rtlil", ".odb", ".def", ".spef", ".gds", ".sdc"]
 
-
-# The timing line run_command.py emits, matched wherever it appears in
-# the line rather than from its start.  A RUN_CMD wrapper is free to
-# prefix every log line -- a per-line elapsed stamp, "[  123.45] " --
-# and such a prefix must not change what this reports.  Hours are
-# optional, as _format_elapsed only emits them past an hour, and the
-# fraction of a second is matched so it can be discarded from the
-# reported seconds, but kept for the CPU/elapsed ratio.
+# Match anywhere in the line so RUN_CMD prefixes are ignored; hours are
+# optional and fractional seconds are kept only for the CPU/elapsed ratio.
 ELAPSED_RE = re.compile(r"Elapsed time: (?:(\d+):)?(\d+):(\d+)(\.\d+)?\[h:\]min:sec")
 
-# The CPU time run_command.py emits on the same line, as user and sys
-# seconds; reported as their sum.
 CPU_RE = re.compile(r"CPU time: user (\d+(?:\.\d+)?) sys (\d+(?:\.\d+)?)")
 
 
@@ -78,12 +59,10 @@ def print_log_dir_times(logdir, args):
     if not args.match:
         print(logdir)
 
-    # Loop on all log files in the directory
     for f in sorted(pathlib.Path(logdir).glob("**/*.log")):
         # kepler-formal's own logs; its timing is in ${step}_lec/_sec.log
         if any(x in str(f) for x in ["eqy_output", "_lec_check", "_sec_check"]):
             continue
-        # Extract Elapsed Time line from log file
         stem = os.path.splitext(os.path.basename(str(f)))[0]
         if args.match and args.match != stem:
             continue
@@ -95,16 +74,11 @@ def print_log_dir_times(logdir, args):
                 cpuTime = None
                 peak_memory = None
 
-                # Example line:
-                # Elapsed time: 0:04.26[h:]min:sec. CPU time: user 4.08 sys 0.17 (99%). Peak memory: 671508KB.
                 if "Elapsed time" in line:
                     found = True
-                    # Match the 'h:m:s' time against the known format,
-                    # so anything the line is prefixed with is ignored.
                     timeMatch = ELAPSED_RE.search(line)
                     if timeMatch:
                         hours, minutes, seconds, fraction = timeMatch.groups()
-                        # Any fraction of a second is dropped.
                         if fraction:
                             elapsedFraction = float(fraction)
                         elapsedTime = int(minutes) * 60 + int(seconds)
@@ -117,7 +91,6 @@ def print_log_dir_times(logdir, args):
                     cpuMatch = CPU_RE.search(line)
                     if cpuMatch:
                         cpuTime = float(cpuMatch.group(1)) + float(cpuMatch.group(2))
-                    # Find Peak Memory
                     peak_memory = int(
                         int(line.split("Peak memory: ")[1].split("KB")[0]) / 1024
                     )
@@ -129,9 +102,6 @@ def print_log_dir_times(logdir, args):
                 print("No elapsed time found in", str(f), file=sys.stderr)
                 continue
 
-        # Print the name of the step and the corresponding elapsed time.
-        # One row per (stage, result-file-ext); only the first row of a
-        # stage shows elapsed/cpu/peak.
         if elapsedTime is not None and peak_memory is not None:
             if first and not args.noHeader:
                 print_header()

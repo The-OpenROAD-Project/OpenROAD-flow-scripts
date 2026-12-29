@@ -7,7 +7,6 @@ import sys
 import os
 import tempfile
 
-# make sure the working dir is flow/
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "util"))
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__))))
 
@@ -22,13 +21,10 @@ class TestElapsedTime(unittest.TestCase):
 
     @patch("sys.stdout", new_callable=StringIO)
     def test_elapsed_time(self, mock_stdout):
-        # create a log file with elapsed time
         with open(self.log_file, "w") as f:
             f.write("Some log entry\n")
             f.write("Elapsed time: 01:30:00[h:]min:sec. Peak memory: 9667132KB.\n")
-        # call the script with the test log file
         genElapsedTime.scan_logs(["--logDir", str(self.tmp_dir.name), "--noHeader"])
-        # check if output is correct
         expected_output = (
             self.tmp_dir.name
             + "\n1_test 5400 N/A N/A 9440 N/A\nTotal 5400 0 N/A 9440\n"
@@ -38,11 +34,9 @@ class TestElapsedTime(unittest.TestCase):
 
     @patch("sys.stdout", new_callable=StringIO)
     def test_zero_time(self, mock_stdout):
-        # create a log file with elapsed time
         with open(self.log_file, "w") as f:
             f.write("Some log entry\n")
             f.write("Elapsed time: 00:00:74[h:]min:sec. Peak memory: 9667132KB.\n")
-        # call the script with the test log file
         genElapsedTime.scan_logs(["--logDir", str(self.tmp_dir.name), "--noHeader"])
         expected_output = (
             self.tmp_dir.name + "\n1_test 74 N/A N/A 9440 N/A\nTotal 74 0 N/A 9440\n"
@@ -52,15 +46,12 @@ class TestElapsedTime(unittest.TestCase):
 
     @patch("sys.stdout", new_callable=StringIO)
     def test_elapsed_time_longer_duration(self, mock_stdout):
-        # create a log file with elapsed time
         with open(self.log_file, "w") as f:
             f.write("Some log entry\n")
             f.write(
                 "Elapsed time: 12:24.14[h:]min:sec. CPU time: user 5081.82 sys 170.18 (705%). Peak memory: 9667132KB.\n"
             )
-        # call the script with the test log file
         genElapsedTime.scan_logs(["--logDir", str(self.tmp_dir.name), "--noHeader"])
-        # check if output is correct
         expected_output = (
             self.tmp_dir.name
             + "\n1_test 744 5252 7.06 9440 N/A Total 744 5252 7.06 9440"
@@ -83,9 +74,6 @@ class TestElapsedTime(unittest.TestCase):
 
     @patch("sys.stdout", new_callable=StringIO)
     def test_emits_one_row_per_result_extension(self, mock_stdout):
-        # logs/.../1_2_yosys.log accompanied by both .v and .sdc result
-        # files should produce two rows: .v with the elapsed/peak,
-        # .sdc with empty elapsed/peak (the row sharing the stage).
         log_dir = os.path.join(self.tmp_dir.name, "logs", "p", "d", "base")
         res_dir = os.path.join(self.tmp_dir.name, "results", "p", "d", "base")
         os.makedirs(log_dir)
@@ -103,11 +91,9 @@ class TestElapsedTime(unittest.TestCase):
         self.assertEqual(len(lines), 2, out)
         self.assertIn(".v", lines[0])
         self.assertIn(".sdc", lines[1])
-        # elapsed (10) and peak (50) show only on the .v row
+        # Elapsed (10) and peak (50) appear only on the first result row (.v).
         self.assertIn("10", lines[0])
         self.assertIn("50", lines[0])
-        # the .sdc row repeats neither the elapsed (10) nor peak (50)
-        # but does include its own hash; check absence of those tokens
         self.assertNotIn(" 10 ", " " + lines[1] + " ")
         self.assertNotIn(" 50 ", " " + lines[1] + " ")
 

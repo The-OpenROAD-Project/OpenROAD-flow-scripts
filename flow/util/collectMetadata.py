@@ -73,12 +73,8 @@ STAGES = {
 ERROR_LINE = re.compile(
     r"\[(?:ERROR|CRITICAL|FATAL) [A-Z][A-Z0-9]*-\d+\].*|^ERROR: .*|^Error: .*"
 )
-# What a tool that died on a signal leaves in its log, as opposed to an error it
-# reported itself.
 CRASH_LINE = re.compile(r"Signal \d+ received|Segmentation fault|core dumped")
-# The stage logs flow/Makefile writes, in the order it runs them. Sub-step
-# numbers do not give that order: 6_report runs after 6_1_fill and before
-# 6_1_merge and 6_drc.
+# Execution order from flow/Makefile; numeric prefixes alone misorder step 6 logs.
 LOG_ORDER = [
     "1_1_yosys_canonicalize",
     "1_2_yosys",
@@ -106,13 +102,10 @@ LOG_ORDER = [
     "6_lvs",
 ]
 LOG_RANK = {name + ".log": rank for rank, name in enumerate(LOG_ORDER)}
-# One 6_merge_<macro>.log per wrapped macro (WRAP_LEFS): flow/Makefile runs the
-# merges after 6_report and before 6_1_merge.
+# Wrapped-macro merges (WRAP_LEFS) run between 6_report and 6_1_merge.
 MACRO_MERGE_LOG = "6_merge_"
 MACRO_MERGE_RANK = LOG_RANK["6_report.log"] + 0.5
-# formal_check.tcl runs kepler-formal inside another step, which goes on
-# running after it: <step>_{lec,sec}.log and kepler-formal's own
-# <step>_{lec,sec}_check.log rank just before the enclosing step's log.
+# kepler-formal logs from formal_check.tcl rank just before their enclosing step.
 FORMAL_CHECK_LOG = re.compile(r"^(.*)_(?:lec|sec)(?:_check)?\.log$")
 FORMAL_CHECK_RANK = {
     "4_rsz": LOG_RANK["4_1_cts.log"] - 0.5,

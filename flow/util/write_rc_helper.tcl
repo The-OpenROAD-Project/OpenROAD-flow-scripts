@@ -1,6 +1,3 @@
-# Helpers for Nets Data
-#===============================================================================
-
 proc fetch_nets_rc { var_name } {
   upvar 1 $var_name var
 
@@ -12,7 +9,7 @@ proc fetch_nets_rc { var_name } {
   }
 }
 
-# Only works or makes sense for 2 pin nets.
+# Only works for 2-pin nets.
 proc net_wire_res { net } {
   return [rsz::sum_parasitic_network_resist $net]
 }
@@ -28,15 +25,13 @@ proc write_nets_rc_csv { filename grt_var rcx_var } {
   set tech [ord::get_db_tech]
   set stream [open $filename "w"]
 
-  # First, write a header naming the data and listing the layer stack, which
-  # is only read back as a fingerprint of the stack.
+  # Write layer-stack fingerprint header.
   puts -nonewline $stream "# Net RC:"
   foreach layer [$tech getLayers] {
     puts -nonewline $stream " [$layer getName]"
     if { [$layer getRoutingLevel] != 0 } {
       puts -nonewline $stream "(routing)"
     } else {
-      # insert via resistance information
       set via_resist [$layer getResistance]
       if { $via_resist != 0.0 } {
         puts -nonewline $stream "([format %.4e $via_resist])"
@@ -46,7 +41,6 @@ proc write_nets_rc_csv { filename grt_var rcx_var } {
 
   puts $stream ""
 
-  # Then, write the parasitics data of each net.
   foreach db_net [[ord::get_db_block] getNets] {
     set type [$db_net getSigType]
 
@@ -67,11 +61,7 @@ proc write_nets_rc_csv { filename grt_var rcx_var } {
   close $stream
 }
 
-# Helpers for Segments Data
-#===============================================================================
-
-# This function only works if each routing wire shape corresponds
-# to one parasitic resistive model.
+# Requires one rseg per routing wire shape.
 proc fetch_segments_rc { net_to_segments_var } {
   upvar 1 $net_to_segments_var net_to_segments
 
@@ -93,7 +83,7 @@ proc fetch_segments_rc { net_to_segments_var } {
     foreach rseg [$db_net getRSegs] {
       set shape [$wire getShape [$rseg getShapeId]]
 
-      # We skip vias as they have no capacitance in RCX.
+      # Skip vias; RCX reports no capacitance for them.
       if { ![$shape isSegment] } {
         continue
       }
@@ -111,7 +101,6 @@ proc fetch_segments_rc { net_to_segments_var } {
       set height [$shape getDY]
       set length_um [ord::dbu_to_microns [expr { max($width, $height) }]]
 
-      # Default corner
       set corner 0
       set resistance [$rseg getResistance $corner]
       set capacitance [$rseg getTotalCapacitance $corner]
@@ -129,8 +118,7 @@ proc write_segments_rc_csv { filename net_to_segments_var } {
 
   set stream [open $filename "w"]
 
-  # First, write a header naming the data and listing the routing layers in
-  # stack order.
+  # Write routing-layer stack fingerprint header.
   puts -nonewline $stream "# Segment RC:"
   foreach layer [[ord::get_db_tech] getLayers] {
     if { [$layer getRoutingLevel] != 0 } {
@@ -140,7 +128,6 @@ proc write_segments_rc_csv { filename net_to_segments_var } {
 
   puts $stream ""
 
-  # Then, write the parasitics data of each wire segment.
   foreach db_net [[ord::get_db_block] getNets] {
     set net_name [$db_net getName]
 

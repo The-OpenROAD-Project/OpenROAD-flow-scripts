@@ -13,11 +13,6 @@ set -ex
 #   --dry-run         Print the commands (xauth setup + docker run) without executing them
 #   -h|--help         Show this help and exit
 
-#
-# Method to use docker CLI to determine if we're using docker or podman
-#
-# Sets container_engine global variable with either "docker" or "podman"
-#
 get_container_engine () {
     local DOCKER_VERSION_STRING=$(docker --version 2> /dev/null)
 
@@ -59,7 +54,6 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# Image resolution: --image > $OR_IMAGE > default
 IMAGE="${IMAGE:-${OR_IMAGE:-$DEFAULT_IMAGE}}"
 
 if ! [[ "$PIDS_LIMIT" =~ ^-?[0-9]+$ ]] || [ "$PIDS_LIMIT" -lt -1 ] || [ "$PIDS_LIMIT" -eq 0 ]; then
@@ -72,8 +66,7 @@ get_container_engine
 WORKSPACE=$(pwd)
 YOSYS_EXE=${YOSYS_EXE:-/OpenROAD-flow-scripts/tools/install/yosys/bin/yosys}
 OPENROAD_EXE=${OPENROAD_EXE:-/OpenROAD-flow-scripts/tools/install/OpenROAD/bin/openroad}
-# KLAYOUT_CMD only when the caller sets it; otherwise the flow looks for
-# klayout on the image's PATH.
+# Forward KLAYOUT_CMD only when set; otherwise use klayout on image PATH.
 KLAYOUT_ENV=()
 if [[ -n "${KLAYOUT_CMD:-}" ]]; then
     KLAYOUT_ENV=(-e "KLAYOUT_CMD=$KLAYOUT_CMD")
@@ -112,11 +105,8 @@ for port in "${PORTS[@]}"; do
     PORT_ARGS+=(-p "$port")
 done
 
-# make runs in the image's flow directory, so a relative DESIGN_CONFIG
-# would point into the image. Map a DESIGN_CONFIG=<relative path> argument
-# that exists on the host to its path under the /work mount. A config under
-# designs/ also gets DESIGN_HOME=/work/designs, so it finds its sources.
-# Absolute paths and paths that do not exist on the host stay unchanged.
+# make runs in the image's flow dir, so map existing host-relative DESIGN_CONFIG
+# to /work (and set DESIGN_HOME=/work/designs when under designs/).
 WORKSPACE_REAL=$(pwd -P)
 HAS_DESIGN_HOME=false
 for arg in "${CMD_ARGS[@]}"; do
@@ -129,8 +119,7 @@ for arg in "${CMD_ARGS[@]}"; do
         MAPPED_ARGS+=("$arg")
         continue
     fi
-    # Follow symlinks, because the container cannot follow a link to a
-    # file outside the mount. -f above proves that the links end at a file.
+    # Resolve symlinks to reject targets outside the /work mount.
     config_real=$config
     while [[ -L $config_real ]]; do
         link=$(readlink "$config_real")
@@ -159,7 +148,6 @@ CMD_STR=
 
 ENV_SH_CMD='if [ -f ../env.sh ]; then . ../env.sh; fi;'
 
-# Build the command once; dry-run prints it, otherwise run it.
 DOCKER_CMD=(
     "$container_engine" run --rm -i
     $DOCKER_INTERACTIVE

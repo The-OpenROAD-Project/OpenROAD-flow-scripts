@@ -1,16 +1,10 @@
 #!/usr/bin/env python3
 
-# Writes one HTML image gallery per design under reports/, one column per
-# platform and one row per view, from the images the flow saved under
-# reports/<platform>/<design>/<variant>/. The metrics comparison table this
-# script used to write next to the galleries was removed: the QoR gate is the
-# dashboard check in `make metadata`, and the table judged runs against
-# committed golden files that are gone.
+# Generate one HTML image gallery per design under reports/.
 
 import os
 from collections import defaultdict
 
-# make sure the working dir is flow/
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 cssOutput = "reports/table.css"
@@ -102,10 +96,7 @@ def add_image(path, platform, view):
 """
 
 
-# save_images.tcl asks OpenROAD for .webp, but the GUI silently falls back to
-# .png when the Qt build has no webp writer, which used to leave the gallery
-# empty. Accept either, and derive the view name by stripping whatever image
-# extensions the file ended up with rather than a fixed number of characters.
+# OpenROAD GUI falls back from .webp to .png when Qt lacks a webp writer.
 IMAGE_EXTENSIONS = (".webp", ".png")
 
 

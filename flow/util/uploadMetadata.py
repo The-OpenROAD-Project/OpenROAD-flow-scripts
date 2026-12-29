@@ -7,17 +7,11 @@ import re
 import sys
 from datetime import datetime, timezone
 
-# --- PUBSUB ---
 from google.cloud import pubsub_v1
 from google.oauth2 import service_account
 
-# --- END PUBSUB ---
-
-# Remember where we were invoked from: the chdir below would otherwise silently
-# reinterpret any relative path passed on the command line as relative to flow/.
+# Preserve caller cwd for CLI path resolution before switching to flow/.
 INVOCATION_DIR = os.getcwd()
-
-# make sure the working dir is flow/
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 BUILD_TIME_FORMAT = "%Y-%m-%d %H:%M"
@@ -50,10 +44,8 @@ def _non_negative_int(val):
     return number
 
 
-# Create the argument parser
 parser = argparse.ArgumentParser(description="Process some integers.")
 
-# Add the named arguments
 parser.add_argument("--buildID", type=str, help="Build ID from jenkins")
 parser.add_argument("--branchName", type=str, help="Current Branch Name")
 parser.add_argument("--pipelineID", type=str, help="Jenkins pipeline ID")
@@ -131,7 +123,6 @@ parser.add_argument(
     "Defaults to $UPLOAD_CHANGE_AUTHOR_EMAIL.",
 )
 
-# --- PUBSUB args ---
 parser.add_argument(
     "--jenkinsEnv",
     type=str,
@@ -149,15 +140,10 @@ parser.add_argument(
 parser.add_argument(
     "--pubsubCred", type=str, help="Service account credentials file for Pub/Sub"
 )
-# --- END PUBSUB args ---
 
-# Parse the arguments
 args = parser.parse_args()
 
-
-# --- PUBSUB ---
-# Pub/Sub hard cap is 10 MB. Stay under with safety margin to leave room for
-# attribute overhead and future payload growth.
+# Leave headroom under Pub/Sub's 10 MB hard cap for attributes and growth.
 MAX_PUBSUB_BYTES = 8 * 1024 * 1024
 
 
@@ -177,20 +163,17 @@ def build_design_record(dataFile, platform, design, variant, outcome=None):
     return record
 
 
-# How a flow run ended, as the CI job records it next to the design's reports:
+# Written by the CI job next to the reports; every key is optional:
 # {"exit_code": int, "timed_out": bool, "elapsed_minutes": float,
-#  "limit_minutes": int}. Every key is optional.
+#  "limit_minutes": int}
 STATUS_FILENAME = "flow-status.json"
 MAX_OUTCOME_MESSAGE = 1024
 # Stage log names start with the step number: 1_2_yosys.log, 5_1_grt.log.
 STAGE_LOG = re.compile(r"^(\d+)_(?:(\d+)_)?.*\.log$")
-# The first matching line of a failing stage's log is the error reported. The
-# OpenROAD form carries the tool's message ID; Yosys prints "ERROR: ".
+# OpenROAD messages carry a tool ID; Yosys prints "ERROR: ".
 ERROR_LINE = re.compile(
     r"\[(?:ERROR|CRITICAL|FATAL) [A-Z][A-Z0-9]*-\d+\].*|^ERROR: .*|^Error: .*"
 )
-# What a tool that died on a signal leaves in its log, as opposed to an error it
-# reported itself.
 CRASH_LINE = re.compile(r"Signal \d+ received|Segmentation fault|core dumped")
 
 
@@ -342,7 +325,6 @@ def load_provenance(path):
     if not path:
         return None
 
-    # Relative paths are resolved against the caller's directory, not flow/.
     if not os.path.isabs(path):
         path = os.path.join(INVOCATION_DIR, path)
 
@@ -356,8 +338,6 @@ def load_provenance(path):
         )
         return None
 
-    # json.load accepts any top-level JSON value: a file holding a list or a
-    # bare scalar parses fine, then .get() below raises AttributeError.
     if not isinstance(data, dict):
         print(
             f"[WARN] Provenance file '{path}' does not contain a JSON object. "
@@ -377,9 +357,7 @@ def load_provenance(path):
         )
         return None
 
-    # Every entry has to satisfy the backend's per-entry v4 keys, not just the
-    # array as a whole: one defective entry rejects the whole message, and the
-    # point of degrading to v3 is to not emit a message the backend will reject.
+    # Validate all entries up front; one bad entry causes the backend to reject v4.
     for i, entry in enumerate(submodules):
         defect = _submodule_defect(entry)
         if defect:
@@ -468,8 +446,6 @@ def resolve_no_metrics_reason(args, design_records):
     reason = args.noMetricsReason.strip() if args.noMetricsReason else ""
     if not reason:
         return None, None
-    # A reason only describes a build that produced nothing; on a payload with
-    # designs it would contradict the metrics it carries.
     if design_records:
         return None, "design records were collected"
     if len(reason) > MAX_NO_METRICS_REASON:
@@ -505,10 +481,7 @@ def build_pipeline_payload(
         payload["design_count"] = args.expectedDesigns
     if no_metrics_reason:
         payload["no_metrics_reason"] = no_metrics_reason
-    # Only a v4 payload carries provenance. Provenance without a job name cannot
-    # be v4 (the backend requires job_name from v3 up), and attaching v4 keys to
-    # a message labelled v2 would make payload_schema_version stop describing
-    # the payload.
+    # Attach provenance only on v4 payloads (requires job_name).
     if schema_version == 4:
         payload.update(provenance)
     if requester:
@@ -630,10 +603,6 @@ def publish_v1_per_design(
     return failed
 
 
-# --- END PUBSUB ---
-
-
-# --- PUBSUB init ---
 publisher = None
 topic_path = None
 if args.pubsubCred and args.pubsubProjectID:
@@ -644,26 +613,21 @@ if args.pubsubCred and args.pubsubProjectID:
     topic_path = publisher.topic_path(args.pubsubProjectID, args.pubsubTopicID)
     print(f"[INFO] Pub/Sub publisher initialized for topic: {topic_path}")
 elif args.pubsubProjectID:
-    # No credentials file — use default credentials (e.g., emulator or ADC)
     publisher = pubsub_v1.PublisherClient()
     topic_path = publisher.topic_path(args.pubsubProjectID, args.pubsubTopicID)
     print(
         f"[INFO] Pub/Sub publisher initialized (default creds) for topic: {topic_path}"
     )
-# --- END PUBSUB init ---
 
 RUN_FILENAME = "metadata.json"
 
-# --- PUBSUB ---
 design_records = []
-# --- END PUBSUB ---
 
 for reportDir, dirs, files in sorted(os.walk("reports", topdown=False)):
     dirList = reportDir.split(os.sep)
     if len(dirList) != 4:
         continue
 
-    # basic info about test design
     platform = dirList[1]
     design = dirList[2]
     variant = dirList[3]
@@ -684,21 +648,13 @@ for reportDir, dirs, files in sorted(os.walk("reports", topdown=False)):
             f"[INFO] No data file for {platform} {design} {variant}; "
             f"reporting its {outcome['status']} outcome only."
         )
-    # --- PUBSUB ---
     if publisher:
         design_records.append(
             build_design_record(dataFile, platform, design, variant, outcome)
         )
-    # --- END PUBSUB ---
 
-# --- PUBSUB ---
-# A failed publish exits non-zero. A warning alone let CI builds pass while the
-# QoR dashboard stopped receiving results, which froze the baseline that later
-# builds are compared against.
-#
-# A build where no design produced metrics still publishes, with an empty
-# designs list, so the dashboard lists it as a build without metrics instead of
-# leaving it out.
+# Exit non-zero on publish failures so dashboard gaps fail CI.
+# Publish empty design lists too so no-metric builds still appear on the dashboard.
 if publisher:
     if not design_records:
         print(
@@ -749,4 +705,3 @@ if publisher:
             sys.exit(1)
         if not design_records:
             print("[INFO] Published an empty (no-metrics) pipeline report.")
-# --- END PUBSUB ---

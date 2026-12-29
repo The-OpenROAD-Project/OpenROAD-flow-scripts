@@ -105,7 +105,6 @@ class TestEndpointSlack(unittest.TestCase):
         a = endpointSlack.load_snapshot(self.a_file)
         b = endpointSlack.load_snapshot(self.b_file)
         setup = endpointSlack.compare(a, b, "setup", worst=1)
-        # worst of A is r1/D, worst of B is r2/D
         self.assertEqual(sorted(ep for ep, _, _ in setup["both"]), ["r1/D", "r2/D"])
 
     def test_spearman(self):
@@ -119,7 +118,6 @@ class TestEndpointSlack(unittest.TestCase):
         a = endpointSlack.load_snapshot(self.a_file)
         b = endpointSlack.load_snapshot(self.b_file)
         m = endpointSlack.compare(a, b, "setup")["metrics"]
-        # r3/D is positive in both and excluded; r1/D: -10 -> 15, r2/D: 20 -> -5
         self.assertEqual(m["n"], 2)
         self.assertAlmostEqual(m["spearman"], -1.0)
         self.assertAlmostEqual(m["bias"], 0.0)
@@ -128,11 +126,9 @@ class TestEndpointSlack(unittest.TestCase):
         self.assertAlmostEqual(m["top_agreement"], 1.0)
         self.assertEqual(m["violator_recall"], 0.0)
         self.assertEqual(m["violator_precision"], 0.0)
-        # With K=1 the worst of A (r1/D) and of B (r2/D) differ
         m = endpointSlack.compare(a, b, "setup", critical=1)["metrics"]
         self.assertEqual(m["n"], 2)
         self.assertAlmostEqual(m["top_agreement"], 0.0)
-        # No hold violations: nothing critical
         m = endpointSlack.compare(a, b, "hold")["metrics"]
         self.assertEqual(m["n"], 0)
         self.assertIsNone(m["spearman"])
@@ -151,14 +147,10 @@ class TestEndpointSlack(unittest.TestCase):
             return ""
 
         base = {"r1/D": [-10.0, 5.0], "r2/D": [-20.0, 5.0], "r3/D": [30.0, 5.0]}
-        # Only an endpoint positive in both changed
         self.assertEqual(row_class(base, {**base, "r3/D": [40.0, 6.0]}), "same")
-        # Every considered endpoint improved
         better = {**base, "r1/D": [-5.0, 5.0], "r2/D": [1.0, 5.0]}
         self.assertEqual(row_class(base, better), "better")
-        # One considered endpoint unchanged
         self.assertEqual(row_class(base, {**base, "r1/D": [-5.0, 5.0]}), "")
-        # One considered endpoint degraded
         self.assertEqual(row_class(base, {**better, "r2/D": [-25.0, 5.0]}), "")
 
     @patch("sys.stdout", new_callable=StringIO)
