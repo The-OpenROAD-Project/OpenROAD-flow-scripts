@@ -16,15 +16,10 @@
 /Dockerfile                     @The-OpenROAD-Project/openroad-devops
 /.dockerignore                  @The-OpenROAD-Project/openroad-devops
 /docker/                        @The-OpenROAD-Project/openroad-devops
-/tools/AutoTuner/docker-compose.yml @The-OpenROAD-Project/openroad-devops
 
 # Bazel build support.
 /.bazelversion                  @The-OpenROAD-Project/openroad-devops
 /.bazelignore                   @The-OpenROAD-Project/openroad-devops
-
-# Nix build environment.
-/flake.nix                      @The-OpenROAD-Project/openroad-devops
-/flake.lock                     @The-OpenROAD-Project/openroad-devops
 
 # Build and environment entry points.
 /setup.sh                       @The-OpenROAD-Project/openroad-devops

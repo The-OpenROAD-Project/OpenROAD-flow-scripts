@@ -4,8 +4,8 @@
 The GDS file, DRC and LVS use KLayout's Python module, installed with the
 other Python packages from `etc/requirements-common_lock.txt`, or alone
 with `pip install klayout`. The KLayout application is needed only for a
-deprecated Ruby DRC/LVS deck (see [KLayoutPythonDecks.md](KLayoutPythonDecks.md)),
-the gallery and the viewers:
+deprecated Ruby DRC/LVS deck (see [KLayoutPythonDecks.md](KLayoutPythonDecks.md))
+and the viewers:
 [KLayout](https://www.klayout.de/build.html).
 
 - [Yosys>=0.68](https://github.com/YosysHQ/oss-cad-suite-build/blob/master/README.md#installation) (see also [Run the Flow with Your Own Yosys](OwnYosys.md))

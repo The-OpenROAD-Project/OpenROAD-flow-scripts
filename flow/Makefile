@@ -758,7 +758,7 @@ clean_abstract:
 check-klayout:
 	@if [ -z "$(KLAYOUT_CMD)" ]; then \
 		echo "Error: KLayout not found. Install KLayout or set KLAYOUT_CMD."; \
-		echo "Hint: KLayout is needed for DRC, LVS, the gallery and the viewers."; \
+		echo "Hint: KLayout is needed for DRC, LVS and the viewers."; \
 		exit 1; \
 	fi
 

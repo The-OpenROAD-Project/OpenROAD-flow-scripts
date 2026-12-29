@@ -195,7 +195,6 @@ change.
 A design directory could also hold a `metadata-<variant>-ok.json` copy of a
 known-good `metadata.json`, written by `make update_metadata`. Only
 `flow/util/genReportTable.py` read it, to color a golden-versus-current
-metrics table in the CI report. That table and the golden files were
-removed; the script now writes only the per-design image galleries.
-`make update_metadata` is a stub that prints a deprecation warning. The
+metrics table in the CI report. That table, the golden files, and the `update_metadata` make target were
+removed; the script now writes only the per-design image galleries. The
 baseline for a run is the `master` build on the dashboard.
