@@ -5,7 +5,6 @@ set -euo pipefail
 cd "$(dirname $(readlink -f $0))/../"
 
 baseDir="$(pwd)"
-# docker hub organization/user from where to pull/push images
 org=openroad
 
 DOCKER_CMD="docker"
@@ -143,7 +142,6 @@ _push() {
 
     if [[ "${target}" == "master" ]]; then
         tag=$(./etc/DockerTag.sh -master)
-        # Create builder image
         ./etc/DockerHelper.sh create -os=${os} -target=builder \
             2>&1 | tee build/create-${os}-${target}-${tag}.log
 
@@ -161,7 +159,6 @@ _push() {
         else
             ${DOCKER_CMD} push ${orfsTag}
 
-            # Only tag and push as latest if requested
             if [[ "${pushLatest}" == 1 ]]; then
                 ${DOCKER_CMD} tag ${orfsTag} "${org}/orfs:latest"
                 ${DOCKER_CMD} push "${org}/orfs:latest"
@@ -171,11 +168,6 @@ _push() {
     fi
 }
 
-#
-# MAIN
-#
-
-# script has at least 1 argument, the rule
 if [[ $# -lt 1 ]]; then
     echo "Too few arguments" >&2
     _help
@@ -188,13 +180,11 @@ fi
 _rule="_${1}"
 shift 1
 
-# check if the rule is exists
 if [[ -z $(command -v "${_rule}") ]]; then
     echo "Command ${_rule/_/} not found" >&2
     _help
 fi
 
-# default values, can be overwritten by command line arguments
 os="ubuntu26.04"
 target="dev"
 numThreads="-1"

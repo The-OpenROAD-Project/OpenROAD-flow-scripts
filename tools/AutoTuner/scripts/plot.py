@@ -44,17 +44,16 @@ import argparse
 import sys
 import logging
 
-# Only does plotting for AutoTunerBase variants
+# Only matches AutoTunerBase variants.
 AT_REGEX = r"variant-AutoTunerBase-([\w-]+)-\w+"
 
-# TODO: Make sure the distributed.py METRIC variable is consistent with this, single source of truth.
+# Keep in sync with METRIC in distributed.py.
 METRIC = "metric"
 
 cur_dir = os.path.dirname(os.path.abspath(__file__))
 root_dir = os.path.join(cur_dir, "../../../")
 os.chdir(root_dir)
 
-# Setup logging
 logger = logging.getLogger(__name__)
 logging.basicConfig(
     level=logging.INFO,
@@ -73,14 +72,12 @@ def load_dir(dir: str) -> pd.DataFrame:
         pd.DataFrame: A DataFrame containing the merged data from the progress, parameters, and metrics files.
     """
 
-    # Concatenate progress DFs
     progress_csvs = glob.glob(f"{dir}/*/progress.csv")
     if len(progress_csvs) == 0:
         logger.error("No progress.csv files found in the directory.")
         sys.exit(1)
     progress_df = pd.concat([pd.read_csv(f) for f in progress_csvs])
 
-    # Concatenate params.json & metrics.json file
     params = []
     failed = []
     for params_fname in glob.glob(f"{dir}/*/params.json"):
@@ -103,7 +100,6 @@ def load_dir(dir: str) -> pd.DataFrame:
             logger.debug(f"Exception: {e}")
             continue
 
-    # Merge all dataframe
     params_df = pd.DataFrame(params)
     try:
         progress_df = progress_df.merge(params_df, on="trial_id")
@@ -113,7 +109,6 @@ def load_dir(dir: str) -> pd.DataFrame:
         )
         sys.exit(1)
 
-    # Print failed, if any
     if failed:
         failed_files = "\n".join(failed)
         logger.debug(f"Failed to load {len(failed)} files:\n{failed_files}")
@@ -144,7 +139,7 @@ def preprocess(df: pd.DataFrame) -> pd.DataFrame:
     ]
     rename_dict = {
         "time_this_iter_s": "runtime",
-        "_SDC_CLK_PERIOD": "clk_period",  # param
+        "_SDC_CLK_PERIOD": "clk_period",
     }
     try:
         df = df.rename(columns=rename_dict)
@@ -171,7 +166,6 @@ def plot(df: pd.DataFrame, key: str, dir: str):
     """
 
     assert os.path.exists(dir), f"Directory {dir} does not exist."
-    # Plot box plot and time series plot for key
     fig, ax = plt.subplots(1, figsize=(15, 10))
     ax.scatter(df["timestamp"], df[key])
     ax.set_xlabel("Time (s)")
@@ -223,7 +217,6 @@ def main(platform: str, design: str, experiment: str):
     df = preprocess(df)
     keys = [METRIC] + ["runtime", "clk_period", "worst_slack"]
 
-    # Plot only if more than one entry
     if len(df) < 2:
         logger.info("Less than 2 entries, skipping plotting.")
     for key in keys:

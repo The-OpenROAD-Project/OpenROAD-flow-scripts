@@ -50,7 +50,6 @@ class BaseAlgoEvalSmokeTest(unittest.TestCase):
         self.config = os.path.join(cur_dir, f"{design_path}/autotuner.json")
         self.experiment = f"smoke-test-algo-eval-{self.platform}"
         self.reference = os.path.join(cur_dir, f"{design_path}/metadata-base-at.json")
-        # note for ppa-improv, you need to also add in reference file (--reference)
         _algo = ["hyperopt", "ax", "optuna", "pbt", "random"]
         _eval = ["default", "ppa-improv"]
         self.matrix = [(a, e) for a in _algo for e in _eval]
@@ -80,7 +79,6 @@ class BaseAlgoEvalSmokeTest(unittest.TestCase):
     def test_algo_eval(self):
         if not (self.platform and self.design):
             raise unittest.SkipTest("Platform and design have to be defined")
-        # Run `make` to get baseline metrics (metadata-base-ok.json)
         self.make_base()
         for command in self.commands:
             print(command)

@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 
-# Get the directory where the script is located
 script_dir="$(dirname "${BASH_SOURCE[0]}")"
 
-# Succeeds only if the Python interpreter $1 is 3.12 or newer, the same minimum
-# as requires-python in pyproject.toml.
+# Keep minimum in sync with requires-python in pyproject.toml.
 check_python() {
     "$1" -c '
 import sys
@@ -16,7 +14,6 @@ if sys.version_info < (3, 12):
 
 check_python python3 || exit 1
 
-# Define the virtual environment name
 venv_name="autotuner_env"
 # venv completes a partial environment, but it keeps the interpreter of an
 # existing one. Check the Python version again after the activation.
