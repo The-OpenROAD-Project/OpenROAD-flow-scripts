@@ -58,7 +58,7 @@ class TestMakeDefaults(unittest.TestCase):
         )
 
     def test_defaults_reach_make(self):
-        result = self.make(sys.executable, "print-SEC_CHECK")
+        result = self.make(sys.executable, "KEPLER_FORMAL_EXE=", "print-SEC_CHECK")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("SEC_CHECK: 0", result.stdout.splitlines())
 
