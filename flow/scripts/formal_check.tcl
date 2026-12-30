@@ -132,13 +132,17 @@ proc formal_boundary_path { inst } {
 # BLOCKS, and every instance of a BLOCK-class master (SRAM macros, hardened
 # sub-blocks). A macro is the same cell in both netlists, so only its
 # connections need checking; expanding its contents into state would only make
-# the proof slower.
+# the proof slower. Macros without signal pins, such as layout markers, have
+# nothing to compare and may be in the final netlist only, so they are left out.
 proc formal_block_instance_paths { } {
   set paths {}
   set block [ord::get_db_block]
   foreach inst [$block getInsts] {
     set master [$inst getMaster]
-    if { [$master isBlock] || [lsearch -exact $::env(BLOCKS) [$master getName]] >= 0 } {
+    if {
+      ([$master isBlock] || [lsearch -exact $::env(BLOCKS) [$master getName]] >= 0)
+      && [has_signal_pins $master]
+    } {
       lappend paths [formal_boundary_path $inst]
     }
   }
