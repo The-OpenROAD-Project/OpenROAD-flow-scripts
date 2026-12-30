@@ -62,7 +62,6 @@ proc write_lec_script { step file1 file2 } {
   }]
   set outfile [open "$::env(OBJECTS_DIR)/${step}_lec_test.yml" w]
   puts $outfile "format: verilog"
-  # Compare what matches when registers exist in one netlist only
   puts $outfile "allow-boundary-mismatch: true"
   puts $outfile "input_paths:"
   puts $outfile "  - $::env(RESULTS_DIR)/${file1}"
@@ -210,34 +209,6 @@ proc run_kepler_formal { step kind } {
   }
 }
 
-# Returns a message when LEC skipped outputs because their logic reads
-# registers that only one netlist has, and an empty string otherwise. Such a
-# mismatch is not a difference: LEC cannot compare these outputs.
-proc lec_mismatch_message { step } {
-  set in [open $::env(LOG_DIR)/${step}_lec_check.log r]
-  set log [read $in]
-  close $in
-  if { [string first "due to unsupported variable" $log] < 0 } {
-    return ""
-  }
-  set message "LEC incomplete: boundary mismatch"
-  set sizes {common inputs: (\d+)\n[^\n]*diff0 inputs: (\d+)\n[^\n]*diff1 inputs: (\d+)}
-  if { [regexp $sizes $log -> common only1 only2] } {
-    append message " (design1 [expr { $common + $only1 }],\
-      design2 [expr { $common + $only2 }], $common matched)"
-  }
-  append message "."
-  # SEC compares the final netlist, and SEC_CHECK is not a variable of cts
-  if { ![string equal $step 4_rsz] } {
-    if { $::env(SEC_CHECK) } {
-      append message " Unmatched logic is left to SEC."
-    } else {
-      append message " SEC is off, so unmatched logic is not checked."
-    }
-  }
-  return $message
-}
-
 proc run_lec_test { step file1 file2 } {
   if { [lec_test_skipped $step] } {
     puts "[formal_check_label $step] lec test skipped with CLUSTER_FLOPS=1: use SEC_CHECK=1"
@@ -255,10 +226,16 @@ proc run_lec_test { step file1 file2 } {
   set label [formal_check_label $step]
   if { $count > 0 } {
     error "$label failed lec test"
-  }
-  set mismatch [lec_mismatch_message $step]
-  if { $mismatch ne "" } {
-    puts $mismatch
+  } elseif { ![catch { exec grep -q "unsupported var" $::env(LOG_DIR)/${step}_lec_check.log }] } {
+    # Outputs were skipped: they read registers that only one netlist has
+    set note ""
+    if { ![string equal $step 4_rsz] } {
+      set note [expr {
+        $::env(SEC_CHECK) ? " Unmatched logic is left to SEC."
+        : " SEC is off, so unmatched logic is not checked."
+      }]
+    }
+    puts "LEC incomplete: boundary mismatch.$note"
   } else {
     puts "$label passed lec test"
   }
