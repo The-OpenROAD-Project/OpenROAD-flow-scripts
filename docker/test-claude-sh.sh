@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Check the git mounts that claude.sh adds, with a stub docker command, and
-# which env.sh the entrypoint sources.
-# Needs bash and git only; no container engine runs.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -29,14 +26,12 @@ common=$(cd "${tmp}/main/.git" && pwd -P)
 wt=$(cd "${tmp}/wt" && pwd -P)
 mkdir "${tmp}/plain"
 cp "${SCRIPT_DIR}/../claude.sh" "${tmp}/plain/claude.sh"
-# A plain folder inside another repository, for example a home in git.
 git -c init.defaultBranch=main init -q "${tmp}/parent"
 mkdir -p "${tmp}/parent/src/orfs"
 cp "${SCRIPT_DIR}/../claude.sh" "${tmp}/parent/src/orfs/claude.sh"
 parent_git=$(cd "${tmp}/parent/.git" && pwd -P)
 
-# Git before 2.31 does not know --path-format. rev-parse then prints the
-# option as output and exits 0. This wrapper does the same.
+# Simulate Git < 2.31, where rev-parse prints unknown --path-format flags and exits 0.
 mkdir "${tmp}/oldgit"
 cat > "${tmp}/oldgit/git" << EOF
 #!/usr/bin/env bash
@@ -51,12 +46,12 @@ exec "$(command -v git)" "\${args[@]}"
 EOF
 chmod +x "${tmp}/oldgit/git"
 
-run_args() { # Print the docker run arguments of claude.sh in checkout $1.
+run_args() {
     env -u SSH_AUTH_SOCK HOME="${tmp}/home" PATH="${tmp}/bin:${PATH}" \
         bash "$1/claude.sh" --shell < /dev/null
 }
 
-workdir() { # Print the value of -w in the arguments $1.
+workdir() {
     grep -A1 -xF -- -w <<< "$1" | tail -n 1
 }
 
@@ -65,7 +60,7 @@ fail() {
     exit 1
 }
 
-check_plain() { # check_plain NAME ARGS: only /workspace, prune guard set.
+check_plain() {
     if grep -qF "${common}:" <<< "$2" || grep -qF "${wt}:" <<< "$2"; then
         fail "$1: unexpected git mount"
     fi
@@ -74,7 +69,7 @@ check_plain() { # check_plain NAME ARGS: only /workspace, prune guard set.
         fail "$1: automatic worktree prune is not disabled"
 }
 
-check_worktree() { # check_worktree NAME ARGS: host-path mounts and workdir.
+check_worktree() {
     grep -qxF "${common}:${common}" <<< "$2" ||
         fail "$1: ${common} is not mounted at its host path"
     grep -qxF "${wt}:${wt}" <<< "$2" ||
@@ -104,11 +99,9 @@ check_worktree "old git, worktree" "$(PATH="${tmp}/oldgit:${PATH}" run_args "${t
 check_plain "old git, main checkout" "$(PATH="${tmp}/oldgit:${PATH}" run_args "${tmp}/main")"
 echo "Git without --path-format gives the same mounts"
 
-# The entrypoint, here without UID mapping, sources env.sh from its start
-# directory, which claude.sh sets to the worktree's host path.
 mkdir "${tmp}/start"
 echo 'export CLAUDE_TEST_ENV="${BASH_SOURCE[0]}"' > "${tmp}/start/env.sh"
-sourced() { # Print which env.sh the entrypoint sourced when started in $1.
+sourced() {
     (cd "$1" && env -u HOST_UID -u HOST_GID \
         bash "${SCRIPT_DIR}/claude-entrypoint.sh" printenv CLAUDE_TEST_ENV) || true
 }
@@ -118,10 +111,9 @@ sourced() { # Print which env.sh the entrypoint sourced when started in $1.
     fail "entrypoint: a start directory without env.sh sourced something"
 echo "The entrypoint sources env.sh from its start directory"
 
-# The entrypoint sources env.sh from a host path, which can contain spaces.
 mkdir "${tmp}/with space"
 cp "${SCRIPT_DIR}/../env.sh" "${tmp}/with space/env.sh"
-printf '#!/bin/sh\necho /brew\n' > "${tmp}/bin/brew" # env.sh calls brew on macOS
+printf '#!/bin/sh\necho /brew\n' > "${tmp}/bin/brew"
 chmod +x "${tmp}/bin/brew"
 flow_home=$(PATH="${tmp}/bin:${PATH}" bash -c \
     '. "$1/env.sh" > /dev/null && echo "${FLOW_HOME}"' _ "${tmp}/with space")

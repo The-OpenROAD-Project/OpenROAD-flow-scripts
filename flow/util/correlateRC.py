@@ -1,12 +1,7 @@
 #!/usr/bin/env python3
 
-# Script for generating and comparing per-layer parasitics values.
-# These values are used by set_layer_rc and will be the base
-# values for the parasitics estimations across the flow.
-#
-# Both input files are written by "make write_rc": the set_layer_rc and
-# set_wire_rc values are fitted from the segments data, while the plots
-# compare the GRT estimates against the RCX values of the nets.
+# Fit set_layer_rc and set_wire_rc values from "make write_rc" segment data
+# and optionally plot GRT vs RCX net differences.
 
 from correlateRCHelper import (
     fit_layer_models,
@@ -27,15 +22,13 @@ routing_layers, layer_segments, layer_net_type_length = read_segments_rc(
     args.segments_rc_file
 )
 
-# Use linear regression to find the layer resistances and capacitances.
 layer_models = fit_layer_models(routing_layers, layer_segments)
 
 print_fit_scores(layer_models, res_unit, cap_unit)
 print_layer_rc(layer_models, res_scale, cap_scale)
 print_wire_rc(layer_models, layer_net_type_length, res_scale, cap_scale)
 
-# The plots come after the commands so that a plot with no data does not
-# withhold them.
+# Print commands before plotting so an empty plot does not withhold them.
 if args.plot_cap or args.plot_res:
     nets, nets_routing_layers = read_nets_rc(args.nets_rc_file)
 

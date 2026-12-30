@@ -45,7 +45,6 @@ class _Option:
         self.value = value
 
 
-# Check options, as the DRC language's keywords of the same names
 projection = _Option("metrics", "Projection")
 euclidian = _Option("metrics", "Euclidian")
 square = _Option("metrics", "Square")
@@ -494,8 +493,6 @@ class Layer:
     def forget(self):
         self.data = None
 
-    # Booleans
-
     def __and__(self, other):
         return self._new(self.data & other.data)
 
@@ -524,8 +521,6 @@ class Layer:
         a, b = self.data.andnot(other.data)
         return self._new(a), self._new(b)
 
-    # Interactions
-
     def interacting(self, other, *count):
         return self._new(self.data.interacting(other.data, *count))
 
@@ -549,8 +544,6 @@ class Layer:
 
     def covering(self, other, *count):
         return self._new(self.data.covering(other.data, *count))
-
-    # Checks
 
     def _check(self, check, *args):
         value = None
@@ -607,8 +600,6 @@ class Layer:
     def ongrid(self, gx, gy=None):
         gy = gx if gy is None else gy
         return self._new(self.data.grid_check(self.deck.v(gx), self.deck.v(gy)))
-
-    # Filters
 
     def with_area(self, *args):
         return self._new(
@@ -698,8 +689,6 @@ class Layer:
             lo, hi = args[0], None if args[1] is None else args[1] + 1
         return self._new(self.data.with_holes(lo, hi, inv))
 
-    # Conversions
-
     def edges(self):
         if _is_region(self.data):
             return self._new(self.data.edges(db.EdgeMode.All))
@@ -776,8 +765,6 @@ class Layer:
             else:
                 values.append(self.deck.v(a))
         return self._new(self.data.sized(values[0], values[-1], mode))
-
-    # Merged semantics and copies
 
     def raw(self):
         self.data.merged_semantics = False
@@ -907,8 +894,6 @@ class Layer:
 """)
         tp.execute("Tiled density")
         return self._new(res)
-
-    # Queries
 
     def is_empty(self):
         return self.data.is_empty()

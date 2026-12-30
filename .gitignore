@@ -1,28 +1,23 @@
 *~
 
-# Build working directories
 tools/install
 tools/verific/
 
-# Build files
 build_openroad.log
 etc/InstallerOpenROAD.sh
 
-# Test working directories
 flow/results
 flow/logs
 flow/reports
 flow/objects
 flow/tech
 
-# Tar archives
 flow/*tar.gz
 flow/run-me*.sh
 flow/vars*.sh
 flow/vars*.tcl
 flow/vars*.gdb
 
-# Common temp files
 flow/pt_shell_command.log
 flow/command.log
 flow/default.svf
@@ -30,14 +25,11 @@ flow/rc_model.bin
 flow/*.tif.gz
 flow/*.def.v
 
-# RePlAce deps
 *PORT9.dat
 *POST9.dat
 *POWV9.dat
-# RePlAce debug dir
 plot
 
-# yosys temps
 flow/_tmp_yosys-abc-*
 flow/*_pdn.def
 flow/*.plt
@@ -45,16 +37,13 @@ flow/run.param
 flow/dummy.guide
 flow/macrocell.list
 
-# utdBox router temps
 flow/layer_*.mps
 flow/*.did
 flow/*.log
 flow/*.met
 
-# FlexRoute
 flow/*.opennet
 
-# Platforms
 flow/platforms/*
 !flow/platforms/asap7
 !flow/platforms/ihp-sg13g2
@@ -67,16 +56,13 @@ flow/platforms/*
 !flow/platforms/gt2n
 flow/private
 
-# network
 .nfs*
 
-# core dumps
 core
 core.*
 
 *~
 
-# Python bytecode
 __pycache__/
 
 dependencies/
@@ -85,7 +71,6 @@ dependencies/
 perf.data
 perf.data.old
 
-# documentation specific
 docs/main
 docs/build
 SupportedOS.md
@@ -95,7 +80,6 @@ build
 .scala-build/
 .bsp/
 
-# autotuner artifacts
 metadata-base-at.json
 
 user.bazelrc
@@ -104,12 +88,9 @@ bazel-out
 bazel-OpenROAD-flow-scripts
 bazel-testlogs
 MODULE.bazel.lock
-# etc/kepler-formal
 bazel-kepler-formal
-# etc/yosys
 bazel-yosys
 
-# python venv
 venv/
 .venv/
 tmp/

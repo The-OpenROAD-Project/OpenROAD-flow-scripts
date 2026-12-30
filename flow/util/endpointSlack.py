@@ -134,7 +134,6 @@ def metrics(sa, sb, critical=1000):
         "mae": statistics.mean(abs(d) for d in deltas) if deltas else None,
         "rmse": (statistics.mean(d * d for d in deltas) ** 0.5 if deltas else None),
         "max_abs": max(abs(d) for d in deltas) if deltas else None,
-        # Fraction of the critical set in the worst `critical` of both steps
         "top_agreement": _ratio(
             sum(ep in top_a and ep in top_b for ep in crit), len(crit)
         ),
@@ -195,7 +194,6 @@ def movement(both, tolerance=0.0):
     }
 
 
-# Digits after the decimal point for each time unit
 DIGITS = {"s": 12, "ns": 3, "ps": 1}
 
 
@@ -337,10 +335,8 @@ def track_index_html(rows, scale, unit, worst, critical=1000, digits=3, toleranc
     """Index of step-to-step comparisons with a summary of each."""
     design = rows[0][0]["design"] if rows else ""
 
-    # Cells are strings, or (before, after) pairs shown as "before -> after"
     table = []
     for a, b, cmps in rows:
-        # Endpoints with positive slack in both steps are not considered
         changed = considered = improved = 0
         cells = []
         for check in CHECKS:
@@ -380,7 +376,6 @@ def track_index_html(rows, scale, unit, worst, critical=1000, digits=3, toleranc
             row_class = ""
         table.append((a, b, row_class, cells))
 
-    # Pad both sides of the pairs to the column width so they line up
     widths = {}
     for _, _, _, cells in table:
         for i, c in enumerate(cells):

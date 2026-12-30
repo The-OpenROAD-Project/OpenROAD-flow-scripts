@@ -46,9 +46,8 @@ class TestRunCommand(unittest.TestCase):
         self.assertIn("hello world", content)
         m = TIMING_RE.search(content)
         self.assertIsNotNone(m, f"Timing line not found in: {content!r}")
-        # Verify time fields are parseable floats
-        float(m.group(2))  # user
-        float(m.group(3))  # sys
+        float(m.group(2))
+        float(m.group(3))
 
     def test_log_file_created(self):
         self.assertFalse(os.path.exists(self.log_path))
@@ -158,10 +157,8 @@ class TestRunCommand(unittest.TestCase):
     def test_cross_platform_memory_units(self):
         """Verify _maxrss_kb normalizes correctly for current platform."""
         if sys.platform == "darwin":
-            # macOS: bytes -> KB
             self.assertEqual(run_command._maxrss_kb(1024000), 1000)
         else:
-            # Linux: already KB
             self.assertEqual(run_command._maxrss_kb(1000), 1000)
 
     def test_streaming_flush(self):
@@ -196,9 +193,7 @@ class TestRunCommand(unittest.TestCase):
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )
-        # Poll until the first line is flushed. Interpreter start-up time
-        # varies, so a fixed sleep is racy. The child sleeps 1.5s in total,
-        # so line1 must show up before the deadline while it still runs.
+        # Poll rather than sleeping a fixed duration; startup time varies.
         content = ""
         deadline = time.monotonic() + 1.0
         while time.monotonic() < deadline:
@@ -239,7 +234,6 @@ class TestRunCommand(unittest.TestCase):
         )
         time.sleep(0.3)
         try:
-            # Read full cmdline from /proc (not truncated like ps -Af)
             cmdline_path = f"/proc/{proc.pid}/cmdline"
             if os.path.exists(cmdline_path):
                 with open(cmdline_path) as f:
@@ -250,7 +244,6 @@ class TestRunCommand(unittest.TestCase):
                     "Log path should be visible in /proc/<pid>/cmdline",
                 )
             else:
-                # Fallback for non-Linux: use ps with wide output
                 ps = subprocess.run(
                     ["ps", "-ww", "-p", str(proc.pid), "-o", "args="],
                     capture_output=True,
@@ -285,14 +278,12 @@ class TestRunCommand(unittest.TestCase):
 
         log_dir = self.tmp_dir.name
         log_file = os.path.join(log_dir, "1_test.log")
-        # Run a real command to generate a timing line
         run_command.run(["--log", log_file, "--", "echo", "hello"])
         with patch("sys.stdout", new_callable=StringIO) as mock_out:
             genElapsedTime.scan_logs(["--logDir", log_dir, "--noHeader"])
         output = mock_out.getvalue()
         self.assertIn("1_test", output)
-        # The elapsed column is the point of the table; a line that
-        # parses to nothing drops the whole row, exit status 0.
+        # Assert elapsed column is populated; unparsed timing drops the row with exit 0.
         self.assertRegex(output, r"1_test\s+\S*\s+\d+\s+\d+")
 
     def test_genElapsedTime_parses_prefixed_output(self):
@@ -304,8 +295,7 @@ class TestRunCommand(unittest.TestCase):
         from io import StringIO
         from unittest.mock import patch
 
-        # A RUN_CMD wrapper may stamp every log line -- an elapsed-seconds
-        # prefix, say -- so the timing line is not at the start of its line.
+        # Support log wrappers that prepend a prefix before the timing line.
         log_dir = self.tmp_dir.name
         log_file = os.path.join(log_dir, "1_test.log")
         with open(log_file, "w") as f:
@@ -317,8 +307,6 @@ class TestRunCommand(unittest.TestCase):
         with patch("sys.stdout", new_callable=StringIO) as mock_out:
             genElapsedTime.scan_logs(["--logDir", log_dir, "--noHeader"])
         output = mock_out.getvalue()
-        # 0:04.26 is 4 seconds, 4.08 + 0.17 is 4 CPU seconds at a 1.00
-        # ratio, and 671508KB is 655MB; the prefix is not part of any.
         self.assertRegex(output, r"1_test\s+\S*\s+4\s+4\s+1\.00\s+655")
 
     def test_genElapsedTime_parses_hours(self):

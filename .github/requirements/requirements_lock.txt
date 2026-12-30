@@ -317,9 +317,9 @@ tclint==0.9.0 \
     --hash=sha256:15517ecb8193e3fd72b657459b633853ba9a60c2124b421c95f613914b89654b \
     --hash=sha256:e4f0eb6b263161190a502184425fdd3ab046d09112da8089ddb767e7de198583
     # via -r .github/requirements/requirements.in
-typer==0.29.4 \
-    --hash=sha256:263ada9e3ccb6a12d5d40daaf0d1e7410d8fc34d1db6866fe75b3aecccb5e2de \
-    --hash=sha256:e28fb5e6b0c64359149bd670a79d3b3bd201136613ea94c85ef84c6c86e17ce6
+typer==0.29.5 \
+    --hash=sha256:10a9806f2b03a5579ab2ebce39c5daba9c268b61b1a3e485db040ea0e1342e68 \
+    --hash=sha256:4faa8363dddaf3637e17aa3c172ae6d8e036da07cf8956d405e9acaff78d737b
     # via maison
 typing-extensions==4.16.0 \
     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \

@@ -24,12 +24,9 @@ FROM scratch AS verific
 
 FROM orfs-base AS orfs-tools-builder
 
-# Copy only tracked open-source tool trees (for license collection below),
-# never the whole tools/ directory, so a local tools/verific folder or
-# tools/install output cannot enter an intermediate COPY layer exported by
-# Buildx mode=max cache.
-COPY --link tools/FakeRAM2.0 tools/FakeRAM2.0
-COPY --link tools/codespace tools/codespace
+# Copy only the Bazel tool wrapper directories, never tools/, so a local
+# tools/verific folder or tools/install output cannot enter an intermediate
+# COPY layer exported by Buildx mode=max cache.
 COPY --link etc/kepler-formal etc/kepler-formal
 COPY --link etc/yosys etc/yosys
 ARG numThreads=$(nproc)
@@ -76,20 +73,6 @@ if [ "${has_verific}" -eq 1 ]; then
     rm -rf "${verific_cache}" "${HOME}/.cache/bazel" "${HOME}/.cache/bazelisk" etc/yosys/bazel-* etc/kepler-formal/bazel-*
 fi
 EOF
-
-# Collect LICENSE files from tracked open-source tool trees into the install
-# directory so they are available in the final image. Enumerate tracked
-# subdirectories explicitly so untracked folders under tools/ cannot leak into
-# tools/install/licenses/.
-RUN for d in /OpenROAD-flow-scripts/tools/FakeRAM2.0 /OpenROAD-flow-scripts/tools/codespace; do \
-        [ -d "$d" ] || continue; \
-        find "$d" \( -name "*LICENSE*" -o -name "*LICENSES*" \); \
-    done \
-    | while IFS= read -r f; do \
-        rel="${f#/OpenROAD-flow-scripts/tools/}"; \
-        mkdir -p "/OpenROAD-flow-scripts/tools/install/licenses/$(dirname "$rel")"; \
-        cp -r "$f" "/OpenROAD-flow-scripts/tools/install/licenses/$rel"; \
-    done
 
 # Yosys, kepler-formal and their licenses, without sources or build trees.
 FROM orfs-base AS orfs-tools

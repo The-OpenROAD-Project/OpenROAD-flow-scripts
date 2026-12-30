@@ -18,18 +18,16 @@ updates:
       - "/.github/requirements"
       - "/docs"
       - "/etc"
-      - "/flow/util"
       - "/tools/AutoTuner"
     schedule:
       interval: "daily"
     open-pull-requests-limit: 5
     cooldown:
       default-days: 7
-    # A dependency joins the first group it matches, so the packages in
-    # "python-blocked" cannot block the updates in the "python" group. They
-    # still get updates, in a PR of their own. Move a package back to "python"
-    # when its update works.
     groups:
+      # Keep this group first: a dependency joins the first group it matches.
+      # Packages here get separate PRs so blocked updates do not stall the
+      # "python" group; remove a pattern once its update works.
       python-blocked:
         patterns:
           - "tclint"
@@ -50,7 +48,6 @@ updates:
     directories:
       - "/"
       - "/docker"
-      - "/tools/codespace"
     schedule:
       interval: "daily"
     open-pull-requests-limit: 5

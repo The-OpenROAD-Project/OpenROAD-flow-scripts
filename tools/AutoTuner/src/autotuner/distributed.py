@@ -99,15 +99,11 @@ from autotuner.utils import (
 )
 from autotuner.tensorboard_logger import TensorBoardLogger
 
-# Name of the final metric
 METRIC = "metric"
-# Path to the FLOW_HOME directory
 ORFS_FLOW_DIR = os.path.abspath(
     os.path.join(os.path.dirname(__file__), "../../../../flow")
 )
-# Path to the WORK_HOME directory
 WORK_HOME = None
-# Global variable for args
 args = None
 
 
@@ -120,9 +116,7 @@ class AutoTunerBase(tune.Trainable):
         """
         Setup current experiment step.
         """
-        # We create the following directory structure:
-        #      1/     2/         3/       4/           5/
-        # <repo>/<logs>/<platform>/<design>/<experiment/<cwd>
+        # LOCAL_DIR is <repo>/flow/logs/<platform>/<design>; traverse 4 levels to <repo>.
         self.repo_dir = os.path.abspath(LOCAL_DIR + "/../" * 4)
         self.parameters = parse_config(
             config=config,
@@ -136,8 +130,7 @@ class AutoTunerBase(tune.Trainable):
         )
         self.step_ = 0
         self.variant = f"variant-{self.__class__.__name__}-{self.trial_id}-or"
-        # Do a valid config check here, since we still have the config in a
-        # dict vs. having to scan through the parameter string later
+        # Validate while config is still a dict.
         self.is_valid_config = self._is_valid_config(config)
 
     def step(self):
@@ -145,7 +138,6 @@ class AutoTunerBase(tune.Trainable):
         Run step experiment and compute its score.
         """
 
-        # if not a valid config, then don't run and pass back an error
         if not self.is_valid_config:
             return {
                 METRIC: ERROR_METRIC,
@@ -165,8 +157,7 @@ class AutoTunerBase(tune.Trainable):
         score, effective_clk_period, num_drc, die_area = self.evaluate(
             read_metrics(metrics_file, args.stop_stage)
         )
-        # Feed the score back to Tune.
-        # return must match 'metric' used in tune.run()
+        # Return key must match the 'metric' argument to tune.run().
         return {
             METRIC: score,
             "effective_clk_period": effective_clk_period,
@@ -268,7 +259,6 @@ def parse_arguments():
     tune_parser = subparsers.add_parser("tune")
     _ = subparsers.add_parser("sweep")
 
-    # DUT
     parser.add_argument(
         "--design",
         type=str,
@@ -284,7 +274,6 @@ def parse_arguments():
         help="Name of the platform for Autotuning.",
     )
 
-    # Experiment Setup
     parser.add_argument(
         "--config",
         type=str,
@@ -322,7 +311,6 @@ def parse_arguments():
                 name identifier via `--experiment NAME` to be able to resume.",
     )
 
-    # ML
     tune_parser.add_argument(
         "--algorithm",
         type=str,
@@ -380,7 +368,6 @@ def parse_arguments():
         help="Random seed. (0 means no seed.)",
     )
 
-    # Workload
     parser.add_argument(
         "--jobs",
         type=int,
@@ -436,7 +423,6 @@ def parse_arguments():
     args = parser.parse_args()
     if args.mode == "tune":
         args.algorithm = args.algorithm.lower()
-        # Validation of arguments
         if args.eval == "ppa-improv" and args.reference is None:
             print(
                 '[ERROR TUN-0006] The argument "--eval ppa-improv"'
@@ -444,7 +430,6 @@ def parse_arguments():
             )
             sys.exit(7)
 
-        # Check for experiment name and resume flag.
         if args.resume and args.experiment == "test":
             print(
                 '[ERROR TUN-0031] The flag "--resume"'
@@ -452,7 +437,6 @@ def parse_arguments():
             )
             sys.exit(1)
 
-    # If the experiment name is the default, add a UUID to the end.
     if args.experiment == "test":
         id = str(uuid())[:8]
         args.experiment = f"{args.mode}-{id}"
@@ -471,7 +455,6 @@ def set_algorithm(
     """
     Configure search algorithm.
     """
-    # Pre-set seed if user sets seed to 0
     if seed == 0:
         print(
             "Warning: you have chosen not to set a seed. Do you wish to continue? (y/n)"
@@ -517,7 +500,6 @@ def set_algorithm(
             random_state=seed,
         )
 
-    # A wrapper algorithm for limiting the number of concurrent trials.
     if algorithm_name not in ["random", "pbt"]:
         algorithm = ConcurrencyLimiter(algorithm, max_concurrent=jobs)
 
@@ -565,9 +547,7 @@ def save_best(results):
 def sweep():
     """Run sweep of parameters"""
     if args.server is not None:
-        # For remote sweep we create the following directory structure:
-        #      1/     2/         3/       4/
-        # <repo>/<logs>/<platform>/<design>/
+        # LOCAL_DIR is <repo>/flow/logs/<platform>/<design>; traverse 4 levels to <repo>.
         repo_dir = os.path.abspath(LOCAL_DIR + "/../" * 4)
     else:
         repo_dir = os.path.abspath(os.path.join(ORFS_FLOW_DIR, ".."))
@@ -629,13 +609,11 @@ def main():
     global args, SDC_ORIGINAL, FR_ORIGINAL, LOCAL_DIR, INSTALL_PATH, ORFS_FLOW_DIR, WORK_HOME, config_dict, reference, best_params
     args = parse_arguments()
 
-    # Set WORK_HOME from --work-dir argument
     WORK_HOME = args.work_dir
     if WORK_HOME:
         print(f"[INFO TUN-0040] Work directory (WORK_HOME): {WORK_HOME}")
 
-    # Read config and original files before handling where to run in case we
-    # need to upload the files.
+    # Read local config and reference files before connecting to a remote Ray server.
     config_dict, SDC_ORIGINAL, FR_ORIGINAL = read_config(
         os.path.abspath(args.config), args.mode, getattr(args, "algorithm", None)
     )
@@ -654,7 +632,6 @@ def main():
             config_dict,
         )
         TrainClass = set_training_class(args.eval)
-        # PPAImprov requires a reference file to compute training scores.
         if args.eval == "ppa-improv":
             reference = read_metrics(args.reference, args.stop_stage)
 
@@ -686,7 +663,6 @@ def main():
         _ = ray.get(task_id)
         print(f"[INFO TUN-0002] Best parameters found: {analysis.best_config}")
 
-        # if all runs have failed
         if analysis.best_result[METRIC] == ERROR_METRIC:
             print("[ERROR TUN-0016] No successful runs found.")
             sys.exit(16)

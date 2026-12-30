@@ -252,12 +252,6 @@ while [ "$#" -gt 0 ]; do
         -constant-build-dir)
             OR_INSTALLER_ARGS="${OR_INSTALLER_ARGS} $1"
             ;;
-        -bazel|-save-deps-prefixes=*|-threads=*|-yosys-ver=*)
-            # Kept as no-op warnings for callers (such as CI and provisioning)
-            # that still pass legacy installer flags; Bazel is the only build
-            # and etc/yosys/MODULE.bazel pins Yosys.
-            echo "WARNING: ${1} has no effect and will be removed in a future release." >&2
-            ;;
         *)
             echo "unknown option: ${1}" >&2
             _help

@@ -39,6 +39,24 @@ Match the pinned tool versions in `.github/requirements/black.in` and `.github/r
 - Tcl formatting and lint (`tclint` pinned in `.github/requirements/requirements.in`, config `tclint.toml`): `tclfmt --check .` and `tclint .`
 - Flow variables YAML and docs sync (`yamlfix` pinned in `.github/requirements/requirements.in`, config `yamlfix.toml`): `python3 flow/scripts/generate-variables-docs.py && git diff --exit-code docs/user/FlowVariables.md` and `yamlfix --check -c yamlfix.toml flow/scripts/variables.yaml`
 
+## Code comments
+
+Keep comments short, true of the current code, and limited to:
+
+- Non-obvious reasons or constraints that the code cannot show.
+- License and SPDX headers.
+- Linter and formatter directives.
+- Version comments on pinned GitHub Actions.
+- Docstrings that a tool parses.
+
+Do not add:
+
+- Stale or historical PR or issue narratives.
+- Changelog or before/after prose.
+- Comments that restate the code.
+- Commented-out code or config, except the `DESIGN_CONFIG` list in `flow/Makefile`.
+- Decorative banners or dividers.
+
 ## Bazel and submodules
 
 `.bazelversion`, `etc/kepler-formal/.bazelversion`, and `etc/yosys/.bazelversion` pin the Bazel version used via `bazelisk`.
