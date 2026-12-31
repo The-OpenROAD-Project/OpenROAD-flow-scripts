@@ -235,6 +235,95 @@ class TestKlayoutDecks(unittest.TestCase):
     def test_lvs_ihp_sg13g2(self):
         self.check_lvs("ihp-sg13g2")
 
+    def run_ihp_sg13g2_top_lvs(self, cut_out=False, swap_labels=False):
+        """A hierarchical ihp-sg13g2 top cell with bus-named IO ports
+        (req_msg[0], resp_msg[3]) driving a single sg13g2_inv_1."""
+        deck, lib_gds, lib_cdl, cell_name = LVS["ihp-sg13g2"]
+        gds = os.path.join(self.tmp.name, "top.gds")
+        cdl = os.path.join(self.tmp.name, "top.cdl")
+        report = os.path.join(self.tmp.name, "top.lvsdb")
+
+        layout = db.Layout()
+        layout.read(lib_gds)
+        top = layout.create_cell("TOP")
+        cell = layout.cell(cell_name)
+        top.insert(db.CellInstArray(cell.cell_index(), db.Trans(0, 0)))
+
+        pin_pos = {
+            s.text.string: (s.text.x, s.text.y)
+            for s in cell.shapes(layout.layer(8, 25)).each()
+            if s.is_text()
+        }
+        a_port, y_port = "req_msg[0]", "resp_msg[3]"
+        a_label, y_label = (y_port, a_port) if swap_labels else (a_port, y_port)
+
+        li_m1 = layout.layer(8, 0)
+        li_v1 = layout.layer(19, 0)
+        li_m2 = layout.layer(10, 0)
+        li_m2_txt = layout.layer(10, 25)
+
+        for cell_pin, label in (
+            ("A", a_label),
+            ("Y", y_label),
+            ("VDD", "VDD"),
+            ("VSS", "VSS"),
+        ):
+            px, py = pin_pos[cell_pin]
+            if cell_pin == "Y" and cut_out:
+                # Leave an unlabeled M1 stub on the cell pin and place the
+                # M2 pin + label isolated (open behind the IO pin).
+                top.shapes(li_m1).insert(db.Box(px - 100, py - 100, px + 100, py + 100))
+                top.shapes(li_m2).insert(
+                    db.Box(px + 2000, py - 100, px + 2200, py + 100)
+                )
+                top.shapes(li_m2_txt).insert(db.Text(label, db.Trans(px + 2100, py)))
+            else:
+                top.shapes(li_m1).insert(db.Box(px - 100, py - 100, px + 100, py + 100))
+                top.shapes(li_v1).insert(db.Box(px - 95, py - 95, px + 95, py + 95))
+                top.shapes(li_m2).insert(db.Box(px - 150, py - 150, px + 150, py + 150))
+                top.shapes(li_m2_txt).insert(db.Text(label, db.Trans(px, py)))
+
+        for index in list(layout.each_top_cell()):
+            if index != top.cell_index():
+                layout.prune_cell(index, -1)
+        layout.write(gds)
+
+        with open(lib_cdl) as src, open(cdl, "w") as dst:
+            dst.write(
+                f".SUBCKT TOP {a_port} {y_port} VDD VSS\n"
+                f"X0 {y_port} {a_port} VDD VSS {cell_name}\n"
+                f".ENDS TOP\n"
+            )
+            dst.write(src.read())
+
+        result = run(
+            "klayout_lvs.py",
+            [
+                "--deck=" + deck,
+                "--in-gds=" + gds,
+                "--cdl-file=" + cdl,
+                "--top-cell=TOP",
+                "--report-file=" + report,
+            ],
+        )
+        self.assertEqual(result.returncode, 0, result.stdout)
+        with open(report) as f:
+            lvsdb = f.read()
+        return result.stdout, lvsdb
+
+    def test_lvs_ihp_sg13g2_top_ports(self):
+        stdout, _ = self.run_ihp_sg13g2_top_lvs()
+        self.assertIn("Netlists match", stdout)
+
+        stdout, lvsdb = self.run_ihp_sg13g2_top_lvs(cut_out=True)
+        self.assertIn("Netlists don't match", stdout)
+        self.assertIn("Port mismatch", lvsdb)
+        self.assertIn("RESP_MSG[3]", lvsdb)
+
+        stdout, lvsdb = self.run_ihp_sg13g2_top_lvs(swap_labels=True)
+        self.assertIn("Netlists don't match", stdout)
+        self.assertIn("Port mismatch", lvsdb)
+
 
 if __name__ == "__main__":
     unittest.main()

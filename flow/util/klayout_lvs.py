@@ -180,6 +180,13 @@ class LvsDeck(klayout_drc.Deck):
         self.l2n.reference = self.schematic
         return self.l2n.compare(self._comparer())
 
+    def flag_missing_ports(self):
+        if self.l2n is None or self.l2n.netlist() is None:
+            raise ValueError("Netlist not extracted yet")
+        if self.l2n.xref() is None:
+            raise ValueError("Compare step was not executed yet")
+        return self.l2n.flag_missing_ports(self.l2n.netlist().top_circuit())
+
     def write(self):
         if self.l2n is not None and self.l2n.xref() is not None:
             self.info("Writing LVS database: %s .." % self.report_file)
