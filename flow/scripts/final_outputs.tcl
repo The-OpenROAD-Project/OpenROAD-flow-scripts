@@ -60,7 +60,7 @@ write_endpoint_slack 6_final 0
 
 report_cell_usage
 
-report_metrics 6 "finish"
+report_metrics 6 "finish" true true true
 
 source_step_tcl POST FINAL_REPORT
 
