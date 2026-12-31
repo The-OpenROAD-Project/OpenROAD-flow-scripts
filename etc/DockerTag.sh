@@ -18,7 +18,7 @@ elif [[ "$@" == "-tools" ]]; then
     {
         ./etc/DockerTag.sh -dev
         cat ./build_openroad.sh ./dev_env.sh ./.dockerignore
-        git ls-tree HEAD tools/ | grep -v -e 'tools/OpenROAD$' -e 'tools/AutoTuner$' -e 'tools/yosys$'
+        git ls-tree HEAD tools/ | grep -v -e 'tools/OpenROAD$' -e 'tools/AutoTuner$'
         git ls-tree -r HEAD etc/yosys
         git ls-tree -r HEAD etc/kepler-formal
     } | sha256sum | awk '{print substr($1, 1, 6)}'

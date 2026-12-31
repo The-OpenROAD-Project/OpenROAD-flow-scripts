@@ -63,6 +63,6 @@ Do not add:
 They must match `tools/OpenROAD/.bazelversion`.
 Run `etc/sync-bazel-version.sh` after you change the `tools/OpenROAD` submodule commit.
 
-`tools/OpenROAD`, `tools/yosys`, and `tools/YAP` are git submodules declared in `.gitmodules`.
+`tools/OpenROAD` and `tools/YAP` are git submodules declared in `.gitmodules`.
 Fresh worktrees leave submodules uninitialized until you initialize them explicitly.
 Check `git status` before committing so you do not stage unintended submodule gitlink changes.

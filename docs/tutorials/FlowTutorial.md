@@ -166,7 +166,7 @@ From the OpenROAD-flow-scripts directory, users can access individual flow
 stages, respective tools and the corresponding `README.md` for tool commands,
 configuration examples using the Tcl interface and other such details.
 
--   [Synthesis](https://github.com/The-OpenROAD-Project/yosys/blob/master/README.md)
+-   [Synthesis](https://github.com/YosysHQ/yosys/blob/main/README.md)
 -   [Database](https://openroad.readthedocs.io/en/latest/main/openroad/odb/README.html)
 -   [Floorplanning](https://openroad.readthedocs.io/en/latest/main/openroad/ifp/README.html)
 -   [Pin Placement](https://openroad.readthedocs.io/en/latest/main/openroad/ppl/README.html)

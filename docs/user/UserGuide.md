@@ -2,7 +2,7 @@
 
 [OpenROAD-flow-scripts](https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts) (ORFS) automates RTL-to-GDSII physical design with three core open-source tools:
 
-1. [Yosys](https://github.com/The-OpenROAD-Project/yosys): logic synthesis.
+1. [Yosys](https://github.com/YosysHQ/yosys): logic synthesis.
 2. [OpenROAD](https://github.com/The-OpenROAD-Project/OpenROAD): floorplanning through detailed routing.
 3. [KLayout](https://www.klayout.de/): GDS merge, DRC, and LVS (public PDKs), all with its Python module.
 
@@ -10,7 +10,7 @@
 
 The repository has two main directories:
 
-1. `tools/`: Yosys and [OpenROAD](https://github.com/The-OpenROAD-Project/OpenROAD) sources (Git submodules), plus other flow tools such as AutoTuner.
+1. `tools/`: [OpenROAD](https://github.com/The-OpenROAD-Project/OpenROAD) sources (Git submodule), plus other flow tools such as AutoTuner.
 2. `flow/`: Makefile recipes, stage scripts, public platform files, and reference designs.
 
 ## Installation and setup

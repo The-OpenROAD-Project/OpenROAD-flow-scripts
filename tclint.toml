@@ -4,7 +4,6 @@ exclude = [
     "flow/logs",
     "flow/designs/asap7/cva6/constraint.sdc",
     "tools/OpenROAD",
-    "tools/yosys",
 ]
 
 ignore = [
