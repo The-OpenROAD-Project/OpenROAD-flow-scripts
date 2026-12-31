@@ -51,6 +51,12 @@ proc read_timing { input_file } {
 
   orfs_load_parasitics [file rootname [file tail $input_file]]
 
+  if { $design_stage == 1 } {
+    # Repair the unplaced netlist, as placement will, so its timing is not
+    # that of unbuffered high-fanout nets. Nothing is written back.
+    repair_design_helper
+  }
+
   # Warm up OpenSTA, so clicking on timing related buttons reacts faster
   if { [gui::enabled] } {
     set _tmp [log_cmd sta::find_timing]
