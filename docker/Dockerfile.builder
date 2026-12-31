@@ -24,12 +24,9 @@ FROM scratch AS verific
 
 FROM orfs-base AS orfs-tools-builder
 
-# Copy only tracked open-source tool trees (for license collection below),
-# never the whole tools/ directory, so a local tools/verific folder or
-# tools/install output cannot enter an intermediate COPY layer exported by
-# Buildx mode=max cache.
-COPY --link tools/FakeRAM2.0 tools/FakeRAM2.0
-COPY --link tools/codespace tools/codespace
+# Copy only the Bazel tool wrapper directories, never tools/, so a local
+# tools/verific folder or tools/install output cannot enter an intermediate
+# COPY layer exported by Buildx mode=max cache.
 COPY --link etc/kepler-formal etc/kepler-formal
 COPY --link etc/yosys etc/yosys
 ARG numThreads=$(nproc)
@@ -77,20 +74,6 @@ if [ "${has_verific}" -eq 1 ]; then
 fi
 EOF
 
-# Collect LICENSE files from tracked open-source tool trees into the install
-# directory so they are available in the final image. Enumerate tracked
-# subdirectories explicitly so untracked folders under tools/ cannot leak into
-# tools/install/licenses/.
-RUN for d in /OpenROAD-flow-scripts/tools/FakeRAM2.0 /OpenROAD-flow-scripts/tools/codespace; do \
-        [ -d "$d" ] || continue; \
-        find "$d" \( -name "*LICENSE*" -o -name "*LICENSES*" \); \
-    done \
-    | while IFS= read -r f; do \
-        rel="${f#/OpenROAD-flow-scripts/tools/}"; \
-        mkdir -p "/OpenROAD-flow-scripts/tools/install/licenses/$(dirname "$rel")"; \
-        cp -r "$f" "/OpenROAD-flow-scripts/tools/install/licenses/$rel"; \
-    done
-
 # Yosys, kepler-formal and their licenses, without sources or build trees.
 FROM orfs-base AS orfs-tools
 
@@ -100,6 +83,7 @@ FROM $toolsImage AS tools
 
 FROM orfs-base AS orfs-openroad-builder
 
+COPY --link --chmod=0755 docker/bazel-cache-cred-helper /usr/local/bin/bazel-cache-cred-helper
 COPY --link --from=tools /OpenROAD-flow-scripts/tools/install tools/install
 COPY --link tools/OpenROAD tools/OpenROAD
 COPY --link etc/openroad etc/openroad
@@ -111,8 +95,44 @@ ARG openroadVersion=""
 ARG withVerific=""
 ARG verificPath=""
 
-RUN <<EOF
+# Only the disk, repository, and Bazelisk caches persist between builds.
+# Bazel's output base and build logs stay on the container layer and are
+# removed at step exit so logs do not enter image or cache layers.
+#
+# Callers may pass optional BuildKit secrets without baking endpoints or
+# credentials into layers:
+#   * `--secret id=bazelrc,src=<file>` injects a temporary user.bazelrc for
+#     OpenROAD (loaded via `try-import %workspace%/user.bazelrc`). Keep
+#     credentials out of user.bazelrc and do not enable `--announce_rc`.
+#   * `--secret id=bazel-cache-auth,src=<file>` supplies an optional Bearer
+#     token read by `--credential_helper=<host>=/usr/local/bin/bazel-cache-cred-helper`.
+#     Always include the `<host>=` prefix so Bazel never sends the token to
+#     other endpoints.
+#   * `--secret id=bazel-cache-ca,src=<file>` supplies an optional TLS CA bundle
+#     for `--tls_certificate=/run/secrets/bazel-cache-ca`. `--tls_certificate`
+#     replaces default trust roots for every `grpcs://` endpoint, so also
+#     override or clear `--experimental_remote_downloader`, or include public
+#     roots in the bundle.
+#   * Keep every secret `src` file outside the build context (or excluded by
+#     `.dockerignore`, which excludes `user.bazelrc` and
+#     `tools/OpenROAD/user.bazelrc`) so `COPY` cannot pack it into an image.
+#   * BuildKit keeps secret contents out of this step's cache key; pass
+#     `--no-cache-filter orfs-openroad-builder` (or change `numThreads`) when
+#     adding, changing, or removing `--secret` on a warm cache.
+# Omitting any secret is a no-op.
+RUN --mount=type=cache,target=/root/.cache/bazel-disk-cache \
+    --mount=type=cache,target=/root/.cache/bazel-repository-cache \
+    --mount=type=cache,target=/root/.cache/bazelisk \
+    --mount=type=secret,id=bazelrc,target=/OpenROAD-flow-scripts/tools/OpenROAD/user.bazelrc,mode=0400,required=false \
+    --mount=type=secret,id=bazel-cache-auth,target=/run/secrets/bazel-cache-auth,mode=0400,required=false \
+    --mount=type=secret,id=bazel-cache-ca,target=/run/secrets/bazel-cache-ca,mode=0444,required=false \
+    <<EOF
 set -e
+cleanup() {
+    (cd ./tools/OpenROAD && (bazelisk shutdown 2>/dev/null || bazel shutdown 2>/dev/null || true))
+    chmod -R u+w /root/.cache/bazel 2>/dev/null || true
+    rm -rf /root/.cache/bazel tools/OpenROAD/bazel-* tools/OpenROAD/build build_openroad.log
+}
 if [ -n "${verificPath}" ]; then
     echo "Error: --build-arg verificPath is no longer supported; pass --build-arg withVerific=1 --build-context verific=<path> (or use build_openroad.sh --with-verific <path>)." >&2
     exit 1
@@ -124,6 +144,7 @@ if [ -n "${withVerific}" ]; then
         exit 1
     fi
 fi
+trap cleanup EXIT
 OPENROAD_VERSION="${openroadVersion}" \
 ./build_openroad.sh --no_init \
                     --local \

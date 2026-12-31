@@ -5,41 +5,32 @@ from unittest.mock import MagicMock, patch
 import sys
 import os
 
-# Mock pya before importing convertDrc since it imports pya at module level
+# Stub pya/klayout globals and load only convert_drc to skip module-level execution.
 sys.modules["pya"] = MagicMock()
 
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "util"))
 
-# convertDrc uses a global `in_drc` set by klayout -rd, so we must set it
 import builtins
 
 builtins.in_drc = "/tmp/test.drc"
 builtins.out_file = "/tmp/test.json"
 
-# Now we can import - but the module-level code tries to use pya.Application
-# We need to handle this by patching before import
 import importlib
-
-# Import just the convert_drc function by reading the source
 import types
 
 _util_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "util")
 _src_path = os.path.join(_util_dir, "convertDrc.py")
 
-# Load only the convert_drc function, not the module-level klayout code
 with open(_src_path) as f:
     source = f.read()
 
-# Extract just the function definition
 import textwrap
 import re as _re
 
-# Parse out the convert_drc function
 _func_start = source.index("def convert_drc(rdb):")
 _func_end = source.index("\n\napp = pya.Application")
 _func_source = source[_func_start:_func_end]
 
-# Create a module with just the function
 _mod = types.ModuleType("convertDrc_test")
 _mod.__dict__["os"] = os
 _mod.__dict__["in_drc"] = "/tmp/test.drc"
@@ -113,7 +104,6 @@ def make_mock_item(values, is_visited=False, tags_str="", comment=None):
     if comment is not None:
         item.comment = comment
     else:
-        # Remove hasattr for comment
         del item.comment
     return item
 

@@ -1,5 +1,8 @@
 # Build working directories
 tools/OpenROAD/build/
+# Local Bazel user config; Docker builds pass user.bazelrc via --secret id=bazelrc.
+user.bazelrc
+tools/OpenROAD/user.bazelrc
 # A checkout from before kepler-formal moved to etc/kepler-formal keeps
 # the old submodule tree; keep it out of the image and its licenses.
 tools/kepler-formal/

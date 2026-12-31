@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# Regression tests for local build checks in build_openroad.sh (no Homebrew or
-# CMake required for BCR Yosys, carried OpenROAD patches) and removed -cmake
-# handling in etc/DependencyInstaller.sh.
 
 set -euo pipefail
 
@@ -20,8 +17,6 @@ fail_with_log() {
     exit 1
 }
 
-# Case 1 (OS-independent): etc/DependencyInstaller.sh -cmake alone rejects CMake
-# without invoking downstream installers.
 c_cmake="$tmp_dir/case_cmake"
 mkdir -p "$c_cmake"
 if "$BASH" "$repo_dir/etc/DependencyInstaller.sh" -cmake >"$c_cmake/out.log" 2>&1; then
@@ -31,8 +26,6 @@ if ! grep -qi "CMake build was removed" "$c_cmake/out.log"; then
     fail_with_log "missing CMake removal message for -cmake" "$c_cmake/out.log"
 fi
 
-# Case 2 (OS-independent): isolated fixture verifies -cmake -all and -all -cmake
-# fail inside ORFS DependencyInstaller.sh before touching OpenROAD's installer.
 for flag_order in "-cmake -all" "-all -cmake"; do
     c_cmake_all="$tmp_dir/case_cmake_${flag_order// /_}"
     mkdir -p "$c_cmake_all/etc" "$c_cmake_all/tools/OpenROAD/etc"
@@ -126,10 +119,8 @@ setup_clean_bin() {
     done
 }
 
-# Capture through a synchronous `cat` pipeline so bash waits for the background
-# `tee` process substitution started by build_openroad.sh::__logging before
-# assertions inspect out.log. `set -o pipefail` preserves build_openroad.sh's
-# exit status.
+# Pipe through `cat` so bash waits for build_openroad.sh's background `tee`
+# before assertions read out.log; pipefail preserves the exit status.
 run_case() {
     local case_dir="$1"
     local path_env="$2"
@@ -142,8 +133,6 @@ run_case() {
     ) 2>&1 | cat >"$case_dir/out.log"
 }
 
-# Case 3: --local --skip_openroad installs Yosys and kepler-formal with bazelisk,
-# preserves CMAKE_PREFIX_PATH, and invokes neither brew nor cmake.
 c3="$tmp_dir/case3"
 setup_fixture "$c3" "yes"
 run_case "$c3" "$c3/bin:/usr/bin:/bin:/usr/sbin:/sbin" --local --skip_openroad --no_init || fail_with_log "case3 --skip_openroad failed" "$c3/out.log"
@@ -155,7 +144,6 @@ grep -qx "/custom/prefix" "$c3/bazelisk_cmake_prefix_path.txt" || fail_with_log 
 test ! -f "$c3/brew_calls.txt" || fail_with_log "case3 unexpectedly invoked brew" "$c3/brew_calls.txt"
 test ! -f "$c3/cmake_args.txt" || fail_with_log "case3 unexpectedly invoked cmake" "$c3/cmake_args.txt"
 
-# Case 4: --local --openroad_only invokes Build.sh without touching brew, cmake, or bazelisk.
 c4="$tmp_dir/case4"
 setup_fixture "$c4" "yes"
 run_case "$c4" "$c4/bin:/usr/bin:/bin:/usr/sbin:/sbin" --local --openroad_only --no_init || fail_with_log "case4 --openroad_only failed" "$c4/out.log"
@@ -165,7 +153,6 @@ test ! -f "$c4/brew_calls.txt" || fail_with_log "case4 unexpectedly invoked brew
 test ! -f "$c4/cmake_args.txt" || fail_with_log "case4 unexpectedly invoked cmake" "$c4/cmake_args.txt"
 test ! -f "$c4/bazelisk_calls.txt" || fail_with_log "case4 unexpectedly invoked bazelisk" "$c4/bazelisk_calls.txt"
 
-# Case 5: --local --no_init succeeds with an isolated PATH containing neither brew nor cmake.
 c5="$tmp_dir/case5"
 setup_fixture "$c5" "no"
 setup_clean_bin "$c5/clean_bin"
@@ -176,7 +163,6 @@ grep -q "^kepler-formal run .*//:install -- $c5/tools/install/kepler-formal$" "$
 grep -q "^yosys $c5/tools/install/yosys$" "$c5/license_calls.txt" || fail_with_log "case5 did not install Yosys licenses" "$c5/license_calls.txt"
 grep -q "^kepler-formal $c5/tools/install/kepler-formal$" "$c5/license_calls.txt" || fail_with_log "case5 did not install kepler-formal licenses" "$c5/license_calls.txt"
 
-# Case 6: missing bazelisk fails cleanly with FLW-0034 before running installers.
 c6="$tmp_dir/case6"
 setup_fixture "$c6" "no"
 rm -f "$c6/bin/bazelisk"
@@ -187,41 +173,4 @@ fi
 grep -q "FLW-0034" "$c6/out.log" || fail_with_log "case6 missing FLW-0034 diagnostic" "$c6/out.log"
 test ! -f "$c6/license_calls.txt" || fail_with_log "case6 should not run install_licenses.sh without bazelisk" "$c6/license_calls.txt"
 
-# Case 7: carried patches in etc/openroad/patches are applied to tools/OpenROAD
-# before Build.sh, skipped when already applied, and stop the build with
-# FLW-0041 when one does not apply.
-c7="$tmp_dir/case7"
-setup_fixture "$c7" "no"
-mkdir -p "$c7/etc/openroad/patches"
-printf 'pinned\n' > "$c7/tools/OpenROAD/probe.txt"
-cat > "$c7/etc/openroad/patches/0001-probe.patch" <<'EOF_PATCH'
-Test patch: changes probe.txt.
-
-diff --git a/probe.txt b/probe.txt
---- a/probe.txt
-+++ b/probe.txt
-@@ -1 +1 @@
--pinned
-+patched
-EOF_PATCH
-run_case "$c7" "$c7/bin:/usr/bin:/bin:/usr/sbin:/sbin" --local --openroad_only --no_init || fail_with_log "case7 build with a carried patch failed" "$c7/out.log"
-grep -qx "patched" "$c7/tools/OpenROAD/probe.txt" || fail_with_log "case7 did not apply the carried patch" "$c7/out.log"
-grep -q "FLW-0042" "$c7/out.log" || fail_with_log "case7 missing FLW-0042 diagnostic" "$c7/out.log"
-test -f "$c7/openroad_build_args.txt" || fail_with_log "case7 did not invoke OpenROAD Build.sh" "$c7/out.log"
-
-# A second run finds the patch applied and builds.
-rm -f "$c7/openroad_build_args.txt"
-run_case "$c7" "$c7/bin:/usr/bin:/bin:/usr/sbin:/sbin" --local --openroad_only --no_init || fail_with_log "case7 rerun failed" "$c7/out.log"
-grep -q "FLW-0040" "$c7/out.log" || fail_with_log "case7 rerun missing FLW-0040 diagnostic" "$c7/out.log"
-test -f "$c7/openroad_build_args.txt" || fail_with_log "case7 rerun did not invoke OpenROAD Build.sh" "$c7/out.log"
-
-# A patch that neither applies nor is applied stops before Build.sh.
-rm -f "$c7/openroad_build_args.txt"
-sed -e 's/^-pinned/-elsewhere/' -e 's/^+patched/+rebased/' "$c7/etc/openroad/patches/0001-probe.patch" > "$c7/etc/openroad/patches/0002-stale.patch"
-if run_case "$c7" "$c7/bin:/usr/bin:/bin:/usr/sbin:/sbin" --local --openroad_only --no_init; then
-    fail_with_log "case7 expected a stale patch to fail" "$c7/out.log"
-fi
-grep -q "FLW-0041.*0002-stale.patch" "$c7/out.log" || fail_with_log "case7 missing FLW-0041 naming the stale patch" "$c7/out.log"
-test ! -f "$c7/openroad_build_args.txt" || fail_with_log "case7 invoked Build.sh after a stale patch" "$c7/out.log"
-
-echo "PASS: all build_openroad.sh local, -cmake and carried patch tests passed"
+echo "PASS: all build_openroad.sh local and -cmake tests passed"

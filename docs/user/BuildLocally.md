@@ -34,8 +34,10 @@ To run the flow with a Yosys you build yourself, for example one with a
 commercial frontend, see [Run the Flow with Your Own Yosys](OwnYosys.md).
 :::{Note}
 There is a `build_openroad.log` file that is generated with every
-build in the main directory. In case of filing issues, it can be uploaded
-in the "Relevant log output" section of OpenROAD-flow-scripts repo
+build in the main directory.
+When you file an issue, paste the relevant lines
+in the "Relevant log output" section and attach the full file under
+"Additional Context" in the OpenROAD-flow-scripts repo
 [issue form](https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts/issues/new?assignees=&labels=&template=bug_report_with_orfs.yml).
 :::
 

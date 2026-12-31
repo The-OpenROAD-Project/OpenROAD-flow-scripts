@@ -100,7 +100,6 @@ class TestAutoMemoriesParameters(unittest.TestCase):
                 return f.read()
 
     def test_black_box_keeps_parameters(self):
-        # The problem: without the proc the instance is parameterized.
         self.assertIn("Sram #(", self.netlist(drop=False))
 
     def test_parameters_dropped(self):

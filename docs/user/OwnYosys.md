@@ -12,7 +12,7 @@ frontend.
 - Tcl support built in: the flow runs Yosys with `-c`. Verify that
   `with_tcl` is enabled in the CMake feature summary, or that `yosys -h`
   lists `-c`.
-- The Yosys version that `etc/yosys/MODULE.bazel` pins (0.68).
+- The Yosys version that `etc/yosys/MODULE.bazel` pins.
   The flow scripts are tested with that version only.
 - `YOSYS_EXE` is a command line, so a wrapper can come first, as in
   `YOSYS_EXE="valgrind /opt/yosys/bin/yosys"`.
@@ -63,8 +63,10 @@ that it finds its shared libraries there.
 
 Build it outside ORFS, following Yosys's own instructions:
 [Building from Source](https://github.com/YosysHQ/yosys#building-from-source)
-and the frontend vendor's notes on building it into Yosys. Check out the
-Yosys release tag of the version above and install with a prefix:
+and the frontend vendor's notes on building it into Yosys.
+Use the upstream release tag that matches the `yosys` dependency in `etc/yosys/MODULE.bazel`.
+To get the tag, remove the `.bcr.N` registry suffix and add a `v` prefix.
+Check out that tag and install Yosys with a prefix.
 
 ``` shell
 git clone --recurse-submodules https://github.com/YosysHQ/yosys

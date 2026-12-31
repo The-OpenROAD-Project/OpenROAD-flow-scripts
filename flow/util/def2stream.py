@@ -40,14 +40,12 @@ def merge_gds(
     """
     errors = 0
 
-    # Load technology file
     tech = pya_mod.Technology()
     tech.load(tech_file)
     layout_options = tech.load_layout_options
     if len(layer_map) > 0:
         layout_options.lefdef_config.map_file = layer_map
 
-    # Load def file
     main_layout = pya_mod.Layout()
     print("[INFO] Reporting cells prior to loading DEF ...")
     for i in main_layout.each_cell():
@@ -55,22 +53,18 @@ def merge_gds(
 
     main_layout.read(in_def, layout_options)
 
-    # Clear cells
     top_cell_index = main_layout.cell(design_name).cell_index()
 
-    # remove orphan cell BUT preserve cell with VIA_
-    #  - KLayout is prepending VIA_ when reading DEF that instantiates LEF's via
+    # Preserve KLayout-generated VIA_ and _DEF_FILL cells; clear other non-top cells.
     for i in main_layout.each_cell():
         if i.cell_index() != top_cell_index:
             if not i.name.startswith("VIA_") and not i.name.endswith("_DEF_FILL"):
                 i.clear()
 
-    # Load in the gds to merge
     for fil in in_files.split():
         print("\t{0}".format(fil))
         main_layout.read(fil)
 
-    # Copy the top level only to a new layout
     top_only_layout = pya_mod.Layout()
     top_only_layout.dbu = main_layout.dbu
     top = top_only_layout.create_cell(design_name)
@@ -130,7 +124,6 @@ def merge_gds(
                 )
                 top.insert(pya_mod.CellInstArray(cell.cell_index(), pya_mod.Trans()))
 
-    # Write out the GDS
     top_only_layout.write(out_file)
 
     return errors
@@ -144,9 +137,8 @@ def auto_memories_cells(environ):
     """
     if environ.get("AUTO_MEMORIES") != "1":
         return frozenset()
-    # do-auto-memories always writes the list, empty when nothing was
-    # converted; without it the merge cannot tell a generated macro from
-    # a cell whose GDS is missing.
+    # do-auto-memories always writes blackboxes.txt; its absence indicates a
+    # broken flow.
     memories_dir = environ.get("AUTO_MEMORIES_DIR")
     if not memories_dir:
         raise RuntimeError("AUTO_MEMORIES=1 but AUTO_MEMORIES_DIR is not set")

@@ -1,23 +1,14 @@
 #!/usr/bin/env bash
-# Wrapper to run Claude Code inside a Docker container with
-# --dangerously-skip-permissions.  The repo is volume-mounted so all
-# edits are reflected on the host.
-#
-# Usage:
-#   ./claude.sh --build          # build the Docker image (one-time)
-#   ./claude.sh                  # start Claude Code interactively
-#   ./claude.sh --shell          # get a bash shell instead
-#   ./claude.sh -- -p "prompt"   # pass extra args to claude
+# Runs Claude Code in a container with permission prompts disabled.
+# The repo is bind-mounted, so edits reach the host checkout.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# --- Defaults (overridable via environment) ---
 CLAUDE_IMAGE="${CLAUDE_IMAGE:-openroad/flow-claude:latest}"
 CONTAINER_NAME="${CONTAINER_NAME:-claude-orfs}"
 
-# --- Argument parsing ---
 SHELL_MODE=0
 BUILD_IMAGE=0
 CLAUDE_ARGS=()
@@ -59,7 +50,6 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# --- Build image (explicitly or automatically if missing) ---
 _build_image() {
     echo "Building Claude Code Docker image: ${CLAUDE_IMAGE}"
     docker build \
@@ -71,7 +61,6 @@ _build_image() {
 
 if [[ "${BUILD_IMAGE}" -eq 1 ]]; then
     _build_image
-    # If only --build was given, exit.
     if [[ "${SHELL_MODE}" -eq 0 ]] && [[ ${#CLAUDE_ARGS[@]} -eq 0 ]]; then
         exit 0
     fi
@@ -80,14 +69,11 @@ elif ! docker image inspect "${CLAUDE_IMAGE}" > /dev/null 2>&1; then
     _build_image
 fi
 
-# --- Determine the user's home inside the container ---
-# The entrypoint creates /home/claude-user for the mapped user.
+# Matches USER_HOME in docker/claude-entrypoint.sh.
 CONTAINER_HOME="/home/claude-user"
 
-# --- Git data of a worktree ---
-# A worktree's .git file, and the .git files of its submodules, point to the
-# main checkout's git directory by absolute or relative paths. Keep their
-# relative layout so links from submodules resolve in the container.
+# Preserve the relative layout of host paths for linked worktrees and submodules
+# so their .git pointers resolve inside the container.
 HOST_DIR=$(cd "${SCRIPT_DIR}" && pwd -P)
 CONTAINER_WORKDIR=/workspace
 GIT_TOP=""
@@ -99,7 +85,6 @@ if git_top=$(git -C "${HOST_DIR}" rev-parse --show-toplevel 2> /dev/null) &&
         GIT_COMMON_DIR=""
 fi
 
-# True when host path $1 does not overlap a path that the container already uses.
 outside_container_paths() {
     [[ "$1/" != /workspace/* && "$1/" != "${CONTAINER_HOME}/"* ]]
 }
@@ -113,9 +98,8 @@ if { [[ "${HOST_DIR}" != /workspace ]] && ! outside_container_paths "${HOST_DIR}
     mount_prefix=/tmp/claude-worktree
 fi
 
-# Only for the top of a checkout: a plain folder inside another repository
-# must not get that repository's .git. A gitfile also needs relocation when
-# it points inside the checkout but the /workspace mount hides the host path.
+# Skip plain subdirs of a parent repo; relocate .git gitfiles when host paths
+# collide with container mounts.
 if [[ "${GIT_TOP}" == "${HOST_DIR}" && -n "${GIT_COMMON_DIR}" &&
     ( "${GIT_COMMON_DIR}/" != "${HOST_DIR}/"* ||
       ( -n "${mount_prefix}" && "${HOST_DIR}" != /workspace && -f "${HOST_DIR}/.git" ) ) ]]; then
@@ -127,11 +111,10 @@ if [[ "${GIT_TOP}" == "${HOST_DIR}" && -n "${GIT_COMMON_DIR}" &&
         GIT_MOUNTS+=(-v "${GIT_COMMON_DIR}:${mount_prefix}${GIT_COMMON_DIR}")
     fi
     if [[ -n "${mount_prefix}" && -f "${HOST_DIR}/.git" ]]; then
-        # Overlay the gitfile so its absolute target uses the new prefix.
-        # Git still writes to the shared metadata through the directory mount.
+        # Overlay the gitfile with the prefixed target; git still writes via the mounted dir.
         git_dir=$(git -C "${HOST_DIR}" rev-parse --absolute-git-dir)
         git_dir=$(cd "${git_dir}" && pwd -P)
-        # Keep the source on a path already shared with the container engine.
+        # Keep the bind source under a path already shared with the container engine.
         GIT_LINK_DIR=$(mktemp -d "${git_dir}/claude-link.XXXXXX")
         trap 'rm -rf -- "${GIT_LINK_DIR}"' EXIT
         printf 'gitdir: %s%s\n' "${mount_prefix}" "${git_dir}" > "${GIT_LINK_DIR}/gitfile"
@@ -139,7 +122,6 @@ if [[ "${GIT_TOP}" == "${HOST_DIR}" && -n "${GIT_COMMON_DIR}" &&
     fi
 fi
 
-# --- Assemble docker run arguments ---
 DOCKER_RUN_ARGS=(
     --rm
     --name "${CONTAINER_NAME}"
@@ -152,27 +134,20 @@ if [[ ${#GIT_MOUNTS[@]} -gt 0 ]]; then
     DOCKER_RUN_ARGS+=("${GIT_MOUNTS[@]}")
 fi
 
-# The host paths of other worktrees do not exist in the container, so git gc
-# there would prune their records from the shared .git directory. Stop that.
+# Prevent git gc in the container from pruning host-only sibling worktrees.
 DOCKER_RUN_ARGS+=(
     -e GIT_CONFIG_COUNT=1
     -e GIT_CONFIG_KEY_0=gc.worktreePruneExpire
     -e GIT_CONFIG_VALUE_0=never
 )
 
-# TTY/stdin handling for interactive, CI, and piped-input cases:
-#   * terminal in + terminal out → -it   (normal interactive use)
-#   * anything else              → -i    (pass stdin through; no TTY)
-# Forcing -it unconditionally breaks non-interactive use
-# ("cannot attach stdin to a TTY-enabled container"), and dropping -i
-# would silently discard piped input like `cat prompt.txt | claude.sh ...`.
+# Use -it only when both stdin and stdout are TTYs; keep -i so piped stdin is not discarded.
 if [[ -t 0 && -t 1 ]]; then
     DOCKER_RUN_ARGS+=(-it)
 else
     DOCKER_RUN_ARGS+=(-i)
 fi
 
-# Pass through optional environment variables
 for var in ANTHROPIC_API_KEY ANTHROPIC_MODEL CLAUDE_CODE_MAX_TURNS \
            CLAUDE_CODE_USE_BEDROCK \
            AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_REGION \
@@ -182,7 +157,6 @@ for var in ANTHROPIC_API_KEY ANTHROPIC_MODEL CLAUDE_CODE_MAX_TURNS \
     fi
 done
 
-# SSH agent forwarding (for git push/pull over SSH)
 if [[ -n "${SSH_AUTH_SOCK:-}" ]]; then
     DOCKER_RUN_ARGS+=(
         -v "${SSH_AUTH_SOCK}:/tmp/ssh-agent.sock"
@@ -190,27 +164,22 @@ if [[ -n "${SSH_AUTH_SOCK:-}" ]]; then
     )
 fi
 
-# Host gitconfig (read-only, for user.name / user.email)
 if [[ -f "${HOME}/.gitconfig" ]]; then
     DOCKER_RUN_ARGS+=(-v "${HOME}/.gitconfig:${CONTAINER_HOME}/.gitconfig:ro")
 fi
 
-# Persist Claude Code settings / history / memory across runs
 CLAUDE_CONFIG_DIR="${HOME}/.claude"
 mkdir -p "${CLAUDE_CONFIG_DIR}"
 DOCKER_RUN_ARGS+=(-v "${CLAUDE_CONFIG_DIR}:${CONTAINER_HOME}/.claude")
 
-# Claude Code config file (lives next to ~/.claude/, not inside it)
 if [[ -f "${HOME}/.claude.json" ]]; then
     DOCKER_RUN_ARGS+=(-v "${HOME}/.claude.json:${CONTAINER_HOME}/.claude.json")
 fi
 
-# Persist Bazel cache (avoids re-downloading hundreds of MB each run)
 BAZEL_CACHE_DIR="${BAZEL_CACHE_DIR:-${HOME}/.cache/bazel-claude}"
 mkdir -p "${BAZEL_CACHE_DIR}"
 DOCKER_RUN_ARGS+=(-v "${BAZEL_CACHE_DIR}:${CONTAINER_HOME}/.cache/bazel")
 
-# --- Run ---
 if [[ "${SHELL_MODE}" -eq 1 ]]; then
     command=(bash)
 else
@@ -221,8 +190,8 @@ if [[ -z "${GIT_LINK_DIR}" ]]; then
     exec docker run "${DOCKER_RUN_ARGS[@]}" "${CLAUDE_IMAGE}" "${command[@]}"
 fi
 
-# Wait for Docker before removing the temporary bind source. Keep stdin open
-# and pass signals sent to the wrapper through to the Docker client.
+# Keep wrapper alive until Docker exits so the EXIT trap does not remove GIT_LINK_DIR early.
+# <&0 keeps stdin open; bash gives background jobs /dev/null otherwise.
 docker run "${DOCKER_RUN_ARGS[@]}" "${CLAUDE_IMAGE}" "${command[@]}" <&0 &
 docker_pid=$!
 forward_signal() {

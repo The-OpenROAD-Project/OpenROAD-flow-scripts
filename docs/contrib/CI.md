@@ -9,7 +9,7 @@ To access Private pipelines, you need authorization for confidential data and
 a login on the Jenkins website.
 
 Available features (navigation instructions are available
-[here](https://docs.google.com/presentation/d/1kWHLjUBFcd0stnDaPNi_pt9WFrrsR7tQ95BGhT1yOvw/edit?usp=sharing)):
+[here](../user/Jenkins.md)):
 
 -   Find your build through the Jenkins website or from GitHub.
 -   See test status: Pass/Fail.

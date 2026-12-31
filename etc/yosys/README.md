@@ -2,9 +2,8 @@
 
 To bump Yosys, update `yosys`, the matching `abc`, and the `sv-elab`
 release closest to the target Yosys's `frontends/slang/lib` commit in
-`MODULE.bazel`, update the Yosys input in `flake.nix` (and `flake.lock`),
-update the version note in `docs/user/OwnYosys.md`, and update
-`test/mock_verific` if Yosys's `frontends/verific` API calls changed.
+`MODULE.bazel`, and update `test/mock_verific` if Yosys's
+`frontends/verific` API calls changed.
 
 `build_openroad.sh --local` installs Yosys into `tools/install/yosys`
 from this folder:

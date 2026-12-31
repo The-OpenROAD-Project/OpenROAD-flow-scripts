@@ -1,5 +1,4 @@
-# This is a KLayout script to load a RVE DRC rpt file
-# and write out a json the DRC viewer can read.
+# KLayout script to convert an RVE DRC report to JSON.
 
 import os
 import pya
@@ -13,7 +12,6 @@ def convert_drc(rdb):
 
     for category in rdb.each_category():
         if category.num_items() == 0:
-            # ignore categories with no data
             continue
 
         ordb_category = {
@@ -116,7 +114,6 @@ def convert_drc(rdb):
 app = pya.Application.instance()
 win = app.main_window()
 
-# Load def file in the main window
 cell_view = win.create_layout(0)
 layout_view = cell_view.view()
 

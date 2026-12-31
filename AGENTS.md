@@ -11,7 +11,7 @@ A change to `flow/Makefile`, `flow/scripts/*.mk`, `flow/scripts/*.tcl`, `flow/sc
 
 ## Fast local tests
 
-Run the flow Python test suite (`.github/workflows/github-actions-cron-util-test.yml`):
+Run the flow Python test suite (the `utils` test on public Jenkins):
 
 ```bash
 (cd flow/test && for f in test_*.py; do python3 "$f" || exit 1; done)
@@ -32,15 +32,36 @@ For changes to `claude.sh`, `env.sh`, or `docker/*claude*.sh`, run `bash docker/
 
 ## Formatting and lint checks
 
-Match the pinned tool versions in `.github/workflows/black.yaml` and `.github/requirements/requirements.in`:
+Jenkins runs these checks in the `Source checks` stage.
+Match the pinned tool versions in `.github/requirements/black.in` and `.github/requirements/requirements.in`:
 
-- Python formatting (`black` pinned in `.github/workflows/black.yaml`): `black --check .`
-- Tcl formatting and lint (`tclint` pinned in `.github/requirements/requirements.in`, config `tclint.toml`, workflow `.github/workflows/github-actions-lint-tcl.yml`): `tclfmt --check .` and `tclint .`
-- Flow variables YAML and docs sync (`yamlfix` pinned in `.github/requirements/requirements.in`, config `yamlfix.toml`, workflow `.github/workflows/github-actions-yaml-test.yml`): `python3 flow/scripts/generate-variables-docs.py && git diff --exit-code docs/user/FlowVariables.md` and `yamlfix --check -c yamlfix.toml flow/scripts/variables.yaml`
+- Python formatting (`black` pinned in `.github/requirements/black.in`): `black --check .`
+- Tcl formatting and lint (`tclint` pinned in `.github/requirements/requirements.in`, config `tclint.toml`): `tclfmt --check .` and `tclint .`
+- Flow variables YAML and docs sync (`yamlfix` pinned in `.github/requirements/requirements.in`, config `yamlfix.toml`): `python3 flow/scripts/generate-variables-docs.py && git diff --exit-code docs/user/FlowVariables.md` and `yamlfix --check -c yamlfix.toml flow/scripts/variables.yaml`
+
+## Code comments
+
+Keep comments short, true of the current code, and limited to:
+
+- Non-obvious reasons or constraints that the code cannot show.
+- License and SPDX headers.
+- Linter and formatter directives.
+- Version comments on pinned GitHub Actions.
+- Docstrings that a tool parses.
+
+Do not add:
+
+- Stale or historical PR or issue narratives.
+- Changelog or before/after prose.
+- Comments that restate the code.
+- Commented-out code or config, except the `DESIGN_CONFIG` list in `flow/Makefile`.
+- Decorative banners or dividers.
 
 ## Bazel and submodules
 
 `.bazelversion`, `etc/kepler-formal/.bazelversion`, and `etc/yosys/.bazelversion` pin the Bazel version used via `bazelisk`.
+They must match `tools/OpenROAD/.bazelversion`.
+Run `etc/sync-bazel-version.sh` after you change the `tools/OpenROAD` submodule commit.
 
 `tools/OpenROAD`, `tools/yosys`, and `tools/YAP` are git submodules declared in `.gitmodules`.
 Fresh worktrees leave submodules uninitialized until you initialize them explicitly.

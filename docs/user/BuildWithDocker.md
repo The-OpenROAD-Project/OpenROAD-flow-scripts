@@ -30,24 +30,31 @@ docker run --rm ubuntu:26.04 nproc
 
 ### Build Using Docker from pre-built binaries
 
-Courtesy of [Precision Innovations](https://precisioninno.com/),
-pre-built `.deb` installers of OpenROAD for Ubuntu
-are available from [OpenROAD VaultLink](https://vaultlink.precisioninno.com/).
-This greatly helps to reduce the compilation time needed.
+Pre-built Linux x86_64 binaries of OpenROAD (`.deb`, `.rpm`, and `.tar.gz`) are published on [GitHub Releases](https://github.com/The-OpenROAD-Project/OpenROAD/releases).
+Using a pre-built package avoids compiling OpenROAD from source.
 
-We recommend to use a Docker image of a supported OS
-and install OpenROAD using the pre-built binaries from
-Precision Innovations.
-You can start the container in an interactive mode using
-the command below.
+Start an interactive container using a supported OS image, such as `ubuntu:26.04`:
 
 ```shell
 docker run -it ubuntu:26.04
 ```
 
-Now you are ready to install the prebuilt binaries.
-Please refer to the instructions for installing prebuilt binaries
-[here](./BuildWithPrebuilt.md).
+A clean `ubuntu:26.04` container runs as `root` and does not include `sudo`, `curl`, `ca-certificates`, or a populated `apt` package cache.
+Inside the container, install `curl` and `ca-certificates`, resolve the latest release tag from GitHub Releases, download the `.deb` package and `SHA256SUMS`, verify the checksum, install OpenROAD, and check the version:
+
+```shell
+apt-get update && apt-get install -y curl ca-certificates
+VERSION=$(curl -fsSL "https://api.github.com/repos/The-OpenROAD-Project/OpenROAD/releases?per_page=1" | grep -oE '"tag_name": *"[^"]+"' | cut -d'"' -f4 | sed -n '1p')
+curl -fSLO "https://github.com/The-OpenROAD-Project/OpenROAD/releases/download/${VERSION}/openroad_${VERSION}_amd64.deb"
+curl -fSLO "https://github.com/The-OpenROAD-Project/OpenROAD/releases/download/${VERSION}/SHA256SUMS"
+sha256sum -c --ignore-missing SHA256SUMS
+apt-get install -y "./openroad_${VERSION}_amd64.deb"
+openroad -version
+```
+
+To pin a specific release, set `VERSION=<tag>` instead.
+
+For `.rpm`, `.tar.gz`, and host installation steps, see [Using Pre-built Binaries](./BuildWithPrebuilt.md).
 
 The root `Dockerfile` assembles a runtime image from the published Ubuntu 26.04 development image, flow tools, and OpenROAD installation.
 Build it without compiling the tools:

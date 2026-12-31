@@ -1,0 +1,76 @@
+name: Update flow variables docs
+
+on:
+  push:
+    branches:
+      - master
+    paths:
+      - 'flow/scripts/variables.yaml'
+      - 'flow/scripts/generate-variables-docs.py'
+      - 'yamlfix.toml'
+      - 'docs/user/FlowVariables.md'
+      - '.github/requirements/requirements_lock.txt'
+      - '.github/workflows/github-actions-update-variables-docs.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: update-variables-docs
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  update-variables-docs:
+    name: Format variables.yaml and regenerate FlowVariables.md
+    if: github.repository == 'The-OpenROAD-Project/OpenROAD-flow-scripts' && github.ref == 'refs/heads/master'
+    runs-on: ${{ vars.USE_SELF_HOSTED == 'true' && 'self-hosted-ubuntu-26.04' || 'ubuntu-26.04' }}
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Check out repository code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: refs/heads/master
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version-file: .github/requirements/.python-version
+
+      - name: Install dependencies
+        run: |
+          python3 -m venv --clear "${RUNNER_TEMP}/venv"
+          "${RUNNER_TEMP}/venv/bin/python" -m pip install --no-cache-dir --require-hashes -r .github/requirements/requirements_lock.txt
+
+      - name: Format variables.yaml and regenerate FlowVariables.md
+        run: |
+          "${RUNNER_TEMP}/venv/bin/yamlfix" --version
+          "${RUNNER_TEMP}/venv/bin/yamlfix" -c yamlfix.toml flow/scripts/variables.yaml
+          "${RUNNER_TEMP}/venv/bin/python" flow/scripts/generate-variables-docs.py
+
+      - name: Create or update pull request
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03  # v8.1.4
+        with:
+          token: ${{ github.token }}
+          signoff: true
+          author: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          committer: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
+          delete-branch: true
+          base: master
+          branch: update-variables-docs
+          reviewers: |
+            vvbandeira
+            maliberty
+          add-paths: |
+            flow/scripts/variables.yaml
+            docs/user/FlowVariables.md
+          commit-message: 'docs(flow): update FlowVariables.md and format variables.yaml'
+          title: 'docs(flow): update FlowVariables.md and format variables.yaml'
+          body: |
+            Automated update of `flow/scripts/variables.yaml` (via `yamlfix`) and `docs/user/FlowVariables.md` (via `flow/scripts/generate-variables-docs.py`) after a push to `master`.
+
+            If the required `scan` GitHub Actions check is waiting for approval (expected for PRs created with `GITHUB_TOKEN`), approve and run it before merging.
