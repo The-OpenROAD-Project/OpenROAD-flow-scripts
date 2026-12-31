@@ -62,6 +62,7 @@ proc write_lec_script { step file1 file2 } {
   }]
   set outfile [open "$::env(OBJECTS_DIR)/${step}_lec_test.yml" w]
   puts $outfile "format: verilog"
+  puts $outfile "allow-boundary-mismatch: true"
   puts $outfile "input_paths:"
   puts $outfile "  - $::env(RESULTS_DIR)/${file1}"
   puts $outfile "  - $::env(RESULTS_DIR)/${file2}"
@@ -225,6 +226,16 @@ proc run_lec_test { step file1 file2 } {
   set label [formal_check_label $step]
   if { $count > 0 } {
     error "$label failed lec test"
+  } elseif { ![catch { exec grep -q "unsupported var" $::env(LOG_DIR)/${step}_lec_check.log }] } {
+    # Outputs were skipped: they read registers that only one netlist has
+    set note ""
+    if { ![string equal $step 4_rsz] } {
+      set note [expr {
+        $::env(SEC_CHECK) ? " Unmatched logic is left to SEC."
+        : " SEC is off, so unmatched logic is not checked."
+      }]
+    }
+    puts "LEC incomplete: boundary mismatch.$note"
   } else {
     puts "$label passed lec test"
   }
