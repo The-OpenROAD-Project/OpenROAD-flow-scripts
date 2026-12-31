@@ -14,6 +14,10 @@ set written 0
 set cached 0
 array set seen {}
 foreach lib_file $lib_files {
+  # A library given as binary liberty is read as it is.
+  if { [file extension $lib_file] eq ".blib" } {
+    continue
+  }
   set blib [binary_lib_path $lib_file]
   if { [info exists seen($blib)] } {
     continue
