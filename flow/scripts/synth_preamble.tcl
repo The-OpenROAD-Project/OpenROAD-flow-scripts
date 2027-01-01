@@ -299,8 +299,12 @@ proc convert_liberty_areas { } {
 
   # convert the area on all Liberty cells to a gate number equivalent
   foreach box [tee -q -s result.string select -list-mod =A:area =A:liberty_cell %i] {
-    set area [rtlil::get_attr -mod -string $box area]
-    set gate_eq [expr { int($area / $found_cell_area) }]
+    if { [rtlil::has_attr -mod $box blackbox] } {
+      set gate_eq 0
+    } else {
+      set area [rtlil::get_attr -mod -string $box area]
+      set gate_eq [expr { int($area / $found_cell_area) }]
+    }
     rtlil::set_attr -mod -uint $box gate_cost_equivalent $gate_eq
   }
 
@@ -330,7 +334,6 @@ proc convert_liberty_areas { } {
       error "AUTO_MEMORIES macro $m is in the design but was not\
         blackboxed; its name does not match the module's definition"
     }
-    rtlil::set_attr -mod -uint $m gate_cost_equivalent \
-      [expr { int($area / $found_cell_area) }]
+    rtlil::set_attr -mod -uint $m gate_cost_equivalent 0
   }
 }
