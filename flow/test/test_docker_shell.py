@@ -5,7 +5,8 @@ host is mapped to its /work path, so make reads the host design and not a
 copy in the image.
 
 The tests run docker_shell with --dry-run and a fake docker command, so no
-container runs. They read the command that docker_shell prints.
+container runs. They inspect or replay the printed Docker command and execute
+the container shell command locally with temporary setup paths.
 """
 
 import os
@@ -51,14 +52,25 @@ class TestDockerShell(unittest.TestCase):
             text=True,
         )
 
-    def container_script(self, *args, **env):
-        """Return the bash -c script that docker_shell passes to the container."""
+    def docker_command(self, *args, **env):
+        """Return the Docker command, without the X11 setup instructions."""
         result = self.docker_shell(*args, **env)
         self.assertEqual(result.returncode, 0, result.stderr)
-        docker_cmd = shlex.split(result.stdout.splitlines()[-1])
+        docker_cmd = shlex.split(result.stdout.split("\n", 2)[2])
         self.assertIn(f"{self.host}:/work:Z", docker_cmd)
         self.stderr = result.stderr
-        return docker_cmd[-1]
+        return docker_cmd
+
+    def container_command(self, *args, **env):
+        """Return the command after the Docker image name."""
+        docker_cmd = self.docker_command(*args, **env)
+        shell = docker_cmd[docker_cmd.index("openroad/orfs:latest") + 1 :]
+        self.assertEqual(shell[:2], ["bash", "-c"])
+        return shell
+
+    def container_script(self, *args, **env):
+        """Return the bash -c script passed to the container."""
+        return self.container_command(*args, **env)[2]
 
     def test_relative_design_config_maps_to_work(self):
         self.add_file("host/designs/sky130hd/counter/config.mk")
@@ -157,26 +169,17 @@ class TestDockerShell(unittest.TestCase):
         )
         self.assertNotIn("run --rm", result.stdout)
 
-    def exec_docker_command(self, *args, **env):
-        result = self.docker_shell(*args, **env)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        docker_cmd = shlex.split(result.stdout.splitlines()[-1])
-        self.assertIn(f"{self.host}:/work:Z", docker_cmd)
-        self.stderr = result.stderr
-        return docker_cmd
-
     def run_container_script(self, *args):
         """Exercise the emitted shell command locally with temporary setup paths."""
-        docker_cmd = self.exec_docker_command(*args)
-        shell = docker_cmd[docker_cmd.index("openroad/orfs:latest") + 1 :]
-        self.assertEqual(shell[:2], ["bash", "-c"])
-        setup = "mkdir /tmp/xdg-run; cd /OpenROAD-flow-scripts/flow;"
-        self.assertIn(setup, shell[2])
-        shell[2] = shell[2].replace(
-            setup,
-            f"mkdir {shlex.quote(os.path.join(self.tmp, 'xdg-run'))};"
-            f" cd {shlex.quote(self.host)};",
-            1,
+        shell = self.container_command(*args)
+        shell[2] = (
+            shell[2]
+            .replace(
+                "mkdir /tmp/xdg-run",
+                f"mkdir -p {shlex.quote(os.path.join(self.tmp, 'xdg-run'))}",
+                1,
+            )
+            .replace("/OpenROAD-flow-scripts/flow", shlex.quote(self.host), 1)
         )
         return subprocess.run(
             shell,
@@ -185,6 +188,12 @@ class TestDockerShell(unittest.TestCase):
             capture_output=True,
             text=True,
         )
+
+    def add_executable(self, name, source):
+        path = os.path.join(self.tmp, "bin", name)
+        with open(path, "w") as f:
+            f.write(source)
+        os.chmod(path, 0o755)
 
     def test_shell_syntax_still_works_by_default(self):
         result = self.run_container_script("printf first && printf second")
@@ -200,13 +209,12 @@ class TestDockerShell(unittest.TestCase):
 
     def test_exec_preserves_config_mapping(self):
         self.add_file("host/designs/my design/config.mk")
-        command = self.exec_docker_command(
+        command = self.container_command(
             "--exec", "make", "DESIGN_CONFIG=designs/my design/config.mk"
         )
         self.assertEqual(
-            command[-4:],
+            command[4:],
             [
-                "--",
                 "make",
                 "DESIGN_CONFIG=/work/designs/my design/config.mk",
                 "DESIGN_HOME=/work/designs",
@@ -215,16 +223,15 @@ class TestDockerShell(unittest.TestCase):
 
     def test_exec_keeps_user_design_home(self):
         self.add_file("host/designs/my design/config.mk")
-        command = self.exec_docker_command(
+        command = self.container_command(
             "--exec",
             "make",
             "DESIGN_HOME=/work/my designs",
             "DESIGN_CONFIG=designs/my design/config.mk",
         )
         self.assertEqual(
-            command[-4:],
+            command[4:],
             [
-                "--",
                 "make",
                 "DESIGN_HOME=/work/my designs",
                 "DESIGN_CONFIG=/work/designs/my design/config.mk",
@@ -232,8 +239,56 @@ class TestDockerShell(unittest.TestCase):
         )
 
     def test_exec_without_command_launches_bash(self):
-        command = self.exec_docker_command("--exec")
-        self.assertEqual(command[-2:], ["--", "bash"])
+        for args in (("--exec",), ("--exec", "--")):
+            with self.subTest(args=args):
+                command = self.container_command(*args)
+                self.assertEqual(command[4:], ["bash"])
+                result = self.run_container_script(*args)
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_exec_after_command_is_not_a_launcher_option(self):
+        self.add_executable("make", '#!/bin/sh\nprintf "[%s]" "$@"\n')
+        result = self.run_container_script("make", "--exec")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "[--exec]")
+
+    def test_exec_accepts_option_like_executable_after_separator(self):
+        self.add_executable("-l", "#!/bin/sh\nprintf executable\n")
+        result = self.run_container_script("--exec", "--", "-l")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "executable")
+
+    def test_exec_sources_image_environment(self):
+        with open(os.path.join(self.tmp, "env.sh"), "w") as f:
+            f.write('export DOCKER_SHELL_TEST_MARKER=sourced\necho "OPENROAD: test"\n')
+        result = self.run_container_script(
+            "--exec", "bash", "-c", 'printf "%s" "$DOCKER_SHELL_TEST_MARKER"'
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout, "OPENROAD: test\nsourced")
+
+    def test_exec_dry_run_preserves_arguments_when_replayed(self):
+        args = ("printf", "[%s]", "~", "K=~", "'quoted'", "$HOME", ";", "", "a\nb")
+        result = self.docker_shell("--exec", "--", *args)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+        # Execute just the printed Docker command with a recording stub,
+        # not the X11 setup command or a real container engine.
+        marker = os.path.join(self.tmp, "docker-argv")
+        self.add_executable(
+            "docker", '#!/bin/sh\nprintf "%s\\0" "$@" > "$DOCKER_SHELL_TEST_REPLAY"\n'
+        )
+        replay = subprocess.run(
+            ["bash", "-c", result.stdout.split("\n", 2)[2]],
+            env=dict(self.env, DOCKER_SHELL_TEST_REPLAY=marker),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(replay.returncode, 0, replay.stderr)
+        with open(marker, "rb") as f:
+            forwarded = f.read().decode().split("\0")[:-1]
+        self.assertEqual(forwarded[-len(args) :], list(args))
 
     def test_exec_explicit_shell_and_exit_status(self):
         result = self.run_container_script(

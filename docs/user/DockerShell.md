@@ -110,12 +110,27 @@ including spaces and shell metacharacters:
 util/docker_shell --exec -- printf '[%s]' 'two words' '$HOME'
 ```
 
-This prints `[two words][$HOME]` without expanding `$HOME` in the container.
-Normal host-shell quoting still applies. The working directory, environment
-setup and `DESIGN_CONFIG` path mapping are unchanged. If no command is
-specified with `--exec`, the launcher starts Bash. To use shell syntax with
-literal argument forwarding, invoke Bash explicitly:
+The command prints `[two words][$HOME]` without expanding `$HOME` in the
+container. When the image's `env.sh` is present, it is sourced first and prints
+an `OPENROAD: ...` line to standard output before the command runs.
+
+Normal host-shell quoting still applies. The working directory and environment
+setup are unchanged. Host-relative `DESIGN_CONFIG=<path>` arguments are still
+rewritten to `/work` paths, and `DESIGN_HOME=/work/designs` may be inserted,
+even for commands other than `make`.
+
+The launcher uses `exec` to run an external executable, not to interpret shell
+syntax. If no command is specified with `--exec`, the launcher starts Bash.
+For shell builtins, assignments such as `FOO=bar make`, or shell operators,
+invoke Bash explicitly (for assignments alone, `env FOO=bar make` also works):
 
 ```
 util/docker_shell --exec bash -c 'make clean_all && make'
 ```
+
+```
+util/docker_shell --exec env FOO=bar make
+```
+
+With `--dry-run --exec`, the printed Docker command can be replayed in the host
+shell without reinterpreting literal arguments.
