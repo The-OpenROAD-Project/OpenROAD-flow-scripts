@@ -144,8 +144,13 @@ class TestDockerShell(unittest.TestCase):
                 with open(docker, "w") as f:
                     f.write(f'#!/bin/sh\necho "{engine} version 5.0.0"\n')
                 default = self.docker_shell("make", DISPLAY=":1")
-                isolated = self.docker_shell("--network-none", "make", DISPLAY=":1")
+                explicit_host = self.docker_shell(
+                    "--network", "host", "make", DISPLAY=":1"
+                )
+                isolated = self.docker_shell("--network", "none", "make", DISPLAY=":1")
                 self.assertEqual(default.returncode, 0, default.stderr)
+                self.assertEqual(explicit_host.returncode, 0, explicit_host.stderr)
+                self.assertEqual(explicit_host.stdout, default.stdout)
                 self.assertEqual(isolated.returncode, 0, isolated.stderr)
                 default_cmd = shlex.split(default.stdout.splitlines()[-1])
                 isolated_cmd = shlex.split(isolated.stdout.splitlines()[-1])
@@ -175,17 +180,74 @@ class TestDockerShell(unittest.TestCase):
             f.write(f"#!/bin/sh\n: > {shlex.quote(marker)}\nexit 1\n")
 
         for args in (
-            ("--network-none", "--port", "8265:8265"),
-            ("-p", "8265:8265", "--network-none"),
+            ("--network", "none", "--port", "8265:8265"),
+            ("-p", "8265:8265", "--network", "none"),
+            ("--network", "host", "-p", "8265:8265", "--network", "none"),
         ):
             with self.subTest(args=args):
                 result = self.docker_shell(*args, "make")
                 self.assertNotEqual(result.returncode, 0)
                 self.assertFalse(os.path.exists(marker), "docker was called")
                 self.assertIn(
-                    "Cannot combine --network-none with --port", result.stderr
+                    "Cannot combine --network none with --port (or -p).",
+                    result.stderr.splitlines(),
                 )
                 self.assertEqual(result.stdout, "")
+
+    def test_network_last_option_wins(self):
+        for modes in (("none", "host"), ("host", "none")):
+            with self.subTest(modes=modes):
+                result = self.docker_shell(
+                    "--network", modes[0], "--network", modes[1], "make"
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                cmd = shlex.split(result.stdout.splitlines()[-1])
+                self.assertEqual(cmd.count("--network"), 1)
+                self.assertEqual(cmd[cmd.index("--network") + 1], modes[1])
+
+        result = self.docker_shell(
+            "--network", "none", "-p", "8265:8265", "--network", "host", "make"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        cmd = shlex.split(result.stdout.splitlines()[-1])
+        self.assertEqual(cmd[cmd.index("--network") + 1], "host")
+        self.assertEqual(cmd[cmd.index("-p") + 1], "8265:8265")
+
+    def test_invalid_network_modes_rejected_before_engine_detection(self):
+        marker = os.path.join(self.tmp, "docker-called")
+        docker = os.path.join(self.tmp, "bin", "docker")
+        with open(docker, "w") as f:
+            f.write(f"#!/bin/sh\n: > {shlex.quote(marker)}\nexit 1\n")
+        cases = (
+            (("--network",), "Error: --network requires an argument (host or none)"),
+            (("--network", ""), "Invalid network mode:  (expected host or none)"),
+            (
+                ("--network", "bridge"),
+                "Invalid network mode: bridge (expected host or none)",
+            ),
+            (
+                ("--network", "invalid", "--network", "host"),
+                "Invalid network mode: invalid (expected host or none)",
+            ),
+        )
+        for args, diagnostic in cases:
+            with self.subTest(args=args):
+                result = self.docker_shell(*args)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(os.path.exists(marker), "docker was called")
+                self.assertIn(diagnostic, result.stderr.splitlines())
+                self.assertEqual(result.stdout, "")
+
+    def test_network_option_boundary(self):
+        for args in (("make", "--network", "none"), ("--", "--network", "none")):
+            with self.subTest(args=args):
+                result = self.docker_shell(*args)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                cmd = shlex.split(result.stdout.splitlines()[-1])
+                self.assertEqual(cmd[cmd.index("--network") + 1], "host")
+                self.assertTrue(
+                    cmd[-1].endswith(" ".join(a for a in args if a != "--"))
+                )
 
     def test_dotdot_after_directory_symlink_resolves_on_disk(self):
         # designs/x links outside the mount, so designs/x/.. is outside too.

@@ -9,7 +9,7 @@ set -ex
 #   -i, --image IMAGE Docker image (overrides $OR_IMAGE and default)
 #   --user            Map host UID/GID into the container via entrypoint.sh
 #   -p, --port SPEC   Forward a port, e.g. --port 8265:8265 (repeatable)
-#   --network-none    Use container networking mode none instead of host
+#   --network MODE    Container network: host (default) or none (incompatible with --port)
 #   --pids-limit N    Container PID limit: -1 = unlimited (default: -1)
 #   --dry-run         Print the commands (xauth setup + docker run) without executing them
 #   -h|--help         Show this help and exit
@@ -51,7 +51,20 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         -i|--image)   IMAGE="$2"; shift 2 ;;
         --user)       USE_USER=true; shift ;;
-        --network-none) NETWORK_MODE=none; shift ;;
+        --network)
+            if [[ $# -lt 2 ]]; then
+                echo "Error: --network requires an argument (host or none)" >&2
+                exit 1
+            fi
+            case "$2" in
+                host|none) NETWORK_MODE="$2" ;;
+                *)
+                    echo "Invalid network mode: $2 (expected host or none)" >&2
+                    exit 1
+                    ;;
+            esac
+            shift 2
+            ;;
         -p|--port)    PORTS+=("$2"); shift 2 ;;
         --pids-limit) PIDS_LIMIT="$2"; shift 2 ;;
         --dry-run)    DRY_RUN=true; shift ;;
@@ -71,7 +84,7 @@ if ! [[ "$PIDS_LIMIT" =~ ^-?[0-9]+$ ]] || [ "$PIDS_LIMIT" -lt -1 ] || [ "$PIDS_L
 fi
 
 if [[ "$NETWORK_MODE" == none && ${#PORTS[@]} -gt 0 ]]; then
-    echo "Cannot combine --network-none with --port (or -p)." >&2
+    echo "Cannot combine --network none with --port (or -p)." >&2
     exit 1
 fi
 

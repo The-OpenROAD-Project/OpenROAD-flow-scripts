@@ -38,10 +38,12 @@ For an offline run that needs no network services, explicitly select the contain
 `none` networking mode (loopback only):
 
 ```
-util/docker_shell --network-none make
+util/docker_shell --network none make
 ```
 
-This is incompatible with `--port` or `-p`.
+Use `--network host` to explicitly retain or restore the default host networking.
+If specified more than once, the last `--network` value takes effect. Only `host` and `none` are supported.
+The final networking mode `none` is incompatible with `--port` or `-p`.
 Network-dependent tools, license servers, and TCP/SSH-forwarded X11 displays will not be reachable.
 Local X11 Unix-socket forwarding and other existing mounts are unchanged.
 The option does not change the image pull behavior, container privileges, or files shared with the host.
