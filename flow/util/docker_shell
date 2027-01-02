@@ -11,7 +11,7 @@ set -ex
 #   --no-x11          Skip X11 forwarding and xauth setup (for headless commands)
 #   -p, --port SPEC   Forward a port, e.g. --port 8265:8265 (repeatable)
 #   --pids-limit N    Container PID limit: -1 = unlimited (default: -1)
-#   --dry-run         Print the commands (xauth setup + docker run) without executing them
+#   --dry-run         Print docker run and, unless --no-x11, xauth setup without executing them
 #   -h|--help         Show this help and exit
 
 #

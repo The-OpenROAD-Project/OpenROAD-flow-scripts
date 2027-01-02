@@ -144,23 +144,44 @@ class TestDockerShell(unittest.TestCase):
                     index = gui_args.index(value)
                     self.assertEqual(gui_args[index - 1], option)
                     del gui_args[index - 1 : index + 1]
-                self.assertEqual(shlex.split(headless_lines[0]), gui_args)
+                headless_args = shlex.split(headless_lines[0])
+                self.assertEqual(headless_args, gui_args)
+                self.assertIn("XDG_RUNTIME_DIR=/tmp/xdg-run", headless_args)
+                runtime_dir_index = headless_args.index("XDG_RUNTIME_DIR=/tmp/xdg-run")
+                self.assertEqual(headless_args[runtime_dir_index - 1], "-e")
+                self.assertIn("--network", headless_args)
+                network_index = headless_args.index("--network")
+                self.assertEqual(headless_args[network_index + 1], "host")
                 if version.startswith("podman"):
                     self.assertIn("--privileged", gui_args)
                     self.assertIn("--userns=keep-id", gui_args)
 
     def test_no_x11_launches_without_xauth(self):
         self.setup_fake_container()
-        # Give the launcher a minimal PATH with no xauth (even if the CI
-        # host has it installed). All other commands are available.
-        for command in ("bash", "mktemp", "sed", "rm", "id"):
-            os.symlink(shutil.which(command), os.path.join(self.bin_dir, command))
+        # Preserve PATH lookup order and all commands except xauth. Only
+        # directories containing xauth need a filtered copy.
+        filtered_path = []
+        for index, entry in enumerate(self.env["PATH"].split(os.pathsep)):
+            source = os.path.abspath(os.path.join(self.host, entry))
+            if not os.path.lexists(os.path.join(source, "xauth")):
+                filtered_path.append(source)
+                continue
+            mirror = os.path.join(self.tmp, f"path-{index}")
+            os.makedirs(mirror)
+            for command in os.listdir(source):
+                if command != "xauth":
+                    os.symlink(
+                        os.path.join(source, command), os.path.join(mirror, command)
+                    )
+            filtered_path.append(mirror)
+        path = os.pathsep.join(filtered_path)
+        self.assertIsNone(shutil.which("xauth", path=path))
         for version in ("Docker version 27.0.0", "podman version 5.0.0"):
             with self.subTest(engine=version):
-                env = {"PATH": self.bin_dir, "FAKE_DOCKER_VERSION": version}
+                env = {"PATH": path, "FAKE_DOCKER_VERSION": version}
                 default = self.docker_shell("make", dry_run=False, **env)
                 self.assertNotEqual(default.returncode, 0)
-                self.assertIn("xauth:", default.stderr)
+                self.assertIn("xauth", default.stderr.lower())
                 self.assertEqual(default.stdout, "")
                 result = self.docker_shell("--no-x11", "make", dry_run=False, **env)
                 self.assertEqual(result.returncode, 0, result.stderr)
@@ -169,6 +190,21 @@ class TestDockerShell(unittest.TestCase):
                 self.assertEqual(
                     result.stdout.splitlines(), shlex.split(dry_run.stdout)[1:]
                 )
+
+    def test_no_x11_after_command_boundary_is_forwarded(self):
+        for args, expected in (
+            (("make", "--no-x11"), "make --no-x11"),
+            (("--", "--no-x11"), "--no-x11"),
+        ):
+            with self.subTest(args=args):
+                result = self.docker_shell(*args, DISPLAY="localhost:10.0")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                lines = result.stdout.splitlines()
+                self.assertEqual(len(lines), 3)
+                self.assertIn("xauth nlist 'localhost:10.0'", lines[1])
+                docker_cmd = shlex.split(lines[-1])
+                self.assertIn("DISPLAY=localhost:10.0", docker_cmd)
+                self.assertEqual(docker_cmd[-1].rsplit(";", 1)[-1].strip(), expected)
 
     def test_config_outside_designs_gets_no_design_home(self):
         self.add_file("host/counter/config.mk")
