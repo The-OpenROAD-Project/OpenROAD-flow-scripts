@@ -27,6 +27,17 @@ util/docker_shell make
 util/docker_shell make gui_final
 ```
 
+For headless builds, such as on CI servers without an X11 display or `xauth`,
+use `--no-x11` to skip X11 authentication, display environment variables and
+socket mounts:
+
+```
+util/docker_shell --no-x11 make
+```
+
+X11 forwarding remains enabled by default. Omit `--no-x11` when running
+GUI targets such as `gui_final`.
+
 You can also launch an interactive bash session:
 
 ```
