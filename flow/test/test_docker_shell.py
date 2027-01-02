@@ -137,6 +137,118 @@ class TestDockerShell(unittest.TestCase):
         )
         self.assertNotIn("run --rm", result.stdout)
 
+    def test_network_none_only_changes_network_mode(self):
+        for engine in ("Docker", "podman"):
+            with self.subTest(engine=engine):
+                docker = os.path.join(self.tmp, "bin", "docker")
+                with open(docker, "w") as f:
+                    f.write(f'#!/bin/sh\necho "{engine} version 5.0.0"\n')
+                default = self.docker_shell("make", DISPLAY=":1")
+                explicit_host = self.docker_shell(
+                    "--network", "host", "make", DISPLAY=":1"
+                )
+                isolated = self.docker_shell("--network", "none", "make", DISPLAY=":1")
+                self.assertEqual(default.returncode, 0, default.stderr)
+                self.assertEqual(explicit_host.returncode, 0, explicit_host.stderr)
+                self.assertEqual(explicit_host.stdout, default.stdout)
+                self.assertEqual(isolated.returncode, 0, isolated.stderr)
+                default_cmd = shlex.split(default.stdout.splitlines()[-1])
+                isolated_cmd = shlex.split(isolated.stdout.splitlines()[-1])
+                self.assertEqual(default_cmd[0], engine.lower())
+                self.assertEqual(default_cmd.count("--network"), 1)
+                network_index = default_cmd.index("--network") + 1
+                self.assertEqual(default_cmd[network_index], "host")
+                default_cmd[network_index] = "none"
+                # All other arguments, including X11 and user flags, are unchanged.
+                self.assertEqual(isolated_cmd, default_cmd)
+
+    def test_port_forwarding_keeps_host_network(self):
+        result = self.docker_shell("--port", "8265:8265", "-p", "8000:8000", "make")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        cmd = shlex.split(result.stdout.splitlines()[-1])
+        flags = cmd[: cmd.index("openroad/orfs:latest")]
+        self.assertEqual(flags[flags.index("--network") + 1], "host")
+        self.assertEqual(
+            [flags[index + 1] for index, flag in enumerate(flags) if flag == "-p"],
+            ["8265:8265", "8000:8000"],
+        )
+
+    def test_network_none_rejects_port_forwarding(self):
+        marker = os.path.join(self.tmp, "docker-called")
+        docker = os.path.join(self.tmp, "bin", "docker")
+        with open(docker, "w") as f:
+            f.write(f"#!/bin/sh\n: > {shlex.quote(marker)}\nexit 1\n")
+
+        for args in (
+            ("--network", "none", "--port", "8265:8265"),
+            ("-p", "8265:8265", "--network", "none"),
+            ("--network", "host", "-p", "8265:8265", "--network", "none"),
+        ):
+            with self.subTest(args=args):
+                result = self.docker_shell(*args, "make")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(os.path.exists(marker), "docker was called")
+                self.assertIn(
+                    "Cannot combine --network none with --port (or -p).",
+                    result.stderr.splitlines(),
+                )
+                self.assertEqual(result.stdout, "")
+
+    def test_network_last_option_wins(self):
+        for modes in (("none", "host"), ("host", "none")):
+            with self.subTest(modes=modes):
+                result = self.docker_shell(
+                    "--network", modes[0], "--network", modes[1], "make"
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                cmd = shlex.split(result.stdout.splitlines()[-1])
+                self.assertEqual(cmd.count("--network"), 1)
+                self.assertEqual(cmd[cmd.index("--network") + 1], modes[1])
+
+        result = self.docker_shell(
+            "--network", "none", "-p", "8265:8265", "--network", "host", "make"
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        cmd = shlex.split(result.stdout.splitlines()[-1])
+        self.assertEqual(cmd[cmd.index("--network") + 1], "host")
+        self.assertEqual(cmd[cmd.index("-p") + 1], "8265:8265")
+
+    def test_invalid_network_modes_rejected_before_engine_detection(self):
+        marker = os.path.join(self.tmp, "docker-called")
+        docker = os.path.join(self.tmp, "bin", "docker")
+        with open(docker, "w") as f:
+            f.write(f"#!/bin/sh\n: > {shlex.quote(marker)}\nexit 1\n")
+        cases = (
+            (("--network",), "Error: --network requires an argument (host or none)"),
+            (("--network", ""), "Invalid network mode:  (expected host or none)"),
+            (
+                ("--network", "bridge"),
+                "Invalid network mode: bridge (expected host or none)",
+            ),
+            (
+                ("--network", "invalid", "--network", "host"),
+                "Invalid network mode: invalid (expected host or none)",
+            ),
+        )
+        for args, diagnostic in cases:
+            with self.subTest(args=args):
+                result = self.docker_shell(*args)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(os.path.exists(marker), "docker was called")
+                self.assertIn(diagnostic, result.stderr.splitlines())
+                self.assertEqual(result.stdout, "")
+
+    def test_network_option_boundary(self):
+        for args in (("make", "--network", "none"), ("--", "--network", "none")):
+            with self.subTest(args=args):
+                result = self.docker_shell(*args)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                cmd = shlex.split(result.stdout.splitlines()[-1])
+                self.assertEqual(cmd[cmd.index("--network") + 1], "host")
+                self.assertTrue(
+                    cmd[-1].endswith(" ".join(a for a in args if a != "--"))
+                )
+
     def test_dotdot_after_directory_symlink_resolves_on_disk(self):
         # designs/x links outside the mount, so designs/x/.. is outside too.
         # A same-named design inside the mount must not be picked instead.
