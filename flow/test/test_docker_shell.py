@@ -161,13 +161,19 @@ class TestDockerShell(unittest.TestCase):
         result = self.docker_shell("--port", "8265:8265", "-p", "8000:8000", "make")
         self.assertEqual(result.returncode, 0, result.stderr)
         cmd = shlex.split(result.stdout.splitlines()[-1])
-        index = cmd.index("--network")
+        flags = cmd[: cmd.index("openroad/orfs:latest")]
+        self.assertEqual(flags[flags.index("--network") + 1], "host")
         self.assertEqual(
-            cmd[index : index + 6],
-            ["--network", "host", "-p", "8265:8265", "-p", "8000:8000"],
+            [flags[index + 1] for index, flag in enumerate(flags) if flag == "-p"],
+            ["8265:8265", "8000:8000"],
         )
 
     def test_network_none_rejects_port_forwarding(self):
+        marker = os.path.join(self.tmp, "docker-called")
+        docker = os.path.join(self.tmp, "bin", "docker")
+        with open(docker, "w") as f:
+            f.write(f"#!/bin/sh\n: > {shlex.quote(marker)}\nexit 1\n")
+
         for args in (
             ("--network-none", "--port", "8265:8265"),
             ("-p", "8265:8265", "--network-none"),
@@ -175,10 +181,10 @@ class TestDockerShell(unittest.TestCase):
             with self.subTest(args=args):
                 result = self.docker_shell(*args, "make")
                 self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(os.path.exists(marker), "docker was called")
                 self.assertIn(
                     "Cannot combine --network-none with --port", result.stderr
                 )
-                self.assertNotIn("docker --version", result.stderr)
                 self.assertEqual(result.stdout, "")
 
     def test_dotdot_after_directory_symlink_resolves_on_disk(self):
