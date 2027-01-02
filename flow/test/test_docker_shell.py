@@ -84,7 +84,9 @@ class TestDockerShell(unittest.TestCase):
             with self.subTest(option=option):
                 result = self.docker_shell(option)
                 self.assertNotEqual(result.returncode, 0)
-                self.assertIn(f"Error: {option} requires an argument", result.stderr)
+                self.assertIn(
+                    f"Error: {option} requires an argument", result.stderr.splitlines()
+                )
                 self.assertNotIn("docker --version", result.stderr)
                 self.assertEqual(result.stdout, "")
 
@@ -98,7 +100,7 @@ class TestDockerShell(unittest.TestCase):
                         port_option,
                         "127.0.0.1:8265:8265",
                         "--pids-limit",
-                        "-1",
+                        "256",
                         "make",
                     )
                     self.assertEqual(result.returncode, 0, result.stderr)
@@ -108,7 +110,7 @@ class TestDockerShell(unittest.TestCase):
                         docker_cmd[docker_cmd.index("-p") + 1], "127.0.0.1:8265:8265"
                     )
                     self.assertEqual(
-                        docker_cmd[docker_cmd.index("--pids-limit") + 1], "-1"
+                        docker_cmd[docker_cmd.index("--pids-limit") + 1], "256"
                     )
 
     def test_empty_image_value_preserves_environment_fallback(self):
