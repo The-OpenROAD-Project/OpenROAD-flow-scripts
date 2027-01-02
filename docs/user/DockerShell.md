@@ -93,3 +93,44 @@ From an ORFS `flow` directory, a built-in design such as `./designs/nangate45/gc
 The run then reads the config and the `$(DESIGN_HOME)` files from the host, and the platform files from the image.
 A path in the config that is relative to the flow directory, such as `./designs/src/...`, still points into the image.
 
+Pass command arguments literally
+--------------------------------
+
+By default, `docker_shell` interprets its command as a shell command in the
+container. This behavior supports existing invocations such as:
+
+```
+util/docker_shell 'make clean_all && make'
+```
+
+Use the opt-in `--exec` flag to preserve command argument boundaries instead,
+including spaces and shell metacharacters:
+
+```
+util/docker_shell --exec -- printf '[%s]' 'two words' '$HOME'
+```
+
+The command prints `[two words][$HOME]` without expanding `$HOME` in the
+container. When the image's `env.sh` is present, it is sourced first and prints
+an `OPENROAD: ...` line to standard output before the command runs.
+
+Normal host-shell quoting still applies. The working directory and environment
+setup are unchanged. Host-relative `DESIGN_CONFIG=<path>` arguments are still
+rewritten to `/work` paths, and `DESIGN_HOME=/work/designs` may be inserted,
+even for commands other than `make`.
+
+The launcher uses `exec` to run an external executable, not to interpret shell
+syntax. If no command is specified with `--exec`, the launcher starts Bash.
+For shell builtins, assignments such as `FOO=bar make`, or shell operators,
+invoke Bash explicitly (for assignments alone, `env FOO=bar make` also works):
+
+```
+util/docker_shell --exec bash -c 'make clean_all && make'
+```
+
+```
+util/docker_shell --exec env FOO=bar make
+```
+
+With `--dry-run --exec`, the printed Docker command can be replayed in the host
+shell without reinterpreting literal arguments.

@@ -11,6 +11,11 @@ set -ex
 #   -p, --port SPEC   Forward a port, e.g. --port 8265:8265 (repeatable)
 #   --pids-limit N    Container PID limit: -1 = unlimited (default: -1)
 #   --dry-run         Print the commands (xauth setup + docker run) without executing them
+#   --exec            Run an external command with literal arguments (default: bash)
+#                     Use bash -c for shell builtins/assignments, or env for assignments.
+#                     env.sh, if present, prints OPENROAD: ... before command output.
+#                     Host DESIGN_CONFIG mapping and DESIGN_HOME insertion still apply,
+#                     even for commands other than make.
 #   -h|--help         Show this help and exit
 
 get_container_engine () {
@@ -34,6 +39,7 @@ DRY_RUN=false
 PORTS=()
 IMAGE=""
 CMD_ARGS=()
+LITERAL_ARGS=false
 
 usage() {
     sed -n '3,/^$/s/^# \{0,1\}//p' "$0"
@@ -48,6 +54,7 @@ while [[ $# -gt 0 ]]; do
         --pids-limit) PIDS_LIMIT="$2"; shift 2 ;;
         --dry-run)    DRY_RUN=true; shift ;;
         -h|--help)    usage ;;
+        --exec)       LITERAL_ARGS=true; shift ;;
         --)           shift; CMD_ARGS=("$@"); break ;;
         -*)           echo "Unknown option: $1" >&2; exit 1 ;;
         *)            CMD_ARGS=("$@"); break ;;
@@ -143,10 +150,8 @@ for arg in "${CMD_ARGS[@]}"; do
     fi
 done
 
-CMD_STR=
-[[ ${#MAPPED_ARGS[@]} -gt 0 ]] && CMD_STR="${MAPPED_ARGS[*]}"
-
 ENV_SH_CMD='if [ -f ../env.sh ]; then . ../env.sh; fi;'
+CONTAINER_SETUP="set -ex; mkdir /tmp/xdg-run; cd ${FLOW_DIR}; ${ENV_SH_CMD}"
 
 DOCKER_CMD=(
     "$container_engine" run --rm -i
@@ -170,13 +175,33 @@ DOCKER_CMD=(
     --network host
     "${PORT_ARGS[@]}"
     "$IMAGE"
-    bash -c "set -ex; mkdir /tmp/xdg-run; cd ${FLOW_DIR}; ${ENV_SH_CMD}$CMD_STR"
 )
+
+if $LITERAL_ARGS; then
+    [[ ${#MAPPED_ARGS[@]} -gt 0 ]] || MAPPED_ARGS=(bash)
+    DOCKER_CMD+=(
+        bash -c "${CONTAINER_SETUP}exec -- \"\$@\"" docker_shell
+        "${MAPPED_ARGS[@]}"
+    )
+else
+    CMD_STR=
+    [[ ${#MAPPED_ARGS[@]} -gt 0 ]] && CMD_STR="${MAPPED_ARGS[*]}"
+    DOCKER_CMD+=(bash -c "${CONTAINER_SETUP}$CMD_STR")
+fi
 
 if $DRY_RUN; then
     echo "# Run both lines; the first creates $XAUTH for X forwarding"
     echo "xauth nlist '${DISPLAY:-:0}' | sed -e 's/^..../ffff/' | xauth -f '$XAUTH' nmerge -"
-    printf '%q ' "${DOCKER_CMD[@]}"
+    if $LITERAL_ARGS; then
+        # Bash 3.2's %q does not quote all leading tildes. Single-quote each
+        # word so replaying the printed command preserves literal arguments.
+        escaped_quote="'\\''"
+        for arg in "${DOCKER_CMD[@]}"; do
+            printf "'%s' " "${arg//\'/$escaped_quote}"
+        done
+    else
+        printf '%q ' "${DOCKER_CMD[@]}"
+    fi
     echo
     exit 0
 fi
